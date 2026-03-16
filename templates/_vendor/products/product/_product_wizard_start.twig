@@ -1,0 +1,396 @@
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = 'New Product' %}
+
+{% block dashboard_header %}
+<div class="flex flex-col justify-between items-end bg-gray-800 md:flex-row grow lg:px-4">
+  	<div class="flex justify-between items-center pr-4 w-full lg:py-2">
+		<button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+		<h2 class="text-lg font-bold text-white opacity-80 lg:text-2xl">New Product</h2>
+	</div>
+</div>		
+{% endblock %}
+
+{% block dashboard_content %}
+{% import '_vendor/_includes/_wizard.twig' as WIZ %}
+
+{# All possible meat categories from the field definition #}
+{% set animals = getfield('meatCategoryMultiSelect').options %}
+
+{% set business_query = craft.entries().section('businesses').status(null).vendorId(vendor.id ?? -1).all() %}
+{% set ptypes_ids = craft.commerce.productTypes.allProductTypes|map(pt => {id: pt.id, handle: pt.handle}) %}
+
+{% macro businessop(b) %}
+    <p class="font-semibold">{{ b.title }}</p>
+    <p class="text-xs">{{ b.location }}</p>
+{% endmacro %}
+
+{# Build businesses array with cutsheet info, same as before #}
+{# NOTE: this assumes you'll define "optionMap" somewhere above if you actually use it #}
+{% set businesses = business_query|map(b => {
+    value: b.id|string, 
+    label: _self.businessop(b), 
+    title: b.title,
+    type: b.type.handle,
+    description: b.shortDescription,
+    image: b.businessLogo.one().getUrl('medium') ?? '',
+    address: (b.location.city ?? '') ~ ', ' ~ (b.location.state ?? '') ~ ', ' ~ (b.location.zip ?? ''),
+    lat:  b.location.lat ?? -25, 
+    lng: b.location.lng ?? 133,
+    cutsheet_animals_default:
+        (
+            craft.entries()
+                .section('cutsheets')
+                .relatedTo(b.id)
+                .type('default')
+                .all()
+                |map(c => (c.meatCategoryMultiSelect ?? [])|filter(opt => opt.selected)|map(opt => opt.value))
+                |reduce((carry, items) => carry|merge(items), [])
+                |unique
+        ),
+    cutsheet_animals_productBoxCutsheet:
+        (
+            craft.entries()
+                .section('cutsheets')
+                .relatedTo(b.id)
+                .type('productBoxCutsheet')
+                .all()
+                |map(c => (c.meatCategoryMultiSelect ?? [])|filter(opt => opt.selected)|map(opt => opt.value))
+                |reduce((carry, items) => carry|merge(items), [])
+                |unique
+        ),
+    cutsheet_animals:
+        (
+            craft.entries()
+                .section('cutsheets')
+                .relatedTo(b.id)
+                .all()
+                |map(c => (c.meatCategoryMultiSelect ?? [])|filter(opt => opt.selected)|map(opt => opt.value))
+                |reduce((carry, items) => carry|merge(items), [])
+                |unique
+        )
+}) %}
+
+{# Descriptions for product types #}
+{% set __wa_desc %}
+Whole&nbsp;Animal
+<ul class="pl-3 text-xs list-disc">
+<li>The original Farmer to Fridge – Improved! </li>
+<li>Sell a side (or portion) of your animal, with cut sheet options chosen by your customer.</li>
+<li>Highly flexible cut sheet system that connects to your chosen butcher* (optional)</li>
+</ul>
+{% endset %}
+
+{% set __pb_desc %}
+Product&nbsp;Box
+<ul class="pl-3 text-xs list-disc">
+<li>Sell a box with specific meat cuts from a cow, sheep, chicken etc.</li>
+<li>You define what's in the box and contents are searchable and filterable by the customer.</li>
+<li>Great if you're selling "boxes" with no cutsheet choices.</li>
+</ul>
+{% endset %}
+
+{% set __np_desc %}
+Normal&nbsp;Product
+<ul class="pl-3 text-xs list-disc">
+<li>The standard "e-commerce" product</li>
+<li>Can be set up as an "addon" to other products to help upsell with other purchases.</li>
+<li>E.g. Pack of T-bones.</li>
+</ul>
+{% endset %}
+
+{% set ptypes = [
+    {value:'wholeAnimal', label: __wa_desc, name: 'Whole Animal'},
+    {value:'productBox', label: __pb_desc, name: 'Product Box'},
+    {value:'normalProduct', label: __np_desc, name: 'Normal Product'}
+] %}
+
+<div
+    x-data="{
+        ptypes: {{ ptypes|json_encode }},
+        ptypes_ids: {{ ptypes_ids|json_encode }},
+        businesses: {{ businesses|json_encode }},
+        animals: {{ animals|json_encode }}, // [{label, value}, ...]
+
+        ownerType: 'farm',
+        ownerId: null,
+
+        // was 'animal' (string), now it's multi-select:
+        selectedAnimals: [],
+
+        type: null,
+
+        matching_businesses() {
+            return this.businesses.filter(b => b.type == this.ownerType);
+        },
+        availableCutsheetAnimals() {
+            const getFor = (key) => {
+                if (this.ownerType === 'butcher' && this.ownerId) {
+                    const b = _.find(this.businesses, { value: this.ownerId }) || {};
+                    return b[key] || [];
+                }
+                const union = [];
+                this.businesses
+                    .filter(b => b.type === 'butcher')
+                    .forEach(b => (b[key] || []).forEach(v => union.push(v)));
+                return [...new Set(union)];
+            };
+            if (this.type === 'productBox') {
+                const pb = getFor('cutsheet_animals_productBoxCutsheet');
+                return (pb && pb.length > 0) ? pb : getFor('cutsheet_animals');
+            }
+            if (this.type === 'wholeAnimal') return getFor('cutsheet_animals_default');
+            return getFor('cutsheet_animals');
+        },
+        revalidateSelectedAnimals() {
+            const available = this.availableCutsheetAnimals();
+            const missing = this.selectedAnimals.filter(val => !available.includes(val));
+            if (missing.length > 0) {
+                alert(
+                    'Missing cutsheets for: ' +
+                    missing
+                        .map(val => (this.animals.find(a => a.value === val) || {}).label || val)
+                        .join(', ')
+                );
+                this.selectedAnimals = this.selectedAnimals.filter(val => available.includes(val));
+            }
+        },
+     validateProductTypeStep() {
+            if (this.selectedAnimals.length === 0 || !this.type) {
+                return false;
+            }
+
+            {
+                const available = this.availableCutsheetAnimals();
+                const missing = this.selectedAnimals.filter(val => !available.includes(val));
+                if (missing.length > 0) {
+                    alert(
+                        'Missing cutsheets for: ' +
+                        missing
+                            .map(val => (this.animals.find(a => a.value === val) || {}).label || val)
+                            .join(', ')
+                    );
+                    return false;
+                }
+            }
+
+            if (this.type === 'productBox') {
+                if (!this.ownerId) {
+                    alert('Please select a business before continuing.');
+                    return false;
+                }
+                if (this.selectedAnimals.length > 3) {
+                    alert('A Product Box cannot contain more than 3 animal categories.');
+                    return false;
+                }
+            }
+
+            return true;
+        },
+        init() {
+            window.yy = this;
+            this.$watch('selectedAnimals', (value, old) => {
+                if (this.type !== 'productBox') return;
+                const available = this.availableCutsheetAnimals();
+                const added = value.filter(v => !(old || []).includes(v));
+                const missing = added.filter(val => !available.includes(val));
+                if (missing.length > 0) {
+                    alert(
+                        'Missing cutsheets for: ' +
+                        missing
+                            .map(val => (this.animals.find(a => a.value === val) || {}).label || val)
+                            .join(', ')
+                    );
+                    this.selectedAnimals = value.filter(v => !missing.includes(v));
+                }
+            });
+            this.$watch('ownerId', () => { if (this.type === 'productBox') this.revalidateSelectedAnimals(); });
+            this.$watch('ownerType', () => { this.selectedAnimals = []; });
+            this.$watch('type', () => { this.selectedAnimals = []; });
+        }
+    }"
+    class="flex relative justify-center w-full h-full"
+>
+
+<form id="newproductform" method="post" accept-charset="UTF-8">
+	{{ csrfInput() }}
+	{{ actionInput('commerce/products/save-product') }}
+    {{ redirectInput('v/products/{id}/edit?new') }}
+    
+	<input type="hidden" name="typeId" x-bind:value="(_.find(ptypes_ids,{handle: type}) ?? {}).id ?? ''">
+	<input type="hidden" name="productId" value="">
+	<input type="hidden" name="title" value="New Product WZ">
+    <input type="hidden" name="fields[vendorId][]" value="{{ vendor.id ?? -1 }}">
+	<input type="hidden" name="fields[productOwner]" x-bind:value="ownerType">
+    
+    {# Send all selected animal categories back to Craft #}
+    <template x-for="val in selectedAnimals" :key="val">
+        <input type="hidden" name="fields[meatCategoryMultiSelect][]" x-bind:value="val">
+    </template>
+
+	<input type="hidden" name="fields[farmId][]" x-bind:value="(ownerType == 'farm') ? ownerId : ''">
+	<input type="hidden" name="fields[butcherId][]" x-bind:value="(ownerType == 'butcher') ? ownerId : ''">
+
+    <input type="hidden" name="variants[new1][isDefault]" value="1">
+	<input type="hidden" name="variants[new1][sku]" value="">
+	<input type="hidden" name="variants[new1][hasUnlimitedStock]" value="">
+	<input type="hidden" name="variants[new1][minQty]" value="">
+	<input type="hidden" name="variants[new1][maxQty]" value="">
+	<input type="hidden" name="variants[new1][stock]" value="0">
+    <input type="hidden" name="variants[new1][price]" value="0">
+    <input type="hidden" name="enabled" value="0">
+</form>
+
+<div class="relative w-full max-w-4xl h-full">
+
+{{ WIZ.start() }}
+
+    {{ WIZ.steps_section_start() }}
+
+        {# STEP 1: PRODUCT OWNER #}
+        {{ WIZ.step_start("Product Owner","return (ownerId != null);") }}
+
+            <h2 class="text-center">Will this product belong to your farm brand or your butcher brand?</h2>
+
+            <div class="my-4 w-full max-w-sm">
+            {% include '_includes/components/radio_input.twig' with {
+                options: [{label: 'Farm', value: 'farm'},{label: 'Butcher', value: 'butcher'}],
+                fieldname: "'ownerType'",
+                xmodel: 'ownerType',
+                wide: true,
+            } %}
+            </div>
+
+            <div
+                x-show="['farm','butcher'].includes(ownerType)"
+                x-init="$watch('ownerType', () => { ownerId = null; })"
+                class="w-full max-w-sm"
+            >
+                <h2 class="mb-2 text-center">
+                    Select the <span x-text="ownerType" class="capitalize"></span>
+                </h2>
+
+                <div x-show="matching_businesses().length > 0">
+                    {% include '_includes/components/radio_input.twig' with {
+                        options: '() => businesses.filter(b => b.type == ownerType)',
+                        fieldname: "'ownerId'",
+                        wide: true,
+                        xmodel: 'ownerId',
+                        radio_layout: 'vertical',
+                        select_first: false,
+                        options_is_var: true,
+                    } %}
+                </div>
+
+                <div x-show="matching_businesses().length == 0" class="alert-red">
+                    <span>
+                        You do not currently have any <span x-text="ownerType" class="capitalize"></span> businesses
+                    </span>
+                </div>
+            </div>
+
+        {{ WIZ.step_end() }}
+
+
+        {# STEP 2: PRODUCT TYPE / CATEGORY #}
+        {# validation: now requires at least one selectedAnimals AND a type #}
+       {{ WIZ.step_start("Product Type","return validateProductTypeStep();") }}
+
+       
+            <div class="w-full max-w-xl" x-init="$watch('ownerType', () => { selectedAnimals = []; type = null; })">
+
+                {# Product Category (checkboxes) #}
+                <div class="flex flex-col my-4">
+                    <span class="mb-2 field-label">Product Category</span>
+
+                    <div class="flex flex-wrap gap-4">
+                        <template x-for="animal in animals" :key="animal.value">
+                            <label class="flex gap-2 items-center">
+                                <input
+                                    type="checkbox"
+                                    class="text-green-700 rounded border-gray-400 focus:ring-green-600"
+                                    :value="animal.value"
+                                    x-model="selectedAnimals"
+                                >
+                                <span class="capitalize" x-text="animal.label"></span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+
+                {# Product Type (radio) #}
+                <div class="flex flex-col my-4 max-w-xl">
+                    <span class="field-label">
+                        Product Type
+                        <span class="field-label-desc">
+                            Note: Whole Animal (e.g. side of beef) can only be added as a farm
+                        </span>
+                    </span>
+
+                    {% include '_includes/components/radio_input.twig' with {
+                        options: "() => ptypes.filter(pt => (ownerType == 'farm' || pt.value != 'wholeAnimal'))",
+                        fieldname: "'type'",
+                        xmodel: 'type',
+                        wide: true,
+                        radio_layout: 'vertical',
+                        options_is_var: true,
+                    } %}
+                </div>
+
+            </div>
+
+        {{ WIZ.step_end() }}
+
+
+        {# STEP 3: CONFIRMATION #}
+        {{ WIZ.step_start("Confirmation") }}
+
+            <div class="w-full max-w-lg text-center">
+                <h2 class="mb-2">Please confirm the business and product type are correct!</h2>
+                <h2 class="mb-4 underline">You will NOT be able to change these details after.</h2>
+
+                <p>
+                    Business:
+                    <span class="font-semibold"
+                        x-text="(_.find(businesses,{value: ownerId}) ?? {}).title ?? ''"
+                    ></span>
+                </p>
+
+                <p>
+                    Product Category:
+                    <span class="font-semibold capitalize"
+                        x-text="selectedAnimals
+                            .map(val => (animals.find(a => a.value === val) || {}).label || val)
+                            .join(', ')"
+                    ></span>
+                </p>
+
+                <p>
+                    Product Type:
+                    <span class="font-semibold capitalize"
+                        x-text="(_.find(ptypes,{value: type}) ?? {}).name ?? ''"
+                    ></span>
+                </p>
+
+                <button
+                    class="mt-4 btn-green"
+                    type="button"
+                    x-bind:disabled="selectedAnimals.length == 0"
+                    x-on:click="$('#newproductform').get(0).submit()"
+                >
+                    Confirm and Create
+                </button>
+            </div>
+
+        {{ WIZ.step_end() }}
+
+    {{ WIZ.steps_section_end() }}
+
+    {{ WIZ.navigation_buttons() }}
+
+{{ WIZ.end() }}
+
+</div>
+</div>
+
+{% endblock %}

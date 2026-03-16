@@ -1,0 +1,198 @@
+{% if (matrix_field is not defined) or (matrix_field_name is not defined) or (matrix_item_twig is not defined) %}
+    {% exit %}
+{% endif %}
+
+{% set matrix_blocktypes_max = matrix_blocktypes_max ?? {} %}
+
+{% embed "_includes/components/modal.twig" with {'id': 'delete_' ~ matrix_field_name ~ '_modal', 'width': 'max-w-2xl'} %}
+  {% block content %}
+    <div class="p-6 text-center">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-500">{{matrix_item_delete_text|default("Are you sure you want to delete this?")}}</h3>
+        <button type="button" x-on:click="confirm_callback" class="btn-red">Yes, I'm sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+{% set __blocktypes = matrix_field.blockTypes|map(b => {handle: b['handle'] ?? null, id: '' ~ b.id, name: b['name'] ?? '', number: 0, max: matrix_blocktypes_max[b.handle] ?? 99}) %}
+
+<div
+  x-data="matrixlisted(
+    '{{ matrix_field_name }}',
+    {{ matrix_field['minRows'] ?? (matrix_field['minBlocks'] ?? 0) }},
+    {{ matrix_field['maxRows'] ?? (matrix_field['maxBlocks'] ?? 50) }},
+    {{ __blocktypes|json_encode }},
+    {{ start_index ?? 0 }}
+  )"
+  x-bind="binds"
+  id="{{ matrix_field_name }}"
+>
+
+    <template>{% include matrix_item_twig %}</template>
+    <input type="hidden" name="{{matrix_field_name}}" value="" />
+    <div class="list_items grow mb-4">
+        {% for matrix_item in matrix_data ?? [] %}
+        {% include matrix_item_twig %}
+        {% endfor %}
+    </div>
+    {% if (matrix_item_hide_add ?? false) == false %}
+    <div class="inline-flex my-4">
+      {% if __blocktypes|length > 1 %}
+			<select class="capitalize mr-2" x-on:input.change="addblocktype = _.findWhere(blocktypes,{id: $el.value})">
+				<template x-for="bt in blocktypes" :key="bt.id">
+					<option x-bind:value="bt.id" x-bind:disabled="bt.number >= bt.max" x-text="bt.name"></option>
+				</template>
+			</select>
+      {% endif %}
+      <button type="button" class="btn-green mr-2 disabled:opacity-50" x-bind:disabled="(total_options >= max_options) ||((addblocktype.number ?? 0) >= (addblocktype.max ?? 0))" x-on:click="add_option_cut()">{{inlineSvg('plus-circle','w-5 h-5 mr-2')}}{{matrix_field['selectionLabel'] ?? "Add"}}</button>
+    </div>
+    {% endif %}
+</div>  
+
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+  Alpine.data('matrixlisted', (_fn,_min,_max,_blocktypes,_startIndex) => ({  
+    _list_root: false,
+    fieldname: _fn,
+    options_new: _startIndex,
+    min_options: _min,
+    max_options: _max,
+    delete_modal_id: 'delete_'+_fn+'_modal',
+    total_options: 0,
+    option_template: '',
+    blocktypes: _blocktypes,
+    addblocktype: {},
+
+    init() {
+      // setup sortable
+      Sortable.create(this.$root.querySelector('.list_items'), {
+        animation: 350,
+        handle: '.null',
+        dataIdAttr: 'data-id',
+        easing: 'cubic-bezier(0.65, 0, 0.35, 1)'
+      });
+
+      this._list_root = this.$root;
+      this.option_template = this.$root.querySelector('template').innerHTML ?? '';
+
+      // DO NOT reset options_new here. We keep whatever _startIndex gave us.
+
+      this.total_options = this._list_root.querySelectorAll(".list_option").length;
+      let _mo = this.total_options;
+
+      if (this.blocktypes.length > 1) {
+        this.blocktypes.unshift({id: '0', name:'Choose Block', number:0, max:0});
+      }
+
+      this.addblocktype = this.blocktypes[0];
+
+      // ensure we meet min blocks
+      while (_mo < this.min_options) {
+        this.add_option();
+        _mo++;
+      }
+
+      setTimeout(() => { this.update_indexes(); }, 500);
+    },
+
+    update_indexes() {
+      this.blocktypes.forEach(bt => bt.number = 0);
+
+      this._list_root.querySelectorAll('.list_option').forEach(_o => {
+        let _op = Alpine.$data(_o);
+        _op.index = element_get_index(_o);
+        _.findWhere(this.blocktypes,{id: _op.blocktype.id}).number++;
+      });
+    },
+
+    add_option_cut() {
+      let _options_div = this.$root.querySelector(".list_items");
+
+      this.total_options = _options_div.children.length;
+      if (this.total_options >= this.max_options) { return false; }
+
+  
+        this.options_new = this.options_new + 1;
+        let newId = "new" + this.options_new.toString();
+        console.log(this.options_new);
+        let _op_html = this.option_template
+        .replaceAll("*OPTIONCUTID*", newId)
+        .replaceAll("*BLOCKTYPE*", JSON.stringify(this.addblocktype).replaceAll('"',"&quot;"));
+
+
+      let _op_node = html_to_element(_op_html);
+      _options_div.appendChild(_op_node);
+      _op_node.scrollIntoView({ block: 'end',  behavior: 'smooth' });
+
+      this.total_options = _options_div.children.length;
+      this.addblocktype.number++;
+    },
+
+    remove_option_cut() {
+      let _mdl = open_modal(this.delete_modal_id);
+      _mdl.confirm_callback = () => { 
+        this.__remove_option();
+        close_modal(this.delete_modal_id);
+      };
+    },
+
+    __remove_option() {
+      let _options_div = this._list_root.querySelector(".list_items");
+      if (_options_div.children.length <= this.min_options) { return false; }
+
+      // remove just this row
+      let _option_element = this.$root;
+      _option_element.remove();
+
+      // DO NOT renumber existing IDs.
+      // DO NOT reset options_new.
+      // Just refresh counts and indexes.
+      this.total_options = _options_div.children.length;
+      this.update_indexes();
+    },
+
+    binds: {
+      ['@updateindexes']() {
+        this.update_indexes();
+      },
+      ['@matrix-item-add.window']() {
+        let _options = this.$event.detail;
+        if (_options.id == this.fieldname) {
+          this.add_option();
+          _options.callback(this.total_options < this.max_options);
+        }
+      }
+    }
+  })),
+
+  Alpine.data('matrixlist_item', (_fn = "", _id = "0", _type = "1") => ({
+    fn: _fn,
+    id: _id,
+    matrix_item_field: "",
+    index: 0,
+    blocktype: _type,
+
+    changeid(_newid) {
+      this.id = _newid;
+      this.matrix_item_field = this.fn + "[blocks][" + this.id + "]";
+    },
+
+    moveup() {
+      sortable_swap_prev(this.$root);
+      this.$dispatch('updateindexes');
+    },
+
+    movedown() {
+      sortable_swap_next(this.$root);
+      this.$dispatch('updateindexes');
+    },
+
+    init() {
+      this.changeid(this.id);
+      this.index = element_get_index(this.$root);
+    }
+  }))
+});
+{% endjs %}

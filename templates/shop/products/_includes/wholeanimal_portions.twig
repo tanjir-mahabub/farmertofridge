@@ -1,0 +1,334 @@
+{% set portions_labels = {
+  "1": "Whole",
+  "2": "Half",
+  "4": "Quarter",
+  "8": "Eighth",
+} %}
+
+{% set product_prices = productGetPrices(product, false, true) %}
+
+{# Per-kg data with discount info #}
+{% set pricePerKg = productGetKgPrice(product, true) %}
+
+{# Build options array #}
+{% set portionOptions = [] %}
+
+{% for portion, priceData in product_prices %}
+  {# priceData = { original, final, discountAmount, hasDiscount } #}
+  {% set kgData = pricePerKg[portion] ?? null %}
+
+  {# Build label HTML: show final + crossed original if discounted #}
+  {% set label %}
+    {{ portions_labels[portion] }}<br>
+    {% if priceData.hasDiscount %}
+      <span class="text-lg font-bold">
+        ${{ priceData.final|number(2) }}
+      </span>
+      <span class="text-sm line-through opacity-70 ml-1">
+        ${{ priceData.original|number(2) }}
+      </span>
+    {% else %}
+      <span class="text-lg font-bold">
+        ${{ priceData.final|number(2) }}
+      </span>
+    {% endif %}
+  {% endset %}
+
+  {% set portionOptions = portionOptions|merge([{
+    label: label|trim,
+    value: portion,
+    id: portion,
+    price: priceData.final, 
+    name: portions_labels[portion],
+    details:  (product.dressedWeight / portion)|number(2) ~ ' kg ' ~
+              (product.isBoxedWeight ? 'Boxed' : 'Dressed') ~
+              ' Weight • $' ~ (
+                kgData
+                  ? kgData.final|number(2)         # discounted $/kg
+                  : (priceData.final / (product.dressedWeight / portion))|number(2)
+              ) ~ '/kg',
+    hasDiscount: priceData.hasDiscount ?? false,
+    originalPrice: priceData.original ?? priceData.final,
+    finalPrice:    priceData.final
+  }]) %}
+{% endfor %}
+
+
+{# {{dump(portionOptions)}} #}
+<div
+  class="w-full mt-7 mb-8 bg-white sm:p-6 sm:mt-4 rounded-lg sm:shadow-md transition-all duration-300 hover:shadow-lg"
+  x-data="portions"
+  @change-portion.window="setPortion($event.detail.portion, $event.detail)"
+>
+  <h4 class="font-semibold mb-4 text-xl text-gray-800 border-b-2 border-gray-200 pb-2">
+    Choose Your Portion Size
+  </h4>
+
+  <div class="bg-green-50 p-4 rounded-lg border border-green-200 text-sm mb-4">
+    <p class="text-green-800">
+      Select the portion size that works best for your household. The larger the portion, the more of each cut you'll receive.
+    </p>
+  </div>
+
+  <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+    {% include '_includes/components/radio_input.twig' with {
+      options: portionOptions,
+      fieldname: "'options[portion]'",
+      wide: true,
+      select_first: false,
+      required: true,
+      xmodel: "portionOptionId",
+      selected: '1'
+    } %}
+  </div>
+
+  <div class="mt-4 p-4 bg-gray-100 rounded-lg border border-gray-200 flex justify-between items-center" x-show="portionOption">
+    <span class="font-semibold">Selected portion:</span>
+    <span class="font-bold text-xl text-green-700" x-text="`${portionOption.name} - $${Number(portionOption.price || 0).toFixed(2)}`"></span>
+  </div>
+
+  {# ---------------- Confirmation Modal ---------------- #}
+  <div
+    x-show="showConfirm"
+    x-transition.opacity
+    class="fixed inset-0 z-50 flex items-center justify-center"
+    aria-modal="true"
+    role="dialog"
+    @keydown.escape.prevent.stop="cancelChange()"
+  >
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-black/50" @click="cancelChange()"></div>
+
+    <!-- Panel -->
+    <div class="relative bg-white w-full max-w-md mx-auto rounded-xl shadow-xl p-6" x-transition.scale>
+      <h3 class="text-lg font-semibold text-gray-900">Confirm Portion Change</h3>
+
+      <p class="mt-2 text-sm text-gray-700">
+        You’re about to change your portion to
+        <span class="font-medium" x-text="pendingLabel"></span>.
+      </p>
+
+      <!-- Price + details preview -->
+      <div class="mt-3 rounded-lg border border-gray-200 p-3 bg-gray-50">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-gray-700">Total</span>
+          <span class="text-base font-semibold text-gray-900" x-text="formatMoney(pendingPrice)"></span>
+        </div>
+        <p class="mt-1 text-xs text-gray-600" x-text="pendingDetails"></p>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
+          @click="cancelChange()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700"
+          @click="confirmChange()"
+        >
+          Proceed
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.store('portion', {
+    id: '8',                // default; string for safe compare
+    set(id) { this.id = String(id); }
+  });
+  Alpine.data('portions', () => ({
+    // ---------- DATA ----------
+    portionOptions: {{ portionOptions|json_encode|raw }},
+    portionOptionId: '8',   // default; normalized in init()
+    portionOption: null,
+
+    // Modal state
+    showConfirm: false,
+    pendingId: null,
+    pendingLabel: '',
+    pendingPrice: 0,
+    pendingDetails: '',
+
+    // ---------- HELPERS ----------
+    formatMoney(value) {
+      const n = Number(value || 0);
+      return `$${n.toFixed(2)}`; // keep simple; matches labels
+    },
+
+
+    getOptionById(id) {
+      const key = String(id);
+      return Array.isArray(this.portionOptions)
+        ? this.portionOptions.find(o => String(o.id) === key)
+        : (this.portionOptions[key] || this.portionOptions[Number(key)]);
+    },
+
+    // ---------- EVENT HOOKS ----------
+    // Called by @change-portion/window (or you can call it manually from a button)
+    setPortion(id, opts = {}) {
+      if (!id) return;
+      const nextId = String(id);
+
+      // If same selection, no need to confirm
+      if (String(this.portionOptionId) === nextId) return;
+
+      if (opts && opts.skipConfirm) {
+        this.portionOptionId = nextId;
+        return;
+      }
+
+      const candidate = this.getOptionById(nextId);
+      this.pendingId = nextId;
+      this.pendingLabel = candidate?.name ? candidate.name : `ID ${nextId}`;
+      this.pendingPrice = Number(candidate?.price || 0);
+      this.pendingDetails = candidate?.details || '';
+
+      this.showConfirm = true;
+
+  
+    },
+
+    cancelChange() {
+  console.log('Portion change cancelled');
+  
+  // Reset radio button to current selection
+  this.$nextTick(() => {
+    // Find all radio buttons and reset to current selection
+    const radios = document.querySelectorAll('input[name="options[portion]"]');
+    radios.forEach(radio => {
+      radio.checked = (radio.value === String(this.portionOptionId));
+    });
+    
+    // Force Alpine to re-evaluate
+    this.portionOptionId = this.portionOptionId;
+  });
+  
+  // Close modal
+  this.showConfirm = false;
+  this.pendingId = null;
+  this.pendingLabel = '';
+  this.pendingPrice = 0;
+  this.pendingDetails = '';
+  
+  // Ensure modal is properly hidden
+  setTimeout(() => {
+    const modal = document.querySelector('[x-show="showConfirm"]');
+    if (modal) {
+      modal.style.display = 'none';
+    }
+  }, 300);
+},
+
+confirmChange() {
+  if (this.pendingId) {
+    console.log('Confirming portion change to:', this.pendingId);
+    
+    // Store the current shipping type before changing portion
+    const shippingType = window.sp?.shippingType || 'delivery';
+    
+    // Update the local state
+    this.portionOptionId = this.pendingId;
+    
+    // Update the Alpine store
+    Alpine.store('portion').set(this.pendingId);
+    
+    // Dispatch event for other components (like shipping)
+    window.dispatchEvent(new CustomEvent('portion-changed', { 
+      detail: { 
+        id: this.pendingId,
+        name: this.pendingLabel,
+        price: this.pendingPrice
+      }
+    }));
+
+    // Also trigger a custom event specifically for shipping
+    window.dispatchEvent(new CustomEvent('portion-confirmed', {
+      detail: {
+        id: this.pendingId,
+        shippingType: shippingType
+      }
+    }));
+
+    console.log('Portion changed to:', {
+      id: this.pendingId,
+      store: Alpine.store('portion').id,
+      option: this.portionOption
+    });
+  }
+  
+  // Reset modal state
+  this.showConfirm = false;
+  this.pendingId = null;
+  this.pendingLabel = '';
+  this.pendingPrice = 0;
+  this.pendingDetails = '';
+  
+  // Force UI update
+  this.$nextTick(() => {
+    // Ensure radio button is visually selected
+    const radios = document.querySelectorAll('input[name="options[portion]"]');
+    radios.forEach(radio => {
+      if (radio.value === this.portionOptionId) {
+        radio.checked = true;
+      }
+    });
+  });
+},
+
+    // ---------- INIT ----------
+    init() {
+      // choose first priced option from preferred order
+      const findAvailablePortion = () => {
+        const order = ['8','4','2','1'];
+        for (const portionId of order) {
+          const opt = this.getOptionById(portionId);
+          if (opt && Number(opt.price) !== 0) {
+            return { ...opt, id: String(portionId) };
+          }
+        }
+        return { id: '1', name: 'Whole', price: 0, details: '' };
+      };
+
+      const selectedOption = findAvailablePortion();
+      this.portionOptionId = selectedOption.id;
+      this.portionOption   = selectedOption;
+      this.options = this.options || {};
+      this.options.portion = selectedOption.id;
+
+      // Sync the store with the initial portion (watch below only fires on future changes)
+      Alpine.store('portion').set(selectedOption.id);
+
+      // WATCHER: update active selection (and any external form state)
+      this.$watch('portionOptionId', (newId) => {
+        const match = this.getOptionById(newId);
+        this.portionOption = match || { id: '1', name: 'Whole', price: 0, details: '' };
+        this.options.portion = String(newId);
+          Alpine.store('portion').set(newId);
+
+        window.dispatchEvent(new CustomEvent('portion-changed', { detail: { id: String(newId) }}));
+        console.log('Portion changed:', this.portionOption.id);
+      });
+
+      // Hook into your pricing summary system if present
+      if (typeof this.add_product_selection === 'function') {
+        this.add_product_selection(
+          "portion",
+          () => this.portionOption.name,
+          () => Number(this.portionOption.price) || 0
+        );
+      }
+
+      this.$nextTick(() => {
+        this.portionOptionId = selectedOption.id; // ensure UI sync
+      });
+    }
+  }));
+});
+{% endjs %}

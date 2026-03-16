@@ -1,0 +1,128 @@
+{% include "_includes/components/asset_selector.twig" %}
+
+{% embed "_includes/components/modal.twig" with {'id': 'delete_farm_modal', 'width': 'max-w-xl'} %}
+  {% block content %}
+    <div class="p-6 text-center flex flex-col items-center" x-data="{deleteinput: ''}">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-700">Are you sure you want to delete this farm?</h3>
+        <p class="mb-3 text-sm">This process can not be undone.</p>
+        <p class="mb-3 text-sm">Please enter the text <span class="font-semibold">"deletethisfarm"</span> in the box below to proceed.</p>
+        <input type="text" class="max-w-sm mb-4" x-model="deleteinput" autocomplete="off">
+        <div>
+        <button type="button" x-on:click="confirm_callback" x-bind:disabled="deleteinput != 'deletethisfarm'" class="btn-red">Yes, I'm really sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+<form method="post" accept-charset="UTF-8" id="delete_farm">
+	{{ csrfInput() }}
+	{{ actionInput('elements/delete') }}
+	{{ redirectInput('v/farms/') }}
+	{{ hiddenInput('elementId', farm.id) }}
+</form>
+
+<form method="post" accept-charset="UTF-8" x-data="farm">
+	{{ csrfInput() }}
+    {{ actionInput('entries/save-entry') }}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+    {{ hiddenInput('entryId', farm.id) }}
+    {{ wizard_mode ? redirectInput('v/wizard/goto?u=v/wizard/steps') : redirectInput(base_url ~ '/main?saved') }}
+
+	<div class="flex justify-between sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+    	<button type="button" class="btn-red" x-on:click="deletefarm()">Delete Farm</button>
+		<button type="submit" class="btn-green" id="savebtn">Save</button>
+	</div>
+
+	<div class="p-4">
+
+        {% if craft.app.request.getQueryParam('saved') is not same as null %}
+            <div class="alert-blue !p-2 text-sm mb-4" x-collapse x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)">
+                {{ inlineSvg('info', 'mr-3 h-5') }}
+                <div>Settings Saved!</div>
+            </div>
+        {% endif %}
+        
+        <div class="flex justify-between">
+            <h2 class="font-semibold mb-4">Business Information</h2>
+            <div class="flex border border-gray-400 px-3 py-2 rounded">
+                <input type="hidden" value="" name="enabled"/>
+                <span class="text-sm mr-3">Active</span>
+                <input {% if farm.enabled %}checked{% endif %} type="checkbox" value="1" name="enabled"/>
+            </div>
+        </div>
+        
+		<div class="mb-4">
+			<span class="field-label">Name{{fieldInstructions('title',farm)}}</span>
+			<input type="text" required class="max-w-sm" name="title" value="{{farm.title}}">
+		</div>
+
+        <div class="mb-4" id="animaloptions">
+            <span class="field-label">Animals and Products For Sale{{fieldInstructions('animalCategoriesMulti',farm)}}</span>
+            <input type="hidden" name="fields[animalCategoriesMulti]" value="">
+            <ul class="flex flex-wrap">
+                {% for option in getfield('animalCategoriesMulti').options|filter(op => op.value != null) %}
+                <li>
+                <label class="inline-block p-2 bg-gray-100 rounded-md mb-2 mr-3">
+                    <input {% if farm.animalCategoriesMulti.contains(option.value) ?? false %}checked="checked"{% endif %} type="checkbox" value="{{option.value}}" class=" mr-1" name="fields[animalCategoriesMulti][]"/>
+                    <span class="text-sm">{{ option.label|capitalize }}</span>
+                </label>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        {#
+        <div class="my-4">
+            <button type="button" class="btn-green mb-2" x-on:click="window.open('{{siteUrl(base_url)}}/storepage','_self')">View Store Page Editor{{inlineSvg('arrow-top-right-on-square','h-5 ml-2')}}</button>
+            <button type="button" class="btn-green" x-on:click="window.open('{{siteUrl(base_url)}}/certificates','_self')">View Certificates{{inlineSvg('arrow-top-right-on-square','h-5 ml-2')}}</button>
+        </div> #}
+
+        <div class="mb-4">
+			<span class="field-label">Social Media Link{{fieldInstructions('vendorSocialMedia',farm)}}</span>
+			<input type="text" class="max-w-sm" name="fields[vendorSocialMedia]" value="{{farm.vendorSocialMedia}}">
+		</div>
+
+        <p class="font-semibold mb-2">Business Verification</p>
+
+        <div class="mb-4">
+			<span class="field-label">ABN / ACN{{fieldInstructions('abn',farm)}}</span>
+			<input type="text" class="max-w-sm" name="fields[abn]" value="{{farm.abn}}">
+		</div>
+
+        <div class="my-4 w-full">
+			<span class="field-label">Business Address{{fieldInstructions('location',farm)}}</span>
+			{% include '_includes/components/address_input.twig' with {
+				addressField: farm.location,
+				addressFieldName: 'fields[location]',
+			} %}
+		</div>
+
+        {% include '_vendor/common/business_settings/_business_openinghours.twig' with {business: farm} %}
+
+        {% include '_vendor/common/business_settings/_business_contact.twig' with {business: farm} %}
+
+
+	</div>
+
+</form>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+	Alpine.data('farm', () => ({ 
+		deletefarm() {
+			let _mdl = open_modal('delete_farm_modal');
+			_mdl.confirm_callback = () => { 
+				document.getElementById('delete_farm').submit()
+				close_modal('delete_farm_modal');
+			};
+		}
+	}));
+});
+
+{% endjs %}
+
+{% if wizard_mode %}
+    {% include dirname(_self) ~ '_farm_settings_main_wizard.twig' %}
+{% endif %}

@@ -1,0 +1,93 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Terms of Service" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-24 bg-gradient-to-r from-gray-800 to-gray-900 text-white">
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Terms of Service</h1>
+            <p class="text-xl text-gray-300">The rules and guidelines for using our platform</p>
+        </div>
+    </div>
+</section>
+
+{# Content Section #}
+<section class="py-16 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="max-w-7xl mx-auto px-6  prose prose-lg prose-green">
+            <p class="text-gray-700">Last Updated: {{ now|date('F d, Y') }}</p>
+            
+            <h2>Agreement to Terms</h2>
+            <p>By accessing or using the Farmer to Fridge website, mobile application, or services (collectively, the "Services"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our Services.</p>
+            
+            <h2>Use of Services</h2>
+            <p>You may use our Services only for lawful purposes and in accordance with these Terms. You agree not to:</p>
+            <ul>
+                <li>Use the Services in any way that violates applicable laws or regulations</li>
+                <li>Use the Services to transmit harmful code or interfere with the Services' functionality</li>
+                <li>Attempt to gain unauthorized access to any portion of the Services</li>
+                <li>Use the Services to collect or harvest personal information</li>
+                <li>Impersonate or attempt to impersonate Farmer to Fridge, its employees, or other users</li>
+            </ul>
+            
+            <h2>Account Registration</h2>
+            <p>To access certain features of our Services, you may need to create an account. You are responsible for:</p>
+            <ul>
+                <li>Providing accurate and complete registration information</li>
+                <li>Maintaining the confidentiality of your account credentials</li>
+                <li>All activity that occurs under your account</li>
+            </ul>
+            <p>We reserve the right to terminate or suspend your account at our discretion, without notice, for conduct that we believe violates these Terms or is harmful to other users, us, or third parties, or for any other reason.</p>
+            
+            <h2>Products and Orders</h2>
+            <p>By placing an order through our Services, you agree to pay all charges incurred, including applicable taxes and delivery fees. We reserve the right to:</p>
+            <ul>
+                <li>Limit or refuse orders at our discretion</li>
+                <li>Discontinue products or services at any time</li>
+                <li>Change pricing information without notice</li>
+                <li>Refuse service to anyone for any reason</li>
+            </ul>
+            <p>All product descriptions and images are for illustrative purposes only. Actual products may vary due to the natural variation in meat products.</p>
+            
+            <h2>Delivery and Returns</h2>
+            <p>Delivery times are estimates and not guaranteed. We are not responsible for delays outside our control. Once products are delivered, you are responsible for:</p>
+            <ul>
+                <li>Inspecting the products promptly</li>
+                <li>Storing products properly according to food safety guidelines</li>
+                <li>Notifying us within 48 hours of any issues with your order</li>
+            </ul>
+            <p>Due to the perishable nature of our products, we have specific return policies that vary by product type. Please refer to our Delivery Information page for details.</p>
+            
+            <h2>Intellectual Property Rights</h2>
+            <p>The Services and their entire contents, features, and functionality are owned by Farmer to Fridge, its licensors, or other providers and are protected by copyright, trademark, and other intellectual property laws. You may not reproduce, distribute, modify, create derivative works of, publicly display, or use any content from our Services without prior written consent.</p>
+            
+            <h2>Disclaimer of Warranties</h2>
+            <p>THE SERVICES AND PRODUCTS ARE PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT ANY WARRANTIES OF ANY KIND. FARMER TO FRIDGE DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.</p>
+            
+            <h2>Limitation of Liability</h2>
+            <p>IN NO EVENT SHALL FARMER TO FRIDGE BE LIABLE FOR ANY INDIRECT, SPECIAL, INCIDENTAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES ARISING OUT OF OR RELATED TO YOUR USE OF THE SERVICES OR PRODUCTS, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.</p>
+            
+            <h2>Indemnification</h2>
+            <p>You agree to indemnify and hold harmless Farmer to Fridge, its affiliates, licensors, and service providers from any claims, liabilities, damages, judgments, awards, losses, costs, expenses, or fees arising out of your violation of these Terms or your use of the Services.</p>
+            
+            <h2>Changes to Terms</h2>
+            <p>We may revise these Terms at any time by updating this page. Your continued use of the Services after any changes constitutes your acceptance of the new Terms.</p>
+            
+            <h2>Governing Law</h2>
+            <p>These Terms shall be governed by and construed in accordance with the laws of the state/province where our main business is located, without regard to its conflict of law provisions.</p>
+            
+            <h2>Contact Information</h2>
+            <p>If you have any questions about these Terms, please contact us at:</p>
+            <p>
+                Farmer to Fridge<br>
+                Email: legal@farmertofridge.com<br>
+                Phone: (555) 123-4567
+            </p>
+        </div>
+    </div>
+</section>
+
+{% endblock %} 

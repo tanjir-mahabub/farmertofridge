@@ -1,0 +1,146 @@
+{% include "_includes/components/asset_selector.twig" %}
+
+{% embed "_includes/components/modal.twig" with {'id': 'delete_butcher_modal', 'width': 'max-w-xl'} %}
+  {% block content %}
+    <div class="p-6 text-center flex flex-col items-center" x-data="{deleteinput: ''}">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-700">Are you sure you want to delete this butcher?</h3>
+        <p class="mb-3 text-sm">This process can not be undone.</p>
+        <p class="mb-3 text-sm">Please enter the text <span class="font-semibold">"deletethisbutcher"</span> in the box below to proceed.</p>
+        <input type="text" class="max-w-sm mb-4" x-model="deleteinput" autocomplete="off">
+        <div>
+        <button type="button" x-on:click="confirm_callback" x-bind:disabled="deleteinput != 'deletethisbutcher'" class="btn-red">Yes, I'm really sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+<form method="post" accept-charset="UTF-8" id="delete_butcher">
+	{{ csrfInput() }}
+	{{ actionInput('elements/delete') }}
+	{{ redirectInput('v/butchers/') }}
+	{{ hiddenInput('elementId', butcher.id) }}
+</form>
+
+<form method="post" accept-charset="UTF-8" x-data="butcher">
+	{{ csrfInput() }}
+    {{ actionInput('entries/save-entry') }}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+    {{ hiddenInput('entryId', butcher.id) }}
+    {{ redirectInput(base_url ~ '/main?saved') }}
+
+	<div class="flex justify-between sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+		<button type="button" class="btn-red" x-on:click="deletebutcher()">Delete Butcher</button>
+        <button type="submit" class="btn-green">Save</button>
+	</div>
+
+	<div class="p-4">
+
+        {% if craft.app.request.getQueryParam('saved') is not same as null %}
+            <div class="alert-blue !p-2 text-sm mb-4" x-collapse x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)">
+                {{ inlineSvg('info', 'mr-3 h-5') }}
+                <div>Settings Saved!</div>
+            </div>
+        {% endif %}
+
+        <div class="flex justify-between">
+            <h2 class="font-semibold mb-4">Business Information</h2>
+            <div class="flex border border-gray-400 px-3 py-2 rounded">
+                <input type="hidden" value="" name="enabled"/>
+                <span class="text-sm mr-3">Active</span>
+                <input {% if butcher.enabled %}checked{% endif %} type="checkbox" value="1" name="enabled"/>
+            </div>
+        </div>
+
+		<div class="mb-4">
+			<span class="field-label">Name{{fieldInstructions('title',butcher)}}</span>
+			<input type="text" required class="max-w-sm" name="title" value="{{butcher.title}}">
+		</div>
+
+        <div class="flex flex-col my-4">
+            <span class="field-label">Logo</span>
+
+            {% include "_includes/components/file_input.twig" with {
+            'fieldname' : "'fields[businessLogo]'",
+            'accepted_types' : ['image'],
+            'allow_existing' : true,
+            'volumes': ['images'],
+            'files': butcher.businessLogo.all() ?? [],
+            'max_files': 1
+            }%}
+        </div>
+
+        <div class="flex flex-col my-4">
+            <span class="field-label">Short Description{{fieldInstructions('shortDescription',butcher)}}</span>
+            <div x-data="{content: `{{butcher.shortDescription}}`, limit: 250}">
+            <textarea class=" max-w-xl resize-none" name="fields[shortDescription]" x-bind:maxlength="limit" x-model="content" rows="4" 	></textarea>
+            <p class="text-xs text-gray-400">You have <span x-text="limit - content.length"></span> characters remaining</p>
+            </div>
+        </div>
+
+        <div class="my-4">
+            <button type="button" class="btn-green mb-2" x-on:click="window.open('{{siteUrl(base_url)}}/storepage','_self')">View Store Page Editor{{inlineSvg('arrow-top-right-on-square','h-5 ml-2')}}</button>
+            <button type="button" class="btn-green" x-on:click="window.open('{{siteUrl(base_url)}}/certificates','_self')">View Certificates{{inlineSvg('arrow-top-right-on-square','h-5 ml-2')}}</button>
+        </div>
+
+        <div class="flex flex-col my-4">
+            <span class="field-label">Store Gallery</span>
+            <div class="alert-dark !p-2 text-xs my-2 self-start">
+                {{ inlineSvg('info', 'mr-3 h-4') }}
+                <div>First image will be the featured image</div>
+            </div>
+
+            {% include "_includes/components/file_input.twig" with {
+            'fieldname' : "'fields[storeGallery]'",
+            'accepted_types' : ['image'],
+            'allow_existing' : true,
+            'volumes': ['images'],
+            'files': butcher.storeGallery.all() ?? [],
+            'max_files': 4
+            }%}
+        </div>
+
+        <div class="mb-4">
+			<span class="field-label">Social Media Link{{fieldInstructions('vendorSocialMedia',butcher)}}</span>
+			<input type="text" class="max-w-sm" name="fields[vendorSocialMedia]" value="{{butcher.vendorSocialMedia}}">
+		</div>
+
+        <p class="font-semibold mb-2">Business Verification</p>
+
+        <div class="mb-4">
+			<span class="field-label">ABN / ACN{{fieldInstructions('abn',butcher)}}</span>
+			<input type="text" class="max-w-sm" name="fields[abn]" value="{{butcher.abn}}">
+		</div>
+
+        <div class="my-4 w-full">
+			<span class="field-label">Business Address</span>
+			{% include '_includes/components/address_input.twig' with {
+				addressField: butcher.location,
+				addressFieldName: 'fields[location]',
+			} %}
+		</div>
+
+        {% include '_vendor/common/business_settings/_business_openinghours.twig' with {business: butcher} %}
+
+        {% include '_vendor/common/business_settings/_business_contact.twig' with {business: butcher} %}
+
+	</div>
+
+</form>
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('butcher', () => ({ 
+		deletebutcher() {
+			let _mdl = open_modal('delete_butcher_modal');
+			_mdl.confirm_callback = () => { 
+				document.getElementById('delete_butcher').submit()
+				close_modal('delete_butcher_modal');
+			};
+		}
+	}));
+});
+
+{% endjs %}

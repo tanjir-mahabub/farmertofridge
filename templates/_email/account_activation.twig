@@ -1,0 +1,67 @@
+
+{# Title #}
+<mj-text align="center" padding="0 0 4px">
+  <p style="font-size:22px; font-weight:700; color:#1a3320; margin:0;">Activate your account</p>
+</mj-text>
+<mj-text align="center" padding="0 0 28px">
+  <p style="font-size:14px; color:#6b7280; margin:0;">Welcome to Farmer to Fridge — fresh from the farm, straight to your fridge.</p>
+</mj-text>
+
+{# Divider #}
+<mj-divider border-color="#e5e7eb" border-width="1px" padding="0 0 24px"></mj-divider>
+
+{# Greeting #}
+<mj-text padding="0 0 12px">
+  <p style="margin:0;">Hi <strong style="color:#1a3320;">{{ user.friendlyName|e }}</strong>,</p>
+</mj-text>
+<mj-text padding="0 0 28px">
+  <p style="margin:0;">
+    Thanks for joining Farmer to Fridge! Click the button below to activate your account and start shopping from local Australian farms.
+  </p>
+</mj-text>
+
+{# CTA Button #}
+<mj-button href="{{ link }}"
+           background-color="#2d6a35"
+           color="#ffffff"
+           font-size="16px"
+           font-weight="700"
+           border-radius="8px"
+           inner-padding="14px 36px"
+           padding="0 0 28px"
+           align="center">
+  Activate My Account
+</mj-button>
+
+{# Fallback link #}
+<mj-text padding="0 0 24px">
+  <p style="font-size:13px; color:#6b7280; margin:0 0 4px 0;">Or copy and paste this link into your browser:</p>
+  <p style="margin:0; word-break:break-all;">
+    <a href="{{ link }}" style="color:#2d6a35; font-size:12px;">{{ link }}</a>
+  </p>
+</mj-text>
+
+{# Warning box #}
+<mj-section background-color="#fffbeb" border-left="4px solid #f59e0b" border-radius="0 6px 6px 0" padding="12px 16px">
+  <mj-column>
+    <mj-text padding="0" font-size="13px" color="#92400e">
+      ⏱ This activation link will expire. If it has expired, please <a href="{{ siteUrl('login/register') }}" style="color:#92400e; text-decoration:underline;">register again</a> or contact support.
+    </mj-text>
+  </mj-column>
+</mj-section>
+
+{# Divider #}
+<mj-divider border-color="#e5e7eb" border-width="1px" padding="24px 0 20px"></mj-divider>
+
+{# Ignore note #}
+<mj-text padding="0" font-size="13px" color="#9ca3af">
+  <p style="margin:0;">If you didn't create a Farmer to Fridge account, you can safely ignore this email.</p>
+</mj-text>
+
+{# Sign-off #}
+<mj-text padding="16px 0 0" font-size="14px">
+  <p style="margin:0;">
+    Happy shopping,<br>
+    <strong style="color:#2d6a35;">The Farmer to Fridge Team</strong>
+  </p>
+</mj-text>

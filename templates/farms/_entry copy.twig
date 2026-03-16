@@ -1,0 +1,514 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = entry.title %}
+
+
+
+{% block body_content %}
+
+<style>
+    .swiper-button-prev::after,
+    .swiper-button-next::after {
+        content: none;
+    }
+
+    /* 2) Style the button “container”: dark rounded square */
+    .swiper-button-prev,
+    .swiper-button-next {
+        width: 40px;
+        height: 40px;
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 8px;
+        top: 60%;
+        transform: translateY(-50%);
+    }
+
+    /* 3) Inject your custom arrow via the before-pseudo (or child <img>) */
+    .swiper-button-prev::before,
+    .swiper-button-next::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 16px;
+        height: 16px;
+        background-repeat: no-repeat;
+        background-size: contain;
+    }
+
+    /* point to your SVG/PNG in webassets (adjust paths as needed) */
+    .swiper-button-prev::before {
+        background-image: url('/webassets/arrow-left.svg');
+        filter: invert(1) brightness(1.2);
+    }
+
+    .swiper-button-next::before {
+        background-image: url('/webassets/arrow-right.svg');
+        filter: invert(1) brightness(1.2);
+    }
+
+    .swiper-pagination-bullet-active {
+        background: rgb(22 163 74);
+    }
+</style>
+<div class=" mx-auto px-4  sm:px-6 lg:px-8 " style="max-width:1460px; padding-top:25px; padding-bottom:40px; font-family: 'Inter'" >
+    <div class="flex justify-between " style="gap:66px">
+        <aside style="width:326px"> <!-- Added width and padding -->
+            {# Farm Logo Card #}
+            <div class=" rounded-lg shadow mb-4"> <!-- Added margin-bottom -->
+                {% if entry.businessLogo.one() %}
+                <img src="{{ entry . businessLogo . one() . getUrl('medium') }}" alt="{{ entry . title }}"
+                    class="w-full h-auto rounded-lg mb-4">
+                {% else %}
+                <div class="h-48 bg-gray-100 flex items-center justify-center rounded-lg mb-4">
+                    <span class="text-gray-400">No logo</span>
+                </div>
+                {% endif %}
+
+                <h1 class="font-bold" style="font-size:36px; line-height:35px">{{ entry . title }}</h1>
+                {% if entry.location %}
+                <p class=" text-black" style="font-size:24px; margin-top:10px; margin-bottom: 30px;">
+                    {{ entry . location . city }}, {{ entry . location . state }}
+                </p>
+                {% endif %}
+            </div>
+
+            {# "This farm produces" Badges #}
+            <div class="bg-white rounded-lg  max-w-[280px] shadow-xl" style="padding: 38px 30px">
+                <h2 class="text-black mb-4" style="font-size:20px; weight: 400;   font-family: 'Inter', sans-serif;">This farm produces</h2>
+                {% set produceMap = {
+                  cow:     { icon: 'cow',     label: 'Beef' },
+                  sheep:    { icon: 'lamb',    label: 'Lamb' },
+                  pig:     { icon: 'pig',     label: 'Pork' },
+                  goat:    { icon: 'goat',    label: 'Goat' },
+                  chicken: { icon: 'chicken', label: 'Chicken' }
+                } %}
+                {# {{ dump(entry . animalCategoriesMulti) }} #}
+                <ul class="grid grid-cols-1 gap-4">
+                    {% for option in entry.animalCategoriesMulti ?? [] %}
+                    {% set key = option.value %}
+                    {% if produceMap[key] is defined %}
+                    <li class="flex items-center space-x-2">
+                        <img src="{{ siteUrl }}webassets/{{ (produceMap[key] . label) | lower }}.svg"
+                            alt="{{ produceMap[key] . label }} icon" class="w-10 h-10">
+                        <span class="text-md">{{ produceMap[key] . label }}</span>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </aside>
+        <section class="flex-1" style="max-width: 836px; padding-bottom: 4rem;">
+            {% set galleryImages = entry.storeGallery.all() %}
+            {% if galleryImages %}
+            <div class="swiper main-swiper mb-4">
+                <div class="swiper-wrapper">
+                    {% for img in galleryImages %}
+                    <div class="swiper-slide">
+                        <img src="{{ img . getUrl('large') }}" alt="{{ entry . title }} gallery image"
+                            class="w-full  object-cover rounded" style="height:326px">
+                    </div>
+                    {% endfor %}
+                </div>
+                {# optional navigation #}
+                <div class="swiper-button-prev"></div>
+                <div class="swiper-button-next"></div>
+                {# optional pagination #}
+                <div class="swiper-pagination"></div>
+            </div>
+
+            {# 2) Thumbnails slider #}
+            <div class="swiper thumbs-swiper mt-2">
+                <div class="swiper-wrapper">
+                    {% for img in galleryImages %}
+                    <div class="swiper-slide  flex-shrink-0" style="width:201px; height:124px;">
+                        <img src="{{ img . getUrl('medium') }}" alt="{{ entry . title }} thumbnail"
+                            class="w-full h-full object-cover rounded cursor-pointer">
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            <div>
+
+                {# Awards & Certifications #}
+                <div class="grid grid-cols-1 md:grid-cols-2">
+                    <div class="rounded-lg shadow " style="padding:40px 0px">
+                        <h3 class="font-bold mb-4 text-2xl" style="font-family: 'Inter', sans-serif;">Farm Awards</h3>
+                        <ul class="space-y-4">
+                            {% for b in entry.awards %}
+                            <li class="flex items-center gap-3">
+                                <svg width="60" height="52" viewBox="0 0 56 52" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path
+                                        d="M48.6758 27.1349C50.0728 27.1349 51.4155 26.7312 52.5995 25.9365C54.5621 24.6099 55.9243 22.2034 55.9773 19.7008C56.0382 18.4287 55.9773 17.0813 55.7914 15.58C55.6869 14.7211 54.9301 14.0558 53.9554 14.1525C52.2893 14.367 50.5818 15.1579 49.1584 16.3961C49.0914 15.8419 49.0028 15.292 48.8927 14.7466C50.4718 13.9644 51.6926 12.7081 52.3238 11.1403C53.2386 8.94539 52.9519 6.23444 51.5724 4.06511C50.805 2.85543 49.9783 1.74517 49.118 0.761457C48.5203 0.0804928 47.4886 0.0100555 46.8045 0.607677C45.3209 1.90387 44.3211 3.78478 43.9126 6.06305C43.5433 8.24977 43.8306 10.0936 44.6568 12.0915C48.0905 20.2491 44.9371 29.5766 37.7939 34.1329C37.2882 34.4483 36.8888 34.8845 36.6153 35.3922H29.6405V28.69L35.4147 31.688C35.9791 31.9797 36.6446 31.9167 37.1353 31.5582C37.6384 31.1929 37.8916 30.5761 37.7891 29.9624L36.4193 21.7209L42.3713 15.8585C42.8135 15.4228 42.9721 14.7738 42.7798 14.1842C42.5875 13.593 42.0781 13.1605 41.4645 13.0675L33.2422 11.8294L29.4947 3.5446C28.9628 2.3686 27.0369 2.3686 26.505 3.5446L22.7575 11.8294L14.5352 13.0678C13.9216 13.1608 13.412 13.5934 13.2199 14.1845C13.0276 14.7742 13.1862 15.423 13.6284 15.8588L19.5804 21.7212L18.2106 29.9628C18.108 30.5764 18.3611 31.1932 18.8644 31.5585C19.3675 31.9239 20.0307 31.9735 20.585 31.6884L26.3592 28.6902V35.3924H19.3329C18.7255 34.3741 17.7972 33.9123 16.9277 33.2327C12.3197 29.5062 9.9851 24.1392 9.9851 18.9863C9.9851 12.4354 13.0093 11.3954 12.1144 6.04402C11.7059 3.78336 10.7078 1.90398 9.22571 0.607896C8.54803 0.0119151 7.50656 0.0791804 6.91222 0.761676C6.04543 1.75184 5.21878 2.86374 4.45775 4.06369C3.07832 6.23302 2.78826 8.94386 3.69673 11.1228C4.3346 12.7051 5.55828 13.9648 7.13896 14.7477C7.0286 15.2935 6.94033 15.8437 6.87318 16.3984C5.44508 15.1579 3.70821 14.3669 2.04386 14.1526C1.61129 14.1061 1.17226 14.2167 0.827837 14.4859C0.483417 14.7534 0.25909 15.1491 0.207793 15.5818C0.0234981 17.0846 -0.0357828 18.4336 0.0203263 19.6737C0.0892321 22.2676 1.50005 24.6804 3.44506 25.9494C4.58419 26.7345 5.93157 27.1365 7.33988 27.1365C7.66833 27.1365 8.00192 27.0968 8.3354 27.0529C8.5431 27.5597 8.75092 28.0655 8.99613 28.5551C7.52013 28.3643 5.674 28.411 3.86637 29.3075C3.03272 29.7209 2.71575 30.7358 3.1422 31.5426C3.7174 32.6369 4.40307 33.901 5.21856 35.0048C6.60838 37.0335 8.89398 38.4287 11.5936 38.4287C13.2268 38.4287 14.7967 37.8028 16.0923 36.6796C16.2932 36.823 16.482 36.9639 16.5154 37.0333V48.5176H14.8748C13.968 48.5176 13.2342 49.2514 13.2342 50.1582C13.2342 51.065 13.968 51.7988 14.8748 51.7988H41.1247C42.0315 51.7988 42.7653 51.065 42.7653 50.1582C42.7653 49.2514 42.0315 48.5176 41.1247 48.5176H39.4841V37.2095C39.5038 37.1078 39.5465 37.0124 39.5465 36.9065C39.6745 36.8248 39.785 36.7245 39.9108 36.6404C43.3242 39.6515 48.1566 38.7269 50.8498 35.0144C51.6192 33.8429 52.3701 32.728 52.9502 31.4689C53.3219 30.663 52.9839 29.7065 52.1876 29.3123C50.6903 28.5708 48.9907 28.353 47.028 28.594C47.2823 28.0891 47.5329 27.582 47.7464 27.0569C48.0577 27.096 48.369 27.1349 48.6758 27.1349ZM31.2811 45.2361H24.7186C23.8118 45.2361 23.078 44.5023 23.078 43.5955C23.078 42.6887 23.8118 41.9549 24.7186 41.9549H31.2811C32.1879 41.9549 32.9217 42.6887 32.9217 43.5955C32.9217 44.5023 32.1879 45.2361 31.2811 45.2361Z"
+                                        fill="#C0C0C0" />
+                                </svg>
+
+                                <div>
+                                    <p  style="font-size:20px; weight:400    ; font-family: 'Inter', sans-serif;">{{ b . awardName }}</p>
+                                    <p class="italic" style="font-size:15px; color:#878787  ; font-family: 'Inter', sans-serif;">{{ b . awardDescription }}</p>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {# {{ dump(entry . certifications) }} #}
+                    <div class="rounded-lg shadow " style="padding:40px 0px">
+                        <h3 class="font-bold text-2xl mb-4" style="font-family: 'Inter', sans-serif;">Farm Certifications</h3>
+                        <ul class="space-y-4">
+
+
+                            {% for cert in entry.certifications.all() %}
+                            <li class="space-y-2">
+
+                                <div class="flex items-center gap-3">
+                                    <svg width="57" height="58" viewBox="0 0 57 58" fill="none"
+                                        xmlns="http://www.w3.org/2000/svg">
+                                        <path
+                                            d="M28.5 11.5785C19.121 11.5785 11.501 19.2113 11.501 28.5779C11.501 37.944 19.134 45.5768 28.5 45.5768C37.866 45.5768 45.499 37.944 45.499 28.5779C45.499 19.2113 37.879 11.5785 28.5 11.5785ZM37.025 24.5028L26.766 34.1792C26.577 34.3651 26.321 34.4677 26.055 34.4642C25.777 34.4667 25.51 34.3545 25.317 34.1534L19.949 28.6426C19.555 28.2343 19.564 27.5849 19.969 27.1877C20.373 26.7905 21.022 26.793 21.424 27.1932L26.081 31.9799L35.602 23.0019C36.017 22.6087 36.671 22.6264 37.064 23.0408C37.457 23.4552 37.44 24.1096 37.025 24.5028Z"
+                                            fill="#C0C0C0" />
+                                        <path
+                                            d="M52.912 34.7745L57 28.5779L52.912 22.3808C52.792 22.1969 52.733 21.9796 52.744 21.7597L53.158 14.3342L46.547 10.9837C46.352 10.8852 46.193 10.7265 46.094 10.5309L42.756 3.91992L35.331 4.3338C35.111 4.34442 34.894 4.28579 34.71 4.16552L28.5 0.0777588L22.303 4.16552C22.119 4.28579 21.902 4.34442 21.682 4.3338L14.256 3.91992L10.906 10.5309C10.807 10.7265 10.649 10.8852 10.453 10.9837L3.84201 14.321L4.25601 21.7471C4.26701 21.9664 4.20801 22.1837 4.08801 22.3682L0 28.5779L4.08801 34.7745C4.20801 34.9589 4.26701 35.1757 4.25601 35.3955L3.84201 42.8211L10.453 46.1589C10.649 46.2575 10.807 46.4162 10.906 46.6117L14.244 53.2227L21.669 52.8083H21.721C21.922 52.8108 22.12 52.8689 22.29 52.9766L28.487 57.0649L34.684 52.9766C34.868 52.8568 35.085 52.7982 35.305 52.8083L42.731 53.2227L46.069 46.6117C46.167 46.4162 46.326 46.2575 46.521 46.1589L53.132 42.8211L52.718 35.3955C52.729 35.1752 52.796 34.9614 52.912 34.7745ZM28.5 47.6467C17.982 47.6467 9.431 39.0952 9.431 28.5779C9.431 18.0601 17.982 9.50857 28.5 9.50857C39.018 9.50857 47.569 18.0601 47.569 28.5779C47.569 39.0952 39.018 47.6467 28.5 47.6467Z"
+                                            fill="#C0C0C0" />
+                                    </svg>
+                                    {% set type = cert.certificationType.one() %}
+                                    {% if type %}
+
+                                    <div>
+                                        <p  style="font-size:20px; weight:400; font-family: 'Inter', sans-serif;">{{ type . title }}</p>
+                                        {% if cert.certificationDocument.one() %}
+                                        <a href="{{ cert . certificationDocument . one() . getUrl() }}" target="_blank"
+                                            class=" italic hover:underline"  style="font-size:15px; color:#878787; font-family: 'Inter', sans-serif;">
+                                            View Document
+                                        </a>
+                                        {% endif %}
+                                    </div>
+
+                                    {% endif %}
+                                </div>
+
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                <style>
+          .policy-grid {
+            margin-top: 2rem;
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(1, 1fr);
+            gap: 1.5rem;
+          }
+
+          @media (min-width: 640px) {
+            .policy-grid {
+              grid-template-columns: repeat(3, 1fr);
+            }
+          }
+        </style>
+          <div  class="policy-grid">
+              {% set policies = {
+                'Shipping Policy':    entry.shippingPolicy,
+                'Cancellation Policy': entry.cancellationPolicy,
+                'Refund Policy':      entry.refundPolicy
+              } %}
+              {% for label, field in policies %}
+                {% if field %}
+                  <details class="relative bg-white rounded-lg shadow-xl group">
+                 <summary class="flex justify-between items-center cursor-pointer text-xl font-medium leading-tight list-none p-6" style="font-family: 'Inter';">
+                    {{ label }}
+                    <span class="h-5 w-5 transform transition-transform duration-200 group-open:rotate-180">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7.63133 15.7071C8.02186 16.0976 8.65502 16.0976 9.04555 15.7071L15.4095 9.34315C15.8 8.95262 15.8 8.31946 15.4095 7.92893C15.019 7.53841 14.3858 7.53841 13.9953 7.92893L8.33844 13.5858L2.68159 7.92893C2.29106 7.53841 1.6579 7.53841 1.26737 7.92893C0.876848 8.31946 0.876848 8.95262 1.26737 9.34315L7.63133 15.7071ZM8.33844 0L7.33844 0L7.33844 15L8.33844 15L9.33844 15L9.33844 0L8.33844 0Z" fill="black"/>
+                      </svg>
+                    </span>
+                  </summary>
+                    <div class="absolute top-full left-0 w-full mt-1 bg-white rounded-b-lg shadow-xl p-6 z-20 prose text-lg text-gray-700" style="font-family: 'Inter';">
+                      {{ field | raw }}
+                    </div>
+                  </details>
+                {% endif %}
+              {% endfor %}
+            </div>
+
+
+
+                {# Rest of your section content... #}
+        </section>
+
+        {# ---------------------
+   Attributes Cards Grid
+   --------------------- #}
+
+
+
+    </div>
+    {# ---------------------
+   Attributes Cards Grid
+   --------------------- #}
+
+    {# {{ dump(entry . businessPageBlocks . all()) }} #}
+    {# ─────────────────────── Page Blocks ─────────────────────── #}
+
+</div>
+{% set attrs = entry.pAttributes.all() %}
+{% set selectedTitles = attrs|map(a => a.title) %}
+
+{# Define all attribute cards #}
+{% set attributeCards = [
+  {
+    title: 'Animal Feed',
+    icon: 'animal-feed',
+    values: [
+      { icon: 'grain-assisted-grain-access',           label: 'Grain Access' },
+      { icon: 'native-bushes-and-grasses',  label: 'Native Bushes And Grasses' },
+      { icon: 'grass-access-whole-life',    label: 'Access (non grain) Grass Fed and' },
+      { icon: 'grass-fed',     label: 'Grass Fed and Finished' }
+      {icon: 'pellet-assisted-access-non-grain' , label: 'Pellet Assisted / Access (non grain)'}
+    ]
+  },
+  
+      {
+    title: 'Animal Age',
+    icon: 'animal-age',  
+    values: [
+      { icon: '5-years-old', label: '5+ Years Old' },
+      { icon: 'ewe-ram-2-years', label: 'Ewe / Ram 2+ Years' },
+      { icon: 'hogget', label: 'Hogget' },
+      { icon: 'lamb-0-1-year', label: 'Lamb (0 - 1 Year)' },
+      { icon: 'lamb-1-2-years', label: 'Lamb (1 - 2 Years)' },
+      { icon: 'steer-2-years', label: 'Steer (3+ Years)' },
+      { icon: 'steer-3-years', label: 'Steer 3+ Years' },
+      { icon: 'two-tooth', label: 'Two Tooth' },
+      { icon: 'yealing-1-2-years', label: 'Yealing (1 - 2 Years)' }
+    ]
+  }
+  ,
+  {
+    title: 'Animal Life',
+    icon: 'animal-life',
+    values: [
+      { icon: 'outdoor-access', label: 'Outdoor Access' },
+      { icon: 'free-range',     label: 'Free Range' },
+      { icon: 'feed-lot',        label: 'Feedlot' },
+      { icon: 'caged',          label: 'Caged' }
+      { icon: 'wild-caught' , label: 'Wildcat'}
+    ]
+  },
+  {
+    title: 'Animal Finishing',
+    icon: 'animal-finishing',
+    values: [
+      { icon: 'grain-fed-120-days', label: 'Grain Finished 120 Days' },
+      { icon: 'grain-fed-60-days',  label: 'Grain Finished 60 Days' },
+      { icon: 'grain-fed',  label: 'Grain Finished 30 Days' },
+      { icon: 'grain-finished',     label: 'Grass Finished' }
+    ]
+  },
+  {
+    title: 'Animal Health',
+    icon: 'animal-health',
+    values: [
+      { icon: 'gmo-free',            label: 'GMO Free' },
+      { icon: 'no-added-hormones',   label: 'No Added Hormones' },
+      { icon: 'minimal-antibiotics', label: 'Minimal Antibiotics' },
+      { icon: 'antibiotic-free',    label: 'Antibiotics Free' },
+      { icon: 'mrna-free',           label: 'mRNA free' },
+      { icon: 'bovear-free',         label: 'Bovear Free' }
+    ]
+  },
+  {
+    title: 'Animal Provenance',
+    icon: 'animal-provenance',
+    values: [
+      { icon: 'sourced-from-sale-yards.',        label: 'Sourced from Sale Yards' },
+      { icon: 'born-and-bred-on-farm', label: 'Born and Bred On Farm' },
+      { icon: 'source d-from-local-farms',       label: 'Sourced from Local Farms' }
+    ]
+  },
+  {
+    title: 'Delivery Temperature',
+    icon: 'delivery-temperature',
+    values: [
+      { icon: 'frozen',  label: 'Frozen' },
+      { icon: 'chilled', label: 'Chilled' },
+       { icon: 'road-freight', label: 'Road Freight' }
+    ]
+  },
+  {
+    title: 'Farming Practices',
+    icon: 'farming-practices',
+    values: [
+      { icon: 'pasture-raised',  label: 'Pasture Raised' },
+      { icon: 'regenerative-farming',    label: 'Regenerative Farming' },
+      { icon: 'organic-farming', label: 'Organic Farming' }
+    ]
+  },
+  {
+    title: 'Breed',
+    icon: 'breed',
+    values: [
+        { icon: 'australian-lowline', label: 'Australian Lowline' },
+        { icon: 'belgian-blue', label: 'Belgian Blue' },
+        { icon: 'belted-galloway', label: 'Belted Galloway' },
+        { icon: 'berkshire', label: 'Berkshire' },
+        { icon: 'black-angus', label: 'Black Angus' },
+        { icon: 'black-angus', label: 'Black Angus' },
+        { icon: 'border-leicester', label: 'Border Leicester' },
+        { icon: 'brahman', label: 'Brahman' },
+        { icon: 'brown-swiss', label: 'Brown Swiss' },
+        { icon: 'charolais', label: 'Charolais' },
+        { icon: 'cheviot', label: 'Cheviot' },
+        { icon: 'chicken', label: 'Chicken' },
+        { icon: 'dexter', label: 'Dexter' },
+        { icon: 'dorper', label: 'Dorper' },
+        { icon: 'droughtmaster', label: 'Droughtmaster' },
+        { icon: 'first-cross-merino', label: 'First Cross Merino' },
+        { icon: 'hereford', label: 'Hereford' },
+        { icon: 'limousin', label: 'Limousin' },
+        { icon: 'lowline', label: 'Lowline' },
+        { icon: 'merino', label: 'Merino' },
+        { icon: 'murray-grey', label: 'Murray Grey' },
+        { icon: 'poll-hereford', label: 'Poll Hereford' },
+        { icon: 'red-angus', label: 'Red Angus' },
+        { icon: 'square-meater', label: 'Square Meater' },
+        { icon: 'suffolk', label: 'Suffolk' },
+        { icon: 'wagyu', label: 'Wagyu' },
+        { icon: 'white-suffolk', label: 'White Suffolk' },
+        { icon: 'wiltipoll', label: 'Wiltipoll' }
+    ]
+  }
+  
+] %}
+
+<div class="max-w-[1500px] pb-10">
+  <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-6">
+    {% for card in attributeCards %}
+      {# Find matching attributes for this card #}
+      {% set matches = [] %}
+      {% for item in card.values %}
+        {% if item.label in selectedTitles %}
+          {% set matches = matches|merge([item]) %}
+        {% endif %}
+      {% endfor %}
+      
+      {# Only show card if there are matches #}
+      {% if matches|length %}
+        <div class="bg-white rounded-lg shadow-xl p-6">
+          <div class="flex items-center mb-4">
+            <h4 class="font-medium text-md text-green-600 text-center w-full">{{ card.title }}</h4>
+          </div>
+
+          <ul class="space-y-4">
+            {% for item in matches %}
+              <li class="flex items-center">
+                <img src="{{ siteUrl }}webassets/animal-attribute/{{ item.icon }}.svg"
+                  class="h-10 w-10 text-green-600 mr-2"
+                  alt="{{ item.label }} icon">
+                <span class="text-sm">{{ item.label }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% for b in entry.businessPageBlocks.all() %}
+  {% set bgColor = loop.index is even ? '#EFEFEF' : '#ffffff' %}
+  {% if b.blockHeading %}
+    <section style="padding-top: 5rem; padding-bottom: 5rem; width: 100%; background-color: {{ bgColor }};">
+      <div style="max-width: 80rem; margin: 0 auto; padding-left: 1rem; padding-right: 1rem; display: flex; flex-direction: row; justify-content: space-between; gap: 18px; align-items: flex-start; flex-wrap: wrap;">
+        
+        {# Block header #}
+        <div style="width: 100%; display: flex; align-items: center; margin-bottom: 2rem;">
+          {{ inlineSvg('house', 'h-6 w-6 text-green-600 mr-2') }}
+          <span style="font-size: 1.25rem; font-weight: 400; text-transform: uppercase; color: #1E1E1E; font-family: 'Poppins', sans-serif;">{{ b.type.name }}</span>
+        </div>
+
+        {% if b.layout.value == 'right' %}
+          {# Text on left #}
+          <div style="flex: 0 0 856px; display: flex; flex-direction: column; gap: 1rem;">
+            <h2 style="font-size: 36px; font-weight: 700; text-transform: uppercase; color: #1f2937; font-family: 'Poppins', sans-serif;">{{ b.blockHeading }}</h2>
+            <p style="color: #353535; font-size: 20px; font-weight: 500; font-family: 'Inter', sans-serif;">{{ b.text | raw }}</p>
+          </div>
+
+          {# Image on right #}
+          <div style="flex: 0 0 320px;">
+            {% if b.image.one() %}
+              <img src="{{ b.image.one().getUrl('large') }}"
+                   alt="{{ b.blockHeading }}"
+                   style="width: 320px; height: 315px; object-fit: cover; border-radius: 0.5rem; box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);">
+            {% endif %}
+          </div>
+
+        {% else %}
+          {# Image on left #}
+          <div style="flex: 0 0 320px;">
+            {% if b.image.one() %}
+              <img src="{{ b.image.one().getUrl('large') }}"
+                   alt="{{ b.blockHeading }}"
+                   style="width: 320px; height: 315px; object-fit: cover; border-radius: 0.5rem; box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);">
+            {% endif %}
+          </div>
+
+          {# Text on right #}
+          <div style="flex: 0 0 856px; display: flex; flex-direction: column; gap: 1rem;">
+            <h2 style="font-size: 36px; font-weight: 700; text-transform: uppercase; color: #1f2937; font-family: 'Poppins', sans-serif;">{{ b.blockHeading }}</h2>
+            <p style="color: #353535; font-size: 20px; font-weight: 500; font-family: 'Inter', sans-serif;">{{ b.text | raw }}</p>
+          </div>
+        {% endif %}
+
+      </div>
+    </section>
+  {% endif %}
+{% endfor %}
+
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        // thumbs slider
+        const thumbs = new Swiper('.thumbs-swiper', {
+          spaceBetween: 20,
+          slidesPerView: 4,
+          freeMode: true,
+          watchSlidesProgress: true,
+        });
+
+        // main slider
+        new Swiper('.main-swiper', {
+          loop: true,
+          spaceBetween: 20,
+          navigation: {
+            nextEl: '.swiper-button-next',
+            prevEl: '.swiper-button-prev',
+          },
+          pagination: {
+            el: '.swiper-pagination',
+            clickable: true,
+          },
+          thumbs: {
+            swiper: thumbs,
+          },
+        });
+      });
+    </script>
+
+
+<script>
+    // find all your policy <details>...
+    const details = document.querySelectorAll('details[data-policy-type]');
+    details.forEach(d => {
+        d.addEventListener('toggle', () => {
+            if (d.open) {
+                // when one opens, close all the others
+                details.forEach(other => {
+                    if (other !== d) other.open = false;
+                });
+            }
+        });
+    });
+</script>
+{% endblock %}

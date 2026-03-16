@@ -1,0 +1,8 @@
+{# display list of orders #}
+
+
+
+{% include '_vendor/orders/_order_list.twig' with {
+	base_url: base_url ~ '/orders',
+	orders: butcherGetOrders(butcher.id),
+} %}

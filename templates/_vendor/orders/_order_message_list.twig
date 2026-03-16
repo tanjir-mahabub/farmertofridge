@@ -1,0 +1,1316 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Runs" %}
+
+
+{# {%- set currentUser = currentUser ?? craft.app.user.identity -%}
+{%- set vendor = currentUser.vendorId[0] ?? craft.commerce.vendors()
+            .user(currentUser)
+            .one() -%} #}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Order Message Runs</h2>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+
+<div class="dashboard-section p-4 lg:p-10">
+  <div class="w-full text-start">
+    <a class="mx-auto my-4 btn-green" href="{{siteUrl('v/orders/my-run')}}">
+      {{inlineSvg('chevron-left','h-6')}} Go Back
+    </a>
+  </div>
+  
+  {% set token = craft.app.request.getParam('token') %}
+  {% set runid = craft.app.request.getParam('runid') %}
+  {% set vendorId = vendor.wc_vendor_id ?: vendor.id %}
+  
+  <div class="flex items-center">
+    {{inlineSvg('clipboard-document-check','h-11 mr-2 text-green-700')}}
+    <h1 class="my-4 text-2xl lg:text-4xl font-bold">My Run</h1>
+  </div>
+
+  <div class="lg:flex lg:flex-row lg:gap-6">
+    <div class="w-full">
+      {# left div #}
+      {% set getOrderRuns = craft.app.craftController.getMyOrderRuns(currentUser.vendorId[0].id,runid)  %}
+      {% if getOrderRuns %}
+      <div>
+        <div class="w-full">
+          <div class="flex flex-col lg:flex-row justify-between w-full">
+            <h1 class="my-4 text-xl lg:text-2xl font-bold">Orders In Run</h1>
+            <div class="flex gap-x-4">
+              <div class="flex items-center justify-center gap-4">
+                <h3 class="text-base lg:text-lg">Run Status: <span class="text-blue-600">{{ getOrderRuns.run_status }}</span></h3>
+              </div>
+            </div>
+          </div>
+
+          {# Send Message #}
+           <div class="w-full">
+              <div class="flex flex-col lg:flex-row w-full items-center gap-2 lg:gap-x-4 mb-2">
+                <h2 class="text-xl lg:text-3xl">{{ getOrderRuns.runname }}</h2>
+                <span class="hidden lg:inline">|</span>
+                <h2 class="text-xl lg:text-3xl">{{ getOrderRuns.facingname }}</h2>
+              </div> 
+
+              <div class="card bg-slate-300 w-full lg:w-max px-4 lg:px-8 py-4">  
+                  <div class="flex flex-col lg:flex-row items-start lg:items-center w-full gap-4 mt-3">
+                    <div class="flex flex-col lg:flex-row items-start lg:items-center gap-2 lg:gap-4 w-full lg:w-auto">
+                      <p class="dates w-max">Abattoir Date:</p>
+                      <div class="flex items-center text-left w-full lg:w-auto">
+                        {% set product = { abattoirDate: getOrderRuns.abattoirdate, abattoirDate: getOrderRuns.abattoirdate } %}
+                        {% include '_includes/components/date_input.twig' with {fieldname: 'abattoirDate', date: product.abattoirDate, xmodel: 'abattoirDate', id: 'abattoirDate'} %}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row items-start lg:items-center gap-2 lg:gap-4 w-full lg:w-auto">
+                      <p class="dates w-max">Butcher Date:</p>
+                      <div class="flex items-center text-left w-full lg:w-auto">
+                        {% set product = { butcherDateStart: getOrderRuns.butcherdate, butcherDateStart: getOrderRuns.butcherdate } %}
+                        {% include '_includes/components/date_input.twig' with {fieldname: 'butcherDateStart', date: product.butcherDateStart, xmodel: 'butcherDateStart', id: 'butcherDateStart'} %}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row items-start lg:items-center gap-2 lg:gap-4 w-full lg:w-auto">
+                      <p class="dates w-max">Delivery Date:</p>
+                      <div class="flex items-center text-left w-full lg:w-auto">
+                        {% set product = { deliveryWindowStart: getOrderRuns.deliverydate, deliveryWindowEnd: getOrderRuns.deliverydate } %}
+                        {% include '_includes/components/date_input.twig' with {fieldname: 'deliveryWindowStart', date: product.deliveryWindowStart, xmodel: 'deliveryWindowStart', id: 'deliveryWindowStart'} %}
+                      </div>
+                    </div>
+                  </div>
+
+            <p class="px-0 pt-3 pb-4 text-base font-semibold">
+  Message All Orders in Run <span class="text-red-700">*</span>
+</p>
+
+<div class="w-full"
+     x-data="{
+        quill: null,
+        content: '',
+        limit: 2000,
+        charCount: 0,
+        initQuill() {
+            this.quill = new Quill(this.$refs.editor, {
+                modules: {
+                    toolbar: [
+                        [{ 'header': [1, 2, 3, false] }],
+                        ['bold', 'italic', 'underline'],
+                        [{ list: 'ordered' }, { list: 'bullet' }],
+                        ['link', 'code-block', 'clean']
+                    ]
+                },
+                theme: 'snow',
+                placeholder: 'Enter your message here...'
+            });
+
+            this.quill.on('text-change', () => {
+                const text = this.quill.getText().trim();
+                this.charCount = text.length;
+                if (text.length > this.limit) {
+                    this.truncateToLimit();
+                }
+                this.content = this.quill.root.innerHTML;
+            });
+        },
+        truncateToLimit() {
+            const delta = this.quill.getContents();
+            let length = 0;
+            let ops = [];
+
+            for (let op of delta.ops) {
+                if (length >= this.limit) break;
+
+                if (typeof op.insert === 'string') {
+                    const remaining = this.limit - length;
+                    if (op.insert.length <= remaining) {
+                        ops.push(op);
+                        length += op.insert.length;
+                    } else {
+                        ops.push({ ...op, insert: op.insert.substring(0, remaining) });
+                        length = this.limit;
+                    }
+                } else {
+                    ops.push(op);
+                }
+            }
+
+            this.quill.setContents({ ops });
+            this.quill.setSelection(this.quill.getLength(), 0);
+        }
+     }"
+     x-init="initQuill()"
+>
+    <!-- Quill Editor Container -->
+    <div x-ref="editor" class="min-h-[150px] bg-white border border-gray-300 rounded"></div>
+
+    <!-- Required Field Hidden Input -->
+    <input type="hidden" name="story" x-model="content" required>
+
+    <!-- Character Limit Display -->
+    <p class="text-xs text-gray-400 mt-1">
+        You have <span x-text="limit - charCount"></span> characters remaining
+    </p>
+</div>
+
+
+                <div class="flex flex-col lg:flex-row items-start lg:items-center gap-2 mt-3">
+                  <h3 class="w-full lg:w-auto">Update Order Status To: <span class="text-red-700">*</span></h3>
+                  <select name="select" id="status-select" class="px-1 py-2 w-full lg:w-auto">
+                      <option value="">--Please choose an option--</option>
+                      <option value="Pending Payment">Pending Payment</option>
+                      <option value="At Farm">At Farm</option>
+                      <option value="At Butcher">At Butcher</option>
+                      <option value="Ready for Courier">Ready for Courier</option>
+                      <option value="Ready for Customer Pickup">Ready for Customer Pickup</option>
+                      <option value="Collected by Courier">Collected by Courier</option>
+                      <option value="Out for Delivery">Out for Delivery</option>
+                      <option value="Delayed">Delayed</option>
+                       <option value="Refunded">Refunded</option>
+                      <option value="Delivered">Delivered</option>
+                      <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div class="flex gap-6 m-2" style="padding:10px;background-color:#d4ead5;border-radius:8px; display:none;">
+                    <span style="height:20px;">Temporary Email Receiver: </span><br><input type="text" id="tempemail" style="width:350px;float:left;" value="{{ currentUser.email }}" placeholder="Temporary Email Receiver">
+                </div>
+
+                <div class="flex justify-end gap-6 pt-5">
+                  <div style="display:none;" class=""><a  class="mx-auto my-4 text-center btn-green" href="{{siteUrl('v/orders/split')}}">Split Run</a></div>
+                  <div class=""><a class="mx-auto my-4 text-center btn-red" href="#" id="deleteRunButton" style="display:none;">Remove Orders From Run</a></div>
+                   <button
+    id="updateButton"
+    type="button"
+    class="inline-flex w-full sm:w-auto items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold
+           text-emerald-700 bg-emerald-50 ring-1 ring-inset ring-emerald-200
+           hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600
+           transition"
+  >
+    Update — do not email
+  </button>
+
+  <!-- Primary / solid-green -->
+  <button
+    id="sendMessageButton"
+    type="button"
+    class="inline-flex w-full sm:w-auto items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold
+           text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm
+           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600
+           transition"
+  >
+    Send Message
+  </button>
+                </div>
+
+                <div id="processloading" class="ploading w-full gap-4 mt-1 mb-2" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Process Loading, please wait...</span></div>
+                {# <table class="table sortTable" style="height: 100px !important; overflow: scroll;"> table-layout:fixed; #}
+               
+                <table class="table sortTable mb-10" id="tblmsg" style="height: auto;min-height:300px;width:auto; overflow-y: scroll; max-height:600px; border:0px;table-layout:auto;">
+                            <thead class="column-header">
+                                <tr>
+                                  <th style="width:20px;">#</th>
+                                  <th scope="col" style="width:150px;">Run Status</th>
+                                  <th scope="col" style="width:180px;">Order Status</th>
+                                  <th scope="col" style="width:120px;">Order Number</th>
+                                  <th scope="col" style="width:160px;">Last Message</th>
+                                  <th scope="col" style="width:150px;">Time/Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                              {% set getMessages = craft.app.craftController.getVendorMessages(currentUser.vendorId[0].id,runid)  %}
+                              {% for msgrow in getMessages %}  
+                              {% set cnt = ( cnt | default(0) ) + 1 %}
+                                <tr>
+                                    <td>{{ cnt }}</td>
+                                    <td>{{ msgrow.run_status }}</td>
+                                    <td>{{ msgrow.order_status }}</td>
+                                    <td>{{ msgrow.order_number }}</td>
+                                    <td class="notes">
+                                      {# <span class="notes-full">{{ msgrow.message }}</span> #}
+                                        <span class="notes-short">{{ msgrow.message | join(', ') | slice(0, 50)|raw }}
+                                        {% if msgrow.message | join(', ') | length > 50|raw  %}...
+                                        {% endif %}
+                                        </span>
+                                        <span class="notes-full">{{ msgrow.message | join(', ')|raw }}</span>
+                                    </td>
+                                    <td scope="row">{{ msgrow.date_created|date('M d, Y h:i A')}}</td>
+                                </tr>
+                              {% endfor %}
+                            </tbody>
+                </table><br>
+              </div>
+          </div>
+          {# Send Message #}
+         <div class="flex justify-end">
+           <button
+                type="button"
+                id="saveTrackingCodes"
+                class="mt-6 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+              >
+                Save All Tracking Codes
+              </button>
+          </div>
+          <div class="table-container" style="max-height: 555px; margin-top:80px;"> 
+                <input type="hidden" id="runid" value="{{ runid }}">
+                <input type="hidden" id="wc_vendorid" value="244">
+                <input type="hidden" id="craft_vendorid" value="{{ vendor.id }}">
+                <input type="hidden" id="craft_userid" value="{{ currentUser.id }}">
+                <table class="table sortTable" id="tblorders" style="height: auto;min-height:300px;max-height:1000px;overflow-x: scroll; table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;">
+                  <thead class="">
+                    <tr>
+                      <th scope="col" class="first-head"></th>
+                      <th style="width:10px;">#</th>
+                      <th style="width:100px;">Customer Name</th>
+                      <th style="width:150px;">Product</th>
+                      <th style="width:110px;">Order Placed</th>
+                      <th style="width:50px;">Price</th>
+                      <th style="width:120px;">Weight/Quantity</th>
+                      <th style="width:120px;">Address</th>
+                      <th style="width:100px;">Order Number</th>
+                      <th style="width:120px;">Billing Email</th>
+                      <th style="width:120px;">Customer Notes</th>
+                      <th style="display:none;"></th>
+                      <th style="display:none;"></th>
+                      <th style="width:170px;">Order Status</th>
+                      <th style="width:170px;">Ticket Status</th>
+                      <th style="width:170px;">Tracking Code</th>
+                    </tr>
+                  </thead>
+                  <tbody id="unallocatedOrders">
+                      {# {% for order in orders %} #}
+                      {% set getVendorRunOrder = craft.app.craftController.getVendorCustomerOrders(vendorId,runid,token)  %}
+                      {% for custorder in getVendorRunOrder %}  
+           
+                      {% set cnts = ( cnts | default(0) ) + 1 %}   
+                      <tr class="clickable-row" data-recid="{{ custorder.id }}">
+                          <th scope="row"><input type="checkbox" checked class="delete-checkbox" data-recid="{{ custorder.id }}"/></th>
+                          <td>{{ cnts }}</td>
+                          <td class="name">
+                          {# {% if custorder.product_seller == '' %} #}
+                            {{ custorder.billing_first_name }} {{ custorder.billing_last_name }}
+                          {# {% else %} #}
+                            {# {{ custorder.product_seller }} #}
+                          {# {% endif %} #}
+                          </td>
+                          <td class="product">{# {{ custorder.item_name}} #}
+                          <span class="product-short">{{ custorder.item_name | join(', ') | slice(0, 30) }}
+                          {% if custorder.item_name | join(', ') | length > 30 %}...
+                          {% endif %}
+                          </span>
+                          <span class="product-full">{{ custorder.item_name | join(', ') }}</span>
+                          </td>
+                          <td class="order-date">{{ custorder.order_date|date('M d, Y h:i A') }}</td>
+                          {% set lineTotal = (custorder.item_cost|default(0)|float)
+                              + (custorder.shipping_cost|default(0)|float)
+                              - (custorder.discount_amount|default(0)|float)
+                              + (custorder.payment_fee_amount|default(0)|float) %}
+                          <td class="price">${{ lineTotal|number_format(2, '.', ',') }}</td>
+                          <td class="weight">{{ custorder.quantity | join(', ') }}</td>
+                          <td class="address">{{ custorder.billing_address ? custorder.billing_address : custorder.shipping_address}}</td>
+                         <td class="order-number">
+                            {% if custorder.addonsStatus %}
+                              <svg style="width:20px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                                <path fill-rule="evenodd" d="M7.502 6h7.128A3.375 3.375 0 0 1 18 9.375v9.375a3 3 0 0 0 3-3V6.108c0-1.505-1.125-2.811-2.664-2.94a48.972 48.972 0 0 0-.673-.05A3 3 0 0 0 15 1.5h-1.5a3 3 0 0 0-2.663 1.618c-.225.015-.45.032-.673.05C8.662 3.295 7.554 4.542 7.502 6ZM13.5 3A1.5 1.5 0 0 0 12 4.5h4.5A1.5 1.5 0 0 0 15 3h-1.5Z" clip-rule="evenodd" />
+                                <path fill-rule="evenodd" d="M3 9.375C3 8.339 3.84 7.5 4.875 7.5h9.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-9.75A1.875 1.875 0 0 1 3 20.625V9.375ZM6 12a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V12Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75ZM6 15a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V15Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd" />
+                              </svg>
+                            {% endif %}
+                            {{ custorder.order_number }}
+                          </td>
+                          <td class="order-number">{{ custorder.billing_email }}</td>
+                          <td class="notes">
+                          <span class="notes-short">{{ custorder.customer_note | slice(0, 30) }}
+                          {% if custorder.customer_note | length > 30 %}...
+                          {% endif %}
+                          </span>
+                          <span class="notes-full">{{ custorder.customer_note }}</span>
+                          </td>
+                          <td style="display:none;">{{ custorder.id }}</td>
+                          <td style="display:none;">{{ custorder.product_id }}</td>
+                          <td class="order-number">
+                          {# {{ custorder.order_status }} #}
+                            <select style="width:180px;" name="orderstatus{{ custorder.id }}" id="orderstatus{{ custorder.id }}" class="px-1 py-2 mt-1">
+                              <option selected value="{{ custorder.order_status }}">{{ custorder.order_status }}</option>
+                              <option value="Pending Payment">Pending Payment</option>
+                              <option value="At Farm">At Farm</option>
+                              <option value="At Butcher">At Butcher</option>
+                              <option value="Ready for Courier">Ready for Courier</option>
+                              <option value="Ready for Customer Pickup">Ready for Customer Pickup</option>
+                              <option value="Collected by Courier">Collected by Courier</option>
+                              <option value="Out for Delivery">Out for Delivery</option>
+                              <option value="Delayed">Delayed</option>
+                              <option value="Delivered">Delivered</option>
+                              <option value="Cancelled">Cancelled</option>
+                          </select>
+                          </td>
+                                   <td>{{custorder.ticket_status}}</td>
+                        <td>
+                        {# {{dump(custorder)}} #}
+               
+                        <input
+                          type="text"
+                          name="tracking_code_{{ custorder.id }}"
+                          id="tracking_code{{ custorder.id }}"
+                          class="tracking-code-input px-2 py-1 border rounded w-full"
+                          placeholder="Tracking code"
+                          value="{{ custorder.tracking_code ?? '' }}"
+                        >
+                      </td>
+                        </tr>
+                      {% endfor %}
+                  </tbody>
+                </table>
+          </div>  
+        </div>
+    </div> 
+    {% else %}
+    <div class="w-full">
+      <div class="flex flex-col lg:flex-row justify-between w-full">
+        <h1 class="my-4 text-xl lg:text-2xl font-bold">Orders In Run</h1>
+        <p>No orders in run</p>
+      </div>
+    </div>
+    {% endif %}
+    </div>
+
+   
+  </div>
+
+</div>
+
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // With jQuery shim, we can still use DataTables with the $ syntax
+  $('.sortTable').DataTable({
+      paging: true,
+      "iDisplayLength": -1,
+      "aLengthMenu": [[25, 50, 100, 200, 250, -1], [25, 50, 100, 200, 250, "All"]],
+  });
+});
+</script>
+<script>
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const leftTableBody = document.getElementById('leftTableBody');
+                const rightTableBody = document.getElementById('rightTableBody');
+                const selectAllLeft = document.getElementById('selectAllLeft');
+                const selectAllRight = document.getElementById('selectAllRight');
+
+                // Left Table -- rows per page
+                const rowsPerPageLeft = document.getElementById('rowsPerPageLeft');
+                const currentPageLeft = document.getElementById('currentPageLeft');
+                const totalPagesLeft = document.getElementById('totalPagesLeft');
+
+                // Right Table -- rows per page
+                const rowsPerPageRight = document.getElementById('rowsPerPageRight');
+                const currentPageRight = document.getElementById('currentPageRight');
+                const totalPagesRight = document.getElementById('totalPagesRight');
+                
+                // Left Table -- rows per page
+                let leftCurrentPage = 1;
+                let leftRowsPerPage = parseInt(rowsPerPageLeft.value);
+                
+                // Right Table -- rows per page
+                let rightCurrentPage = 1;
+                let rightRowsPerPage = parseInt(rowsPerPageRight.value);
+
+                const updateTotals = () => {
+                    const calculateTotals = (tableBody) => {
+                        let totalOrders = 0;
+                        let totalPrice = 0;
+                        let totalBeef = 0;
+                        let totalChicken = 0;
+                        let totalCow = 0;
+
+                        [...tableBody.rows].forEach(row => {
+                            const price = parseFloat(row.querySelector('.price').textContent.replace('$', ''));
+                            const product = row.querySelector('.product').textContent;
+
+                            totalOrders++;
+                            totalPrice += price;
+                            if (product.includes('Beef')) totalBeef++;
+                            if (product.includes('Chicken')) totalChicken++;
+                            if (product.includes('Cow')) totalCow++;
+                        });
+
+                        return { totalOrders, totalPrice, totalBeef, totalChicken, totalCow };
+                    };
+
+                    const leftTotals = calculateTotals(leftTableBody);
+                    const rightTotals = calculateTotals(rightTableBody);
+
+                    document.getElementById('totalLeftOrders').textContent = leftTotals.totalOrders;
+                    document.getElementById('totalLeftPrice').textContent = `$${leftTotals.totalPrice.toFixed(2)}`;
+                    document.getElementById('totalLeftBeef').textContent = leftTotals.totalBeef;
+                    document.getElementById('totalLeftChicken').textContent = leftTotals.totalChicken;
+                    document.getElementById('totalLeftCow').textContent = leftTotals.totalCow;
+
+                    document.getElementById('totalRightOrders').textContent = rightTotals.totalOrders;
+                    document.getElementById('totalRightPrice').textContent = `$${rightTotals.totalPrice.toFixed(2)}`;
+                    document.getElementById('totalRightBeef').textContent = rightTotals.totalBeef;
+                    document.getElementById('totalRightChicken').textContent = rightTotals.totalChicken;
+                    document.getElementById('totalRightCow').textContent = rightTotals.totalCow;
+                };
+
+                const moveSelectedRows = (fromTable, toTable, selectAllCheckbox) => {
+                    [...fromTable.querySelectorAll('input[type="checkbox"]:checked')].forEach(checkbox => {
+                        const row = checkbox.closest('tr');
+                        toTable.appendChild(row);
+                        checkbox.checked = false; // Uncheck checkbox in the new table
+                    });
+                    selectAllCheckbox.checked = false; // Uncheck the select all checkbox
+                    updateTotals();
+                    paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+                };
+
+                const toggleSelectAll = (checkbox, tableBody) => {
+                    const isChecked = checkbox.checked;
+                    [...tableBody.querySelectorAll('input[type="checkbox"]')].forEach(cb => cb.checked = isChecked);
+                };
+
+                selectAllLeft.addEventListener('change', () => {
+                    toggleSelectAll(selectAllLeft, leftTableBody);
+                });
+
+                selectAllRight.addEventListener('change', () => {
+                    toggleSelectAll(selectAllRight, rightTableBody);
+                });
+
+                document.getElementById('moveRight').addEventListener('click', () => {
+                    moveSelectedRows(leftTableBody, rightTableBody, selectAllLeft);
+                });
+
+                document.getElementById('moveLeft').addEventListener('click', () => {
+                    moveSelectedRows(rightTableBody, leftTableBody, selectAllRight);
+                });
+
+                const makeRowsClickable = (tableBody) => {
+                    [...tableBody.querySelectorAll('tr')].forEach(row => {
+                        row.classList.add('clickable-row');
+                        row.style.cursor = 'pointer';
+                        row.addEventListener('click', (event) => {
+                            if (event.target.type !== 'checkbox') {
+                                const checkbox = row.querySelector('input[type="checkbox"]');
+                                checkbox.checked = !checkbox.checked;
+                            }
+                        });
+                    });
+                };
+
+                makeRowsClickable(leftTableBody);
+                makeRowsClickable(rightTableBody);
+
+                const paginate = (tableBody, page, rowsPerPage, currentPageElement, totalPagesElement) => {
+                    const rows = [...tableBody.rows];
+                    const totalPages = Math.ceil(rows.length / rowsPerPage);
+                    currentPageElement.textContent = page;
+                    totalPagesElement.textContent = totalPages;
+
+                    rows.forEach((row, index) => {
+                        row.style.display = (index >= (page - 1) * rowsPerPage && index < page * rowsPerPage) ? '' : 'none';
+                    });
+                };
+
+                rowsPerPageLeft.addEventListener('change', () => {
+                    leftRowsPerPage = parseInt(rowsPerPageLeft.value);
+                    leftCurrentPage = 1;
+                    paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+                });
+
+                document.getElementById('prevPageLeft').addEventListener('click', () => {
+                    if (leftCurrentPage > 1) {
+                        leftCurrentPage--;
+                        paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+                    }
+                });
+
+                document.getElementById('nextPageLeft').addEventListener('click', () => {
+                    const totalPages = Math.ceil(leftTableBody.rows.length / leftRowsPerPage);
+                    if (leftCurrentPage < totalPages) {
+                        leftCurrentPage++;
+                        paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+                    }
+                });
+
+                
+                const paginateRight = (tableBody, page, rowsPerPage, currentPageElement, totalPagesElement) => {
+                    const rows = [...tableBody.rows];
+                    const totalPages = Math.ceil(rows.length / rowsPerPage);
+                    currentPageElement.textContent = page;
+                    totalPagesElement.textContent = totalPages;
+
+                    rows.forEach((row, index) => {
+                        if (index >= (page - 1) * rowsPerPage && index < page * rowsPerPage) {
+                            row.style.display = '';
+                        } else {
+                            row.style.display = 'none';
+                        }
+                    });
+                };
+
+                rowsPerPageRight.addEventListener('change', () => {
+                    rightRowsPerPage = parseInt(rowsPerPageRight.value);
+                    rightCurrentPage = 1;
+                    paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+                });
+
+                document.getElementById('prevPageRight').addEventListener('click', () => {
+                    if (rightCurrentPage > 1) {
+                        rightCurrentPage--;
+                        paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+                    }
+                    
+                });
+
+                document.getElementById('nextPageRight').addEventListener('click', () => {
+                    const totalPages = Math.ceil(rightTableBody.rows.length / rightRowsPerPage);
+                    if (rightCurrentPage < totalPages) {
+                        rightCurrentPage++;
+                        paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+                    }
+                    
+                });
+                
+                    paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);                
+                    paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);                
+                    updateTotals();
+                    
+                });   
+
+
+
+// Old scripts below -- DO NOT DELETE
+
+
+
+{# document.getElementById('sendMessageButton_old').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const checkboxes = document.querySelectorAll('.delete-checkbox:checked');
+    const peopleCount = checkboxes.length;
+    const selectedStatus = document.getElementById('status-select').value;
+  
+    // Check if a status option is selected
+    if (selectedStatus === "") {
+        Swal.fire({
+            title: 'No status selected',
+            text: 'Please select a status before sending a message.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This will message all orders in the current run<br><br>Status: <span style="color: blue;">${selectedStatus}</span>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your message is being sent.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+
+                   // alert("Ok");
+                  var runid = $("#runid").val();
+                  var wc_vendorid = $("#wc_vendorid").val();
+                  var craft_vendorid = $("#craft_vendorid").val();
+                  var craft_userid = $("#craft_userid").val();
+                  var abattoirDate = $('[name=abattoirDate]').val();
+                  var butcherDateStart = $("[name=butcherDateStart]").val();  
+                  var deliveryWindowStart = $("[name=deliveryWindowStart]").val(); 
+                  var runstatus = $("[name=select]").val();
+                  var message = $("[name=story]").val();
+
+                  var msg = runid + ' - ' + wc_vendorid + ' - ' + craft_vendorid + ' - ' + craft_userid + ' - ' + abattoirDate + ' - ' + butcherDateStart + ' - ' +  deliveryWindowStart;
+                   $("#processloading").show();  
+
+                        var array = [];
+                        $("#tblorders input[type=checkbox]:checked").each(function () {
+                        //$("#tblorders tr").each(function () {
+                          var row = $(this).closest("tr")[0];
+                          //var rid = row.cells[10].innerHTML
+                          //var orderstatuss =  $("#orderstatus"+rid+"").val()
+                          array.push( {
+                            //orderid: row.cells[7].innerHTML,
+                            //email:  row.cells[8].innerHTML,
+                            id:  row.cells[11].innerHTML,
+                            //productid:  row.cells[11].innerHTML,
+                            orderstatus:  $("#orderstatus"+row.cells[11].innerHTML).val()
+                          });
+                        });
+                        
+                        var arrStr = encodeURIComponent(JSON.stringify(array));
+                        window.location.href = "{{ siteUrl('v/orders/messageorderrun_old') }}?arr=" + arrStr +                           
+                          "&rid=" + encodeURIComponent(runid) +
+                          "&rs=" + encodeURIComponent(runstatus) +
+                          "&msg=" + encodeURIComponent(message) +
+                          "&adt=" + encodeURIComponent(abattoirDate) +
+                          "&bdt=" + encodeURIComponent(butcherDateStart) +
+                          "&ddt=" + encodeURIComponent(deliveryWindowStart);
+                }
+            });
+            // Simulate the redirection delay
+            setTimeout(() => {              
+                Swal.fire({
+                    title: 'Message Sent!',
+                    text: `Your message for the run has been sent successfully.`,
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    allowOutsideClick: false
+                });
+            }, 2000); // Adjust the timeout as needed
+        }
+    });
+}); #}
+
+document.getElementById('saveTrackingCodes').addEventListener('click', function() {
+    const inputs = document.querySelectorAll('.tracking-code-input');
+    const arr = [];
+    
+    // Collect all tracking codes
+    inputs.forEach(input => {
+        arr.push({
+            id: input.id.replace('tracking_code', ''),
+            tracking_code: input.value.trim()
+        });
+    });
+
+    // Show loading indicator
+    Swal.fire({
+        title: 'Saving...',
+        text: 'Please wait while we save your tracking codes',
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    // Make the AJAX request
+    fetch('/v/orders/save-tracking-codes', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
+        },
+        body: JSON.stringify({ arr: arr })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: data.message || 'Tracking codes saved successfully',
+                icon: 'success',
+                confirmButtonText: 'OK'
+            });
+        
+        } else {
+            Swal.fire({
+                title: 'Error',
+                text: data.message || 'Failed to save tracking codes',
+                icon: 'error',
+                confirmButtonText: 'OK'
+            });
+        }
+    })
+    .catch(error => {
+        Swal.fire({
+            title: 'Error',
+            text: error.message || 'An error occurred while saving tracking codes',
+            icon: 'error',
+            confirmButtonText: 'OK'
+        });
+        console.error('Error:', error);
+    });
+});
+
+
+document.getElementById('sendMessageButton').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const checkboxes = document.querySelectorAll('.delete-checkbox:checked');
+    const peopleCount = checkboxes.length;
+    const selectedStatus = document.getElementById('status-select').value;
+
+    // Check if a status option is selected
+    if (selectedStatus === "") {
+        Swal.fire({
+            title: 'No status selected',
+            text: 'Please select a status before sending a message.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This will message all orders in the current run<br><br>Status: <span style="color: blue;">${selectedStatus}</span>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your message is being sent.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                  Swal.showLoading();
+                  var runid = $("#runid").val();
+                  var abattoirDate = $('[name=abattoirDate]').val();
+                  var butcherDateStart = $("[name=butcherDateStart]").val();  
+                  var deliveryWindowStart = $("[name=deliveryWindowStart]").val(); 
+                  var runstatus = $("[name=select]").val();
+                  var message = $("[name=story]").val(); 
+
+                  $("#processloading").show();  
+
+                  var array = [];
+                  $("#tblorders input[type=checkbox]:checked").each(function () {
+                      var row = $(this).closest("tr")[0];
+                      array.push({
+                          id: row.cells[11].innerHTML,
+                          orderstatus: $("#orderstatus" + row.cells[11].innerHTML).val()
+                      });
+                  });
+
+                  var formData = '';
+                  var arrStr = encodeURIComponent(JSON.stringify(array));
+
+                  window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                  window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+
+                  var formData = {
+                      arr: array,
+                      rid: runid,
+                      rs: runstatus,
+                      msg: message,
+                      adt: abattoirDate,
+                      bdt: butcherDateStart,
+                      ddt: deliveryWindowStart
+                  };
+
+                  formData[csrfTokenName] = csrfTokenValue;
+
+                  $.ajax({  
+                      url: "{{siteUrl}}v/orders/messageorderrun",  
+                      method: "POST",  
+                      data: formData,  
+                      dataType: "json",  // Expecting JSON
+                      beforeSend: function () {  
+                          $("#processloading").show(); 
+                      },  
+                      success: function (data) {
+                          if (data.ok && data.sent > 0) {
+                              setTimeout(() => {
+                                  Swal.fire({
+                                      title: 'Message Sent!',
+                                      text: `${data.sent} message${data.sent > 1 ? 's' : ''} sent successfully.`,
+                                      icon: 'success',
+                                      confirmButtonText: 'OK',
+                                      allowOutsideClick: false
+                                  }).then(() => {
+                                      window.location = '{{siteUrl}}v/orders/my-run';
+                                  });
+                              }, 2000);
+
+                              $('#processloading').fadeIn().html('Message Sent');  
+                              setTimeout(function () {  
+                                  $('#processloading').fadeOut("slow");  
+                              }, 5000);
+                          } else if (data.failed > 0) {
+                              setTimeout(() => {
+                                  Swal.fire({
+                                      title: 'Partial Success',
+                                      html: `${data.sent} message${data.sent > 1 ? 's' : ''} sent successfully.<br><b>${data.failed}</b> failed.`,
+                                      icon: 'warning',
+                                      confirmButtonText: 'OK',
+                                      allowOutsideClick: false
+                                  });
+                              }, 2000);
+                          } else {
+                              setTimeout(() => {
+                                  Swal.fire({
+                                      title: 'Failed to Send Message!',
+                                      text: "Your message could not be sent. Please try again.",
+                                      icon: 'error',
+                                      confirmButtonText: 'OK',
+                                      allowOutsideClick: false
+                                  });
+                              }, 2000);
+                          }
+                      },
+                      error: function (xhr, status, error) {
+                          $("#processloading").hide();
+                          Swal.fire({
+                              title: 'Error',
+                              text: "An error occurred while sending your message. Please try again.",
+                              icon: 'error',
+                              confirmButtonText: 'OK',
+                              allowOutsideClick: false
+                          });
+                      },
+                      complete: function () {
+                          $("#processloading").fadeOut("slow");
+                      }
+                  });
+              }
+            });
+        }
+    });
+});
+
+
+
+document.getElementById('updateButton').addEventListener('click', function (event) {
+  event.preventDefault();
+
+  const checkboxes = document.querySelectorAll('.delete-checkbox:checked');
+  const selectedStatus = document.getElementById('status-select').value;
+
+  if (checkboxes.length === 0) {
+    Swal.fire({
+      title: 'No orders selected',
+      text: 'Please select at least one order to update.',
+      icon: 'warning',
+      confirmButtonText: 'OK',
+      allowOutsideClick: false
+    });
+    return;
+  }
+
+  if (selectedStatus === "") {
+    Swal.fire({
+      title: 'No status selected',
+      text: 'Please select a status before updating.',
+      icon: 'warning',
+      confirmButtonText: 'OK',
+      allowOutsideClick: false
+    });
+    return;
+  }
+
+  Swal.fire({
+    title: 'Update statuses only?',
+    html: `This will update all selected orders in the current run.<br><br>
+           Status: <span style="color: blue;">${selectedStatus}</span><br>
+           <strong>No emails will be sent.</strong>`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, update only',
+    cancelButtonText: 'Cancel',
+    allowOutsideClick: false
+  }).then((result) => {
+    if (!result.isConfirmed) return;
+
+    Swal.fire({
+      title: 'Updating...',
+      text: 'Applying changes without sending emails.',
+      icon: 'info',
+      allowOutsideClick: false,
+      showConfirmButton: false,
+      willOpen: () => {
+        Swal.showLoading();
+
+        var runid               = $("#runid").val();
+        var abattoirDate        = $('[name=abattoirDate]').val();
+        var butcherDateStart    = $("[name=butcherDateStart]").val();
+        var deliveryWindowStart = $("[name=deliveryWindowStart]").val();
+        var runstatus           = $("[name=select]").val(); // same as your current code
+
+        $("#processloading").show();
+
+        // Build selected rows payload
+        var array = [];
+        $("#tblorders input[type=checkbox]:checked").each(function () {
+          var row = $(this).closest("tr")[0];
+          array.push({
+            id: row.cells[11].innerHTML,
+            orderstatus: $("#orderstatus" + row.cells[11].innerHTML).val()
+          });
+        });
+
+        // CSRF
+        window.csrfTokenName  = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+        window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+
+        var formData = {
+          arr: array,
+          rid: runid,
+          rs: runstatus,
+          adt: abattoirDate,
+          bdt: butcherDateStart,
+          ddt: deliveryWindowStart
+        };
+        formData[csrfTokenName] = csrfTokenValue;
+
+        // IMPORTANT: this hits the no-email endpoint
+        $.ajax({
+          url: "{{siteUrl}}v/orders/updateorderrun",
+          method: "POST",
+          data: formData,
+          beforeSend: function () {
+            $("#processloading").show();
+            // prevent double-clicks
+            $("#updateButton, #sendMessageButton").prop("disabled", true).addClass("opacity-60 cursor-not-allowed");
+          },
+          success: function (data) {
+            if (data === 'done') {
+              setTimeout(() => {
+                Swal.fire({
+                  title: 'Updated!',
+                  text: "Order(s) updated successfully. No emails were sent.",
+                  icon: 'success',
+                  confirmButtonText: 'OK',
+                  allowOutsideClick: false
+                });
+              }, 500);
+
+              $('#processloading').fadeIn().html('Updated');
+              setTimeout(function () {
+                $('#processloading').fadeOut("slow");
+              }, 3000);
+
+              // Optional redirect same as send flow
+       
+            } else {
+              setTimeout(() => {
+                Swal.fire({
+                  title: 'Update failed',
+                  text: "We couldn't apply the changes.",
+                  icon: 'error',
+                  confirmButtonText: 'OK',
+                  allowOutsideClick: false
+                });
+                $("#updateButton, #sendMessageButton").prop("disabled", false).removeClass("opacity-60 cursor-not-allowed");
+              }, 500);
+            }
+          },
+          error: function () {
+            Swal.fire({
+              title: 'Update failed',
+              text: "A network or server error occurred.",
+              icon: 'error',
+              confirmButtonText: 'OK',
+              allowOutsideClick: false
+            });
+            $("#updateButton, #sendMessageButton").prop("disabled", false).removeClass("opacity-60 cursor-not-allowed");
+          }
+        });
+      }
+    });
+  });
+});
+
+
+
+document.getElementById('deleteRunButton').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const checkboxes = document.querySelectorAll('.delete-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+        Swal.fire({
+            title: 'No selection',
+            text: 'Please select at least one order to remove.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        text: 'This will move the selected order/s back to unallocated orders. This action cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Return To Unallocated',
+        cancelButtonText: 'Cancel',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Collect record IDs from selected checkboxes
+            const selectedOrders = [];
+            checkboxes.forEach(checkbox => {
+                const recid = checkbox.getAttribute('data-recid');
+                if (recid) {
+                    selectedOrders.push({ recid: recid });
+                }
+            });
+
+            // Get runid from URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const runid = urlParams.get('runid');
+
+            // Call backend to move orders to unallocated
+            const apiUrl = "{{ siteUrl('v/orders/removeorderrun') }}?runid=" + runid + "&array=" + encodeURIComponent(JSON.stringify(selectedOrders));
+
+            fetch(apiUrl, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                // Remove rows from DOM
+                checkboxes.forEach(checkbox => {
+                    const row = checkbox.closest('tr');
+                    row.parentNode.removeChild(row);
+                });
+
+                // Update button visibility
+                updateDeleteButtonVisibility();
+
+                Swal.fire({
+                    title: 'Moved to Unallocated',
+                    text: 'The selected order/s have been moved to unallocated orders.',
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    allowOutsideClick: false
+                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                Swal.fire({
+                    title: 'Error',
+                    text: 'Failed to move orders. Please try again.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+        }
+    });
+});
+
+
+{# document.querySelectorAll('.clickable-row').forEach(row => {
+    row.addEventListener('click', function(event) {
+        const checkbox = this.querySelector('.delete-checkbox');
+        checkbox.checked = !checkbox.checked;
+    });
+
+    // Prevent the click on the checkbox from toggling it twice
+    row.querySelector('.delete-checkbox').addEventListener('click', function(event) {
+        event.stopPropagation();
+    });
+}); #}
+
+// Toggle "Remove Orders From Run" button visibility based on checkbox selection
+function updateDeleteButtonVisibility() {
+    const checkedBoxes = document.querySelectorAll('.delete-checkbox:checked');
+    const deleteButton = document.getElementById('deleteRunButton');
+    if (deleteButton) {
+        if (checkedBoxes.length > 0) {
+            deleteButton.style.display = 'inline-block';
+        } else {
+            deleteButton.style.display = 'none';
+        }
+    }
+}
+
+// Add event listeners to all checkboxes
+document.querySelectorAll('.delete-checkbox').forEach(checkbox => {
+    checkbox.addEventListener('change', updateDeleteButtonVisibility);
+});
+
+// Run on page load to handle pre-checked boxes
+document.addEventListener('DOMContentLoaded', updateDeleteButtonVisibility);
+
+// Also run immediately in case DOM is already loaded
+updateDeleteButtonVisibility();
+
+</script>
+
+
+
+
+<style>
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-confirm {
+    --tw-bg-opacity: 1;
+    background-color: rgb(21 128 61 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-cancel {
+    --tw-bg-opacity: 1;
+    background-color: rgb(185 28 28 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+.right-table {
+  box-shadow: var(--shadow-elevation-high);
+}
+
+td.dates {
+  padding: 0 10px;
+}
+
+{# table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th,
+td {
+  border: 1px solid rgb(160 160 160);
+  padding: 8px 10px;
+}
+
+td:last-of-type {
+  text-align: center;
+} #}
+
+ .table {
+            overflow-y: auto;
+        }
+
+        table {
+            border-collapse: collapse;
+            border: 0px solid rgb(140 140 140);
+            font-size: 0.8rem;
+            min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+        }
+        thead tr th {
+            border: none;
+        }
+
+        thead,
+        tfoot {
+            background-color: rgb(228 240 245);
+        }
+
+        tr {
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        th,
+        td {
+            border: 1px solid #e6e6e6;
+            padding: 8px 10px;
+        }
+
+        td:last-of-type {
+            text-align: center;
+        }
+
+        tbody > tr:nth-of-type(even) {
+            background-color: rgb(237 238 242);
+        }
+
+        tfoot th {
+            text-align: right;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        }
+
+  .clickable-row {
+    cursor: pointer;
+  }
+
+  .clickable-row:hover {
+    background-color: rgb(219 234 254);
+  }
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.selected {
+			background-color: #f0f0f0; /* or any highlight color */
+		}
+  .ploading{display:none;}
+  .product, .notes {
+    position: relative;
+  }
+  .product-full, .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+  }
+  .product:hover .product-full, .notes:hover .notes-full {
+    display: block;
+  }
+  
+  /* custom-padding.css */
+  
+  .custom-padding.pb-0 {
+    @apply -mb-10; /* Adjust the value as required */
+  }
+  .main-styling.pt-0 {
+    @apply -pt-0;
+  }
+
+  .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+}
+
+.notes:hover .notes-full {
+    display: block;
+}
+.swal2-close {display:block !important;}
+.swal2-deny{background-color:#ccc;display:none;}
+</style>
+{% endblock %}

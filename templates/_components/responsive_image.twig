@@ -1,0 +1,56 @@
+{#
+  Responsive Image Component
+  
+  Parameters:
+  - src: Original image source
+  - alt: Alt text for the image
+  - sizes: CSS sizes attribute (optional)
+  - class: CSS classes (optional)
+  - width: Original image width (optional)
+  - height: Original image height (optional)
+  - loading: Loading attribute (optional, defaults to "lazy")
+  
+  Usage:
+  {% include '_components/responsive_image.twig' with {
+    src: '/path/to/image.jpg',
+    alt: 'Description of image'
+  } %}
+#}
+
+{% set filename = src|split('.')|first %}
+{% set extension = src|split('.')|last %}
+{% set dirname = src|split('/')|slice(0, -1)|join('/') %}
+{% set basename = src|split('/')|last|split('.')|first %}
+{% set optimizedBase = '/assets/optimized' ~ dirname|replace({'/assets': ''}) %}
+{% set sizes = sizes|default('(max-width: 320px) 320px, (max-width: 640px) 640px, (max-width: 960px) 960px, (max-width: 1280px) 1280px, 1920px') %}
+{% set loading = loading|default('lazy') %}
+
+<picture>
+  <!-- WebP sources -->
+  <source
+    type="image/webp"
+    srcset="{{ optimizedBase }}/{{ basename }}-320.webp 320w,
+            {{ optimizedBase }}/{{ basename }}-640.webp 640w,
+            {{ optimizedBase }}/{{ basename }}-960.webp 960w,
+            {{ optimizedBase }}/{{ basename }}-1280.webp 1280w,
+            {{ optimizedBase }}/{{ basename }}-1920.webp 1920w"
+    sizes="{{ sizes }}">
+  
+  <!-- Original format sources -->
+  <source
+    srcset="{{ optimizedBase }}/{{ basename }}-320.{{ extension }} 320w,
+            {{ optimizedBase }}/{{ basename }}-640.{{ extension }} 640w,
+            {{ optimizedBase }}/{{ basename }}-960.{{ extension }} 960w,
+            {{ optimizedBase }}/{{ basename }}-1280.{{ extension }} 1280w,
+            {{ optimizedBase }}/{{ basename }}-1920.{{ extension }} 1920w"
+    sizes="{{ sizes }}">
+  
+  <!-- Fallback image -->
+  <img 
+    src="{{ src }}" 
+    alt="{{ alt }}" 
+    class="{{ class|default('') }}"
+    {% if width %}width="{{ width }}"{% endif %}
+    {% if height %}height="{{ height }}"{% endif %}
+    loading="{{ loading }}">
+</picture> 

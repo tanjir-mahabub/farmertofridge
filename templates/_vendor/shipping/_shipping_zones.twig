@@ -1,0 +1,25 @@
+{% if zoneId is defined %}
+
+	{# Check if we're requesting a specific zone #}
+	{% if is_int(zoneId) %}
+		{# get zone and check it is valid #}
+		{% set zone = entry ?? (craft.entries().section('shippingZones').status(null).type('default').vendorId(vendor.id ?? 0).id(zoneId).one() ?? false) %}
+		{% if zone == false %}
+			{% redirect base_url ~ '/zones' %}
+		{% endif %}
+
+		{% include dirname(_self) ~ '_shipping_zone.twig' with {
+      		base_url: base_url ~ '/zones/',
+    } %}
+	{% elseif zoneId == "new" %}
+		{% include dirname(_self) ~ '_shipping_zone.twig' with {
+			base_url: base_url ~ '/zones/',
+		} %}
+	{% endif %}
+
+{% else %}
+	{# display list of zones #}
+	{% include dirname(_self) ~ '_shipping_zones_list.twig' with {
+		base_url: base_url ~ '/zones',
+	} %}
+{% endif %}

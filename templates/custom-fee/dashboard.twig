@@ -1,0 +1,169 @@
+{% requireLogin %}
+
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}" data-theme="light">
+<head>
+  {% include '_includes/_head.twig' %}
+</head>
+<body class="min-h-screen bg-gray-100">
+{% set month = month ?? ((craft.app.request.getParam('month') ?: now|date('n'))|integer) %}
+{% set year = year ?? ((craft.app.request.getParam('year') ?: now|date('Y'))|integer) %}
+{% set monthName = monthName ?? (('2024-' ~ '%02d'|format(month) ~ '-01')|date('F')) %}
+{% set statuses = statuses ?? [] %}
+{% set statusOptions = statusOptions ?? [] %}
+{% set stateRows = stateRows ?? [] %}
+{% set chartMax = chartMax ?? 0 %}
+{% set grandTotals = grandTotals ?? { sales: 0, shipping: 0, creditFee: 0, rows: 0, orders: 0 } %}
+{% set canManageAdminSections = canManageAdminSections ?? false %}
+
+<div class="min-h-screen">
+  <header class="flex flex-col gap-3 justify-between bg-gray-800 px-4 py-3 md:flex-row md:items-center">
+    <div>
+      <h1 class="text-lg font-bold text-white opacity-90">Dashboard</h1>
+      <p class="text-xs text-gray-300">State sales chart for {{ monthName }} {{ year }}.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <a href="{{ url('adminv2/dashboard') }}" class="px-3 py-2 text-xs text-white bg-gray-900 rounded border border-gray-900 hover:bg-black">Dashboard</a>
+      {% if canManageAdminSections %}
+        <a href="{{ url('adminv2/shop-page-management') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Shop Page</a>
+        <a href="{{ url('adminv2/custom-fee') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Custom Fee</a>
+        <a href="{{ url('adminv2/api-tools') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">API Tools</a>
+      {% endif %}
+      <a href="{{ url('adminv2/invoice-management') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Invoice</a>
+      <a href="{{ cpUrl('') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Craft Admin</a>
+      <a href="{{ url('logout') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Logout</a>
+    </div>
+  </header>
+
+  <main class="w-full p-4 lg:p-8">
+    <div class="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+      Signed in as {{ currentUser.email }}.
+    </div>
+
+    <div class="space-y-6">
+      <div class="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
+        <label class="text-sm font-medium text-gray-700">Month</label>
+        <select id="monthSelect" class="px-3 py-2 rounded-md border">
+          {% for m in 1..12 %}
+            <option value="{{ m }}" {{ month == m ? 'selected' : '' }}>{{ ('2024-' ~ '%02d'|format(m) ~ '-01')|date('F') }}</option>
+          {% endfor %}
+        </select>
+
+        <label class="text-sm font-medium text-gray-700">Year</label>
+        <input id="yearSelect" type="number" class="px-3 py-2 w-24 rounded-md border" min="2000" max="2100" value="{{ year }}">
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-medium text-gray-700">Status</span>
+          <div class="flex flex-wrap gap-2">
+            {% for s in statusOptions %}
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 text-sm bg-white border rounded-md">
+                <input type="checkbox" class="status-checkbox" value="{{ s }}" {{ statuses and (s in statuses) ? 'checked' : '' }}>
+                <span>{{ s }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <button type="button" class="px-4 py-2 text-white bg-green-700 rounded-md hover:bg-green-800" onclick="applyFilters()">Apply</button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <div class="p-4 text-white rounded-xl shadow bg-green-700">
+          <p class="text-sm opacity-75">Total Sales</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.sales|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-600">
+          <p class="text-sm opacity-75">Total Shipping</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.shipping|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-500">
+          <p class="text-sm opacity-75">Total Credit Fee</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.creditFee|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-800">
+          <p class="text-sm opacity-75">Unique Orders</p>
+          <p class="mt-1 text-2xl font-bold">{{ grandTotals.orders }}</p>
+        </div>
+      </div>
+
+      <div class="rounded-xl border bg-white p-4 shadow-sm">
+        <h2 class="text-lg font-semibold text-gray-800">Sales By State</h2>
+        <p class="mb-4 text-sm text-gray-500">{{ stateRows|length }} states</p>
+
+        {% if stateRows|length %}
+          <div class="space-y-3">
+            {% for row in stateRows %}
+              {% set pct = chartMax > 0 ? ((row.sales / chartMax) * 100) : 0 %}
+              <div>
+                <div class="mb-1 flex items-center justify-between text-sm">
+                  <span class="font-semibold text-gray-700">{{ row.state }}</span>
+                  <span class="text-gray-600">${{ row.sales|number_format(2, '.', ',') }}</span>
+                </div>
+                <div class="h-3 w-full overflow-hidden rounded-full bg-gray-100">
+                  <div class="h-full rounded-full bg-green-600" style="width: {{ pct|number_format(2, '.', '') }}%;"></div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="rounded border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+            No state data found for the selected filters.
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="overflow-hidden rounded-xl border bg-white shadow-sm">
+        <div class="border-b px-4 py-3">
+          <h3 class="text-base font-semibold text-gray-800">State Totals</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-gray-100 text-left uppercase text-xs tracking-wide text-gray-500">
+              <tr>
+                <th class="px-4 py-3">State</th>
+                <th class="px-4 py-3">Sales</th>
+                <th class="px-4 py-3">Shipping</th>
+                <th class="px-4 py-3">Credit Fee</th>
+                <th class="px-4 py-3">Rows</th>
+                <th class="px-4 py-3">Orders</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in stateRows %}
+                <tr class="border-b">
+                  <td class="px-4 py-3 font-semibold text-gray-800">{{ row.state }}</td>
+                  <td class="px-4 py-3">${{ row.sales|number_format(2, '.', ',') }}</td>
+                  <td class="px-4 py-3">${{ row.shipping|number_format(2, '.', ',') }}</td>
+                  <td class="px-4 py-3">${{ row.creditFee|number_format(2, '.', ',') }}</td>
+                  <td class="px-4 py-3">{{ row.rows }}</td>
+                  <td class="px-4 py-3">{{ row.orders }}</td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="6" class="px-4 py-6 text-center text-gray-500">No rows found.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  function applyFilters() {
+    var m = document.getElementById('monthSelect').value;
+    var y = document.getElementById('yearSelect').value;
+    var statusChecks = document.querySelectorAll('.status-checkbox:checked');
+    var params = new URLSearchParams();
+    params.set('month', m);
+    params.set('year', y);
+    statusChecks.forEach(function(cb) { params.append('status[]', cb.value); });
+    window.location.href = '{{ siteUrl("adminv2/dashboard") }}' + '?' + params.toString();
+  }
+</script>
+
+{% include '_includes/_scripts.twig' %}
+</body>
+</html>

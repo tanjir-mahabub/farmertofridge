@@ -1,0 +1,23 @@
+
+{% set base_url = 'v/products' %}
+
+{% if productId is defined %}
+	{# Check if we're requesting a specific product #}
+	{% if is_int(productId) %}
+		{% include '_vendor/products/product/_product_wizard_edit.twig' with {
+      		base_url: base_url ~ '/' ~ productId,
+    	} %}
+	{# Creating a new product #}
+	{% elseif productId == "new" %}
+		{% include '_vendor/products/product/_product_wizard_start.twig' with {
+				base_url: base_url ~ '/new',
+		} %}
+	{% endif %}
+{% else %}
+	{# display list of products #}
+	{% include '_vendor/products/_product_list_global.twig' with {
+		base_url: base_url,
+	} %}
+{% endif %}
+
+

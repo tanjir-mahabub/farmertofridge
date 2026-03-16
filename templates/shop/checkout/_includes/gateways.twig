@@ -1,0 +1,108 @@
+<!-- Template: {{ _self }}.twig -->
+{#
+Outputs radio selection inputs for payment sources and/or gateways.
+
+@var availableGateways \craft\commerce\base\GatewayInterface[]  Available payment gateways
+@var paymentSources    \craft\commerce\models\PaymentSource[]   Available payment sources
+#}
+
+{% set cart = cart is defined ? cart : craft.commerce.carts.cart %}
+
+{# If cart is empty, try to get it from all carts for current user #}
+{% if cart is empty or (cart.lineItems is defined and cart.lineItems is empty) %}
+  {% set currentUser = currentUser ?? craft.app.user.identity %}
+  {% if currentUser %}
+    {% set userCarts = craft.orders()
+      .customer(currentUser)
+      .isCompleted(false)
+      .all() %}
+    {% if userCarts|length > 0 %}
+      {% set cart = userCarts[0] %}
+    {% endif %}
+  {% endif %}
+{% endif %}
+
+{% set paymentSources = paymentSources ?? [] %}
+{% set availableGateways = availableGateways ?? [] %}
+
+<label class="font-semibold">
+  {{- 'Choose a payment gateway or payment source'|t -}}:
+</label>
+{% set descriptions = {
+  'Bank Transfer': 'Lowest Fee For Us',
+  'Credit Card Payment':      'Secure, 1-click checkout with Stripe',
+  'PayPal':      'Highest fees for us'
+} %}
+
+
+{% if paymentSources|length %}
+  {% for source in paymentSources %}
+    <label class="block cursor-pointer mt-3 border-green-300 border-b-2 px-6 py-4 rounded-md shadow-md hover:shadow-lg">
+      <span class="flex justify-start items-center">
+        <span class="pr-3">
+          {{ input('radio', 'paymentSourceId', source.id, {
+            checked: cart.paymentSourceId is defined and source.id == cart.paymentSourceId
+          }) }}
+        </span>
+        <span>
+          <strong>{{ source.description }}</strong>
+          <br><span class="text-gray-600">{{ 'Stored source'|t }}</span>
+        </span>
+      </span>
+    </label>
+  {% endfor %}
+  {% if availableGateways|length %}
+    <hr class="my-8">
+  {% endif %}
+{% endif %}
+
+{% if availableGateways|length %}
+  {% for gatewayId, gatewayName in availableGateways %}
+    <label class="block cursor-pointer mt-3 border-green-300 border-b-2 px-6 py-4 rounded-md shadow-md hover:shadow-lg">
+      <span class="flex justify-start items-center">
+        <span class="pr-3">
+          {{ input('radio', 'gatewayId', gatewayId, {
+            checked: cart.gatewayId is defined and gatewayId == cart.gatewayId
+          }) }}
+        </span>
+        <span>
+          <strong>{{ gatewayName }}</strong>
+          <br><span class="text-gray-600">{{ descriptions[gatewayName] }}</span>
+        </span>
+      </span>
+    </label>
+  {% endfor %}
+{% endif %}
+
+{% js %}
+var $paymentSources = document.querySelectorAll('[name="paymentSourceId"]');
+var hasPaymentSources = $paymentSources && $paymentSources.length > 0;
+var $gateways = document.querySelectorAll('[name="gatewayId"]');
+var hasGateways = $gateways && $gateways.length > 0;
+
+if (hasPaymentSources && hasGateways) {
+  function deselectPaymentSources() {
+    $paymentSources.forEach(function(el) {
+      el.checked = false;
+    });
+  }
+
+  function deselectGateways() {
+    $gateways.forEach(function(el) {
+      el.checked = false;
+    });
+  }
+
+  $paymentSources.forEach(function(el) {
+    el.addEventListener('change', function(ev) {
+      deselectGateways();
+    });
+  });
+
+  $gateways.forEach(function(el) {
+    el.addEventListener('change', function(ev) {
+      deselectPaymentSources();
+    });
+  });
+}
+{% endjs %}

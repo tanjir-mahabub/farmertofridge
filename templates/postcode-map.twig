@@ -1,0 +1,282 @@
+{% extends '_layout.twig' %}
+
+{% block body_content %}
+
+<div x-data="zone" class="grow flex flex-col w-full max-w-4xl">
+
+    <div class="flex items-center">
+
+    <a href="https://halfacow.farm/" class="flex items-center shrink-0">
+        <img class="h-20 md:h-32" src="https://halfacow.farm/wp-content/uploads/2022/03/5.png">
+    </a>
+
+    <div class="flex-grow">
+        {% include '_includes/components/autocomplete_input.twig' with {
+            fieldname: 'pcinput',
+            id: 'pcinput',
+            placeholder: 'Enter postcode or suburb',
+            class: 'w-full !pr-8'
+        } %}
+    </div>
+
+    </div>
+    
+    <div class="px-2 leading-none text-center transition-all" x-bind:class="(pcerror == '') ? 'h-0' : 'h-6'">
+        <span class="text-xs text-red-500 pb-2" x-text="pcerror+' '"></span>
+    </div>
+
+    
+
+    <div class="w-full grow flex flex-col relative">
+    <div x-show="loading" class="absolute top-0 left-0 right-0 bottom-0 flex justify-center items-center bg-[rgba(0,0,0,0.5)] text-white z-10">
+        {% include '_includes/loader.twig' %}
+    </div>
+    {{googleMaps.map([],{
+        id: 'zone_map',
+        mapOptions: {
+            streetViewControl: false,
+            fullscreenControl: false,
+            mapTypeControl: false,
+            maxZoom: 12,
+            minZoom: 4,
+        }
+        }
+    ).tag({
+        'assets': false,
+        callback: "() => { googleMaps.getMap('zone_map').center({lat: -25, lng: 133}) }",
+    })}}
+
+    </div>
+
+    <div class="p-4 leading-none">
+        <div x-show="suburbstxt != ''">
+            <div class="flex justify-between items-center">
+            <span class="text-sm font-semibold" x-text="searchdata"></span>
+            <button type="button" class="btn-green" x-on:click="viewproducts()">View Products</button>
+            </div>
+            <p class="text-xs font-semibold">Suburbs Included</p>
+            <p class="text-xs" x-text="suburbstxt"></p>
+        </div>
+        <div class="alert-blue py-2" x-show="suburbstxt == ''">
+            {{inlineSvg('info','h-5 mr-2')}}<span class="text-sm">Please Select a Postcode Area</span>
+        </div>
+    </div>
+
+    
+
+</div>
+
+<style>
+#zone_map {
+    height: 100%;
+    min-height: 100px;
+    flex-grow: 1;
+}
+
+.awesomplete {
+    width: 100%;
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/awesomplete@1.1.5/awesomplete.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/awesomplete@1.1.5/awesomplete.min.css" rel="stylesheet">
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('zone', () => ({ 
+        map: false,
+        icons: {},
+        postcodes: [],
+        importerror: "",
+        current_postcode: "",
+        input_postcode: "",
+        searchdata: "",
+        current_feature: null,
+        suburbs: [],
+        pcerror: "",
+        suburbstxt: "",
+        loading: true,
+        viewproducts() {
+            let _search64 = encodeURI(btoa(this.searchdata));
+            window.open("https://halfacow.farm/find-local-farms?searchData=" + _search64, "_self");
+        },
+        get_postcode_suburbs(_postcode) {
+            //returns list of suburbs with the given postcode
+            var sbs = (this.suburbs['pc'+_postcode] ?? []).map((_sb) => _sb.name);
+            return sbs;
+        },
+        add_postcodes(_postcodes) {
+            var _newpostcodes = [];
+            for (var _p = 0; _p < _postcodes.length; _p++) {
+                var _pc = String(_postcodes[_p]);
+                if (!this.postcodes.includes(_pc)) {
+                    _newpostcodes.push(_pc);
+                    //this.map._map.data.overrideStyle(event.feature, { fillOpacity: 0.6 });
+                }
+            }
+            //add new postcodes to list
+            this.postcodes.push(..._newpostcodes);
+            this.postcodes.sort((a,b)=>a-b);
+
+            //update map colours
+            if (this.current_feature != null) {
+                this.map._map.data.revertStyle(this.current_feature);
+            }
+        },
+        select_postcode(_postcode) {
+            console.log(_postcode);
+            _postcode = _postcode.replace(/\D/g,'');
+            this.pcerror = "";
+            var _ft = this.map._map.data.getFeatureById(_postcode);
+            if (_ft) {
+                this.suburbstxt = "";
+                this.current_postcode = _postcode;
+                var _bounds = new google.maps.LatLngBounds();
+                _ft.getGeometry().forEachLatLng(function(LatLng) {
+                    _bounds.extend(LatLng);
+                });
+                this.map._map.fitBounds(_bounds);
+                if (this.current_feature != null) {
+                    this.map._map.data.revertStyle(this.current_feature);
+                }
+                this.current_feature = _ft;
+                this.map._map.data.overrideStyle(this.current_feature, { fillOpacity: 0.6 });
+                this.map._map.data.revertStyle();
+
+                this.suburbstxt = this.get_postcode_suburbs(this.current_postcode).join(', ');
+                this.searchdata = this.$refs.pcinput.value;
+                console.log(this.searchdata);
+                
+            } else {
+                this.pcerror = "Invalid Postcode";
+            }
+        },
+		init() {
+
+            var _request = new Request("{{siteUrl()}}/geojson/sbs.json");
+            fetch(_request)
+            .then((_response) => _response.json())
+            .then((_data) => {
+                this.suburbs = _data;
+                this.suburbs_search = [];
+                for (const [key, value] of Object.entries(this.suburbs)) {
+                    var _pc = key.replace(/\D/g,'');
+                    value.forEach((_sb) => {
+                        var _str = _sb['name'] + ", " + _sb['state'] + " " + _pc;
+                        this.suburbs_search.push(_str);
+                    });
+                }
+
+                console.log(this.suburbs_search);
+
+                new Awesomplete(document.getElementById("pcinput"), {
+                    list: this.suburbs_search,
+                });
+
+            });
+
+            window.zz = this;
+
+            setTimeout(() => {
+
+                this.icons = {
+                    red: {
+                        url: "{{siteUrl('webassets/marker_red.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                    blue: {
+                        url: "{{siteUrl('webassets/marker_blue.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                    green: {
+                        url: "{{siteUrl('webassets/marker_green.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                }
+
+                this.map = googleMaps.getMap('zone_map');
+                
+                this.map._map.data.setStyle((feature) => {
+
+                    let _fillcolor = '#000000';
+                    let _fillopacity = 0.1;
+                    let _strokecolor = '#666666';
+                    let _strokeweight = 1;
+                    let _id = feature.getId();
+                    let _included = this.postcodes.includes(_id);
+
+                    if (_included) {
+                        _fillcolor = '#aa0000';
+                        _fillopacity = 0.4;
+                        _strokecolor = '#770000';
+                    }
+
+                    if (_id == this.current_postcode) {
+                        _fillcolor = _included ?  '#ff0000' : '#00ff00';
+                        _strokecolor = _included ? '#550000' : '#005500';
+                        _fillopacity = 0.7;
+                        _strokeweight = 2;
+                    }
+
+                    return {
+                        fillColor: _fillcolor,
+                        fillOpacity: _fillopacity,
+                        strokeColor: _strokecolor,
+                        strokeWeight: _strokeweight,
+                    };
+                });
+
+                this.map._map.data.addListener("mouseover", (event) => {
+                    this.map._map.data.revertStyle();
+                    this.map._map.data.overrideStyle(event.feature, { fillOpacity: 0.6 });
+                });
+
+                this.map._map.data.addListener("click", (event) => {
+                    this.$refs.pcinput.value = event.feature.getId();
+                    this.select_postcode(event.feature.getId());
+                    
+                });
+
+                this.map._map.data.addListener("mouseout", (event) => {
+                    this.map._map.data.revertStyle();
+                });
+
+                this.map._map.data.loadGeoJson("{{siteUrl()}}/geojson/alls_new.json", {}, (_geo) => {
+                    this.loading = false;
+                });
+
+            }, 1000);
+		}
+	}));
+});
+
+// Initialize Awesomplete with suburbs
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('pcinput');
+    
+    axios.get("{{siteUrl()}}geojson/final_suburbs_data.json")
+        .then(function(response) {
+            const suburbs = response.data.map(suburb => suburb.name + ", " + suburb.pc);
+            
+            // Update Awesomplete instance if it exists or create new one
+            if (input.awesomplete) {
+                input.awesomplete.list = suburbs;
+            } else {
+                new Awesomplete(input, {
+                    list: suburbs,
+                    minChars: 1,
+                    maxItems: 10
+                });
+            }
+        })
+        .catch(function(error) {
+            console.error('Error loading suburb data:', error);
+        });
+});
+
+{% endjs %}
+
+
+
+{% endblock %}

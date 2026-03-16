@@ -1,0 +1,12 @@
+{# this file checks what page we should be on for each step of the setup wizard #}
+
+{# get current url #}
+{% set current_url = craft.app.request.url|split('?')[0]|trim('/') %}
+
+{% set wizard_url = craft.app.getSession().get("wizard_url") ?? "" %}
+
+{# if we're not trying to skip the wizard and not at the target url, redirect to target url #}
+{% if ((wizard_url != "") and (current_url != 'v/wizard/skip') and (wizard_url not in current_url)) %}
+    {% redirect wizard_url %}
+{% endif %}
+

@@ -1,0 +1,101 @@
+{% requireLogin %}
+
+{% extends '_vendor/_layout.twig' %}
+
+{% if (butcherId != "new") %}
+	{% if currentUser.admin %}
+		{% set butcher = craft.entries().section('businesses').type('butcher').status(null).id(butcherId).one() ?? false %}
+	{% else %}
+		{% set butcher = craft.entries().section('businesses').type('butcher').status(null).id(butcherId).relatedTo(currentUser.vendorId[0].id).one() ?? false %}
+	{% endif %}
+
+	{% if butcher == false %}
+		{% redirect "v/butchers" %}
+	{% endif %}
+{% else %}
+{% set butcher = {
+	id: "new",
+	title: "New Butcher",
+} %}
+{% set page = "new" %}
+{% endif %}
+
+{% set base_url = 'v/butchers/' ~ butcher.id %}
+
+{% if page is not defined or page not in ['new','dashboard','cutsheets','messages','products','connections','settings','orders'] %}
+	{% redirect base_url ~ '/dashboard' %}
+{% endif %}
+
+{% set page_title =  butcher.title ~ " | " ~ page|capitalize %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between grow pr-4 lg:px-4 lg:py-2 bg-red-950">
+	<button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'butcher_sidebar',open:true})" class="bg-black p-2 leading-none lg:hidden text-white">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">{{butcher.title}}</h2>
+	{% if currentUser.admin and (butcher.cpEditUrl ?? false != false) %}
+	<a class="btn-green py-1 px-2 text-xs" target="_blank" href="{{butcher.cpEditUrl}}">Craft Edit</a>
+	{% endif %}
+</div>			
+{% endblock %}
+
+{% block dashboard_content %}
+
+	<div class="relative flex w-full h-full">
+	{% if (page != "new") %}
+	{% embed '_vendor/_includes/_sidebar.twig' with {sidebar_id: 'butcher_sidebar'} %}
+		{% block sidebar_content %}
+		<div class="bg-gray-800 min-h-full flex flex-col">
+		<div class="lg:hidden" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})">
+		{% include '_vendor/_includes/_menu_vertical.twig' with { links: 
+			[{
+				title: 'Main Menu',
+				icon: 'arrow-left',
+			}]
+		} %}
+		<hr class="my-4 border-gray-500">
+		</div>
+		
+		{% set links = [
+			{
+				title: 'Dashboard',
+				url: base_url ~ '/dashboard',
+				icon: 'chart-bar',
+			},
+			{
+				title: 'Cutsheets',
+				url: base_url ~ '/cutsheets',
+				icon: 'meat',
+			},
+		
+			{
+				title: 'Connections',
+				url: base_url ~ '/connections',
+				icon: 'share'
+			},
+			{
+				title: 'Settings',
+				url: base_url ~ '/settings',
+				icon: 'cog-6-tooth'
+			},
+		] %}
+		{% include '_vendor/_includes/_menu_vertical.twig' with { 
+			links: links,
+			bg_active_color: 'bg-red-700',
+			bg_hover_color: 'bg-red-600',
+		} %}
+		</div>
+		{% endblock %}
+	{% endembed %}
+	{% endif %}
+
+	{% if page != '' %}
+		<div class="relative grow">
+		{% include '_vendor/butchers/_butcher_' ~ page ~ '.twig' %}
+		</div>
+	{% endif %}
+
+	</div>
+
+{% endblock %}
+
+

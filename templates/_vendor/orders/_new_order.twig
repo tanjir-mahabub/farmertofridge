@@ -1,0 +1,177 @@
+{% import "_vendor/dashboard/_dashboard_macros.twig" as DASH %}
+
+<div class="overflow-y-auto p-2 w-full h-full sm:p-4">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    
+    {% set cell_item_class = "text-black text-md border-b first:border-t border-gray-400 px-2 py-2 flex justify-between items-center" %}
+
+    {{ DASH.cell_start() }}
+        {{ DASH.heading(inlineSvg('shopping-cart','h-8 mr-2 text-green-700') ~ 'New Order Run') }}
+        <div>
+        {# {% set v_farms = craft.entries().section('businesses').type('farm').status(null).vendorId(vendor.id ?? -1).all() %}
+        {% if v_farms|length == 0 %} #}
+          <div class="flex-col w-full alert-blue">
+            <span class="antialiased">
+              Create order runs to efficiently sort orders, manage customer expectations and message customers simultaneously.
+            </span>
+          </div>
+        {# {% else %}
+          {{ DASH.list(v_farms|map(_f => 
+            DASH.business_list_item(_f.title, siteUrl('v/orders' ~ _f.id)))) 
+          }}
+        {% endif %} #}
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Create Order Run</a></div>
+        </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('meat','h-8 mr-2 text-red-700') ~ 'Current Order Runs') }}
+      <div>
+      {# {% set v_butchers = craft.entries().section('businesses').type('butcher').status(null).vendorId(vendor.id ?? -1).all() %}
+      {% if v_butchers|length == 0 %} #}
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">You can view any recent orders here, click the button below to view all runs.</span>
+        </div>
+      {# {% else %}
+        {{ DASH.list(v_butchers|map(_b => 
+          DASH.business_list_item(_b.title, siteUrl('v/butchers/' ~ _b.id)))) 
+        }}
+      {% endif %} #}
+      <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/runs/list')}}">{{inlineSvg('plus','h-5 mr-2')}}View All Runs</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('rectangle-stack','h-8 mr-2 text-green-700') ~ 'Allocate Orders') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">These Orders are not allocated to a run. You can add them to a run to keep customers informed.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/my-run')}}">{{inlineSvg('plus','h-5 mr-2')}}Add to Run</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {% macro product_list_heading(p) %}
+        <div>
+        <span>{{p.title}}</span>
+        <span class="block text-xs antialiased font-normal">{{p.type.name}} : {{(p.productOwner == "farm" ? p.farmId.one() : p.butcherId.one()).title ?? ''}}</span>
+        </div>
+    {% endmacro %}
+
+    {% macro product_list_url(p) %}
+        {{ siteUrl('v/products/' ~ p.id) }}
+    {% endmacro %}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('squares-2x2','h-8 mr-2 text-green-700') ~ 'Manage Orders') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">You can manage orders from this section here.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/order-list', { vendorId: (vendor.wc_vendor_id ?: vendor.id) })}}">{{inlineSvg('plus','h-5 mr-2')}}Manage Order</a></div>   
+      </div>
+    {{ DASH.cell_end() }}
+    
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('shopping-bag','h-8 mr-2 text-green-700') ~ 'Delivered Order Runs') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">You can check delivered orders from this section here.</span>
+        </div>
+        <div>
+          <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/closed')}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+        </div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {# {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('archive-box','h-8 mr-2 text-green-700') ~ 'Archives List') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">You can check completed orders from this section here.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/archive')}}">{{inlineSvg('plus','h-5 mr-2')}}Archives List</a></div>
+      </div>
+    {{ DASH.cell_end() }} #}
+
+    {# {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('ticket','h-8 mr-2 text-green-700') ~ 'Ticket') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the list of Tickets from Customer Orders.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/tickets')}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }} #}
+    
+    {# {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('table-cells','h-8 mr-2 text-green-700') ~ 'V2 - My Orders') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the list of your Orders from New Farmertofridge Shop.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/v2/orders')}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }} #}
+{# 
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'V2 - Product Orders') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the list of your Products with Orders from New Farmertofridge Shop.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/orders/v2/productorders')}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }} #}
+
+        {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Completed Orders') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the list of your Completed orders from New Farmertofridge Shop.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/complete-order', { vendorId: (vendor.wc_vendor_id ?: vendor.id) })}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+     {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Payment Schedules') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the list of your Payment Schedules from New Farmertofridge Shop.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/payment-schedules', { vendorId: vendor.id })}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+     {{ DASH.cell_start() }}
+     {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Summary/Totals') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Here are the summary/totals of your orders from New Farmertofridge Shop.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/summary-totals', { vendorId: vendor.id })}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+     {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Monthly Sales') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Monthly sales summary grouped by farm with order cross-referencing.</span>
+        </div>
+        <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/monthly-sales', { vendorId: (vendor.wc_vendor_id ?: vendor.id) })}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+
+</div>
+</div>
+
+<style>
+
+.cell-boxes {
+    box-shadow: var(--shadow-elevation-medium);
+}
+
+</style>

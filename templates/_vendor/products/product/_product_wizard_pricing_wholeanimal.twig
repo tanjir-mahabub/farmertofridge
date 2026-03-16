@@ -1,0 +1,342 @@
+<div class="w-full max-w-4xl" x-effect="totalPrice = craft_money_value(price)*dressedWeight;">
+    <input type="hidden" name="variants[{{product.defaultVariant.id}}][stock]" x-model="stock">
+    <h2 class="font-semibold">Pricing</h2>
+
+    <p class="field-label-desc mb-2">
+    Enter your dressed weight and the $/kg you’d like to earn as a farm.<br>
+    If you’ve already added a butcher, their cut and pack estimated costs will be shown in the table below.<br>
+    The final price included estimated butchering costs is shown in the final price column.  
+    </p>
+
+<div class="md:flex mb-4 gap-4">
+    <!-- Estimated Weight Section -->
+    <div class="mb-2 w-[250px]">
+        <span class="field-label w-[250px]">Estimated Weight</span>
+        <div class="relative sm:mb-0 w-[250px] ">
+            <div class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center">
+                <span class="text-gray-500 sm:text-sm">kg</span>
+            </div>
+                <input
+          type="number"
+          x-validate.required
+          inputmode="decimal"
+          step="0.01"
+          min="0"
+          class="!py-2 w-full"
+          name="fields[dressedWeight]"
+          x-model="dressedWeight"
+        />
+        </div>
+        {{fieldError('fields[dressedWeight]',"Dressed Weight is required")}}
+    </div>
+
+    <!-- Weight Type Section -->
+    <div class="flex-1">
+        <span class="field-label">Weight Type</span>
+        <div class="mt-1">
+            {% include '_includes/components/radio_input.twig' with {
+                options: [{label: "Dressed&nbsp;Weight", value: "0"},{label: "Boxed&nbsp;Weight", value: "1"}],
+                fieldname: "'fields[isBoxedWeight]'",
+                radio_layout: "horizontal",
+                wide: true,
+                xmodel: 'isBoxedWeight',
+            } %}     
+        </div>
+    </div>
+    
+</div>
+    <div class="flex mb-4 space-x-3">  
+
+        <div class="">
+            <span class="field-label w-48">Price (per kg)</span>
+            <div class="relative sm:mb-0 sm:w-32 max-w-sm">
+                <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                    <span class="text-gray-500 sm:text-sm">$</span>
+                </div>
+                <input type="text" x-mask:dynamic="$money($input)" class="!pl-7 !py-2" placeholder="0.00" x-model.debounce="price"/>
+                <input type="hidden" name="variants[{{product.defaultVariant.id}}][price]" x-model="craft_money_value(price)">
+            </div>
+        </div>
+
+        <div class="">
+            <span class="field-label">Stock</span>
+            <div class="relative  sm:mb-0 sm:w-32 max-w-sm">
+                <input type="text" x-validate x-validate.required x-mask="9999" class="!py-2" name="variants[{{product.defaultVariant.id}}][stock]" x-model="stock"/>
+            </div>
+            {{fieldError("variants[#{product.defaultVariant.id}][stock]",'Stock required')}}
+        </div>
+       
+    </div>
+    <div class="flex mb-4 flex-col space-y-3">
+          <div class="">
+            <span class="field-label">Discount</span>
+            <div class="relative  sm:mb-0 sm:w-32 max-w-sm">
+                <input type="number"  class="!py-2" name="fields[discount]" value="{{product.discount ?? 0}}"/>
+            </div>
+            {{fieldError('fields[discount]')}}
+        </div>
+         <p class="text-sm font-bold">Discount : This amount will appear as the crossed-out price for each portion on the product page (original price before discount).</p>
+    </div>
+
+    <div class="mb-4=" x-data="portioncontrol">
+        <span class="field-label">Portions Control{{fieldInstructions('productPortionControl')}}</span>
+        
+        {% set portionControl = product.productPortionControl.one() ?? {id:'new1'} %}
+       
+        {# {{dump(portionControl)}}         #}
+        <input type="hidden" name="fields[productPortionControl]" value="" />
+        <input type="hidden" name="fields[productPortionControl][sortOrder][]" value="{{portionControl.id}}" />
+        <input type="hidden" name="fields[productPortionControl][blocks][{{portionControl.id}}][enabled]" value="1">
+        <input type="hidden" name="fields[productPortionControl][blocks][{{portionControl.id}}][type]" value="{{getfield('productPortionControl').blockTypes[0].id}}">
+        {% set productPortionSurchargeFn = "fields[productPortionControl][blocks][" ~ portionControl.id ~ "][fields]" %}
+
+        <table class="table my-4">
+            <thead>
+            <tr class="table-header">
+                <th><span class="field-label text-white mb-0">Portion<span class="field-label-desc text-white">Enable Portion Sizes</span></span></th>
+                <th><span class="field-label text-white mb-0">Base Price<span class="field-label-desc text-white">Estimated Dressed Weight x $/kg</span></span></th>
+                <th><span class="field-label text-white mb-0">Price Override<span class="field-label-desc text-white">Adjust Price Up or Down</span></span></th>
+                <th><span class="field-label text-white mb-0">Butcher Fees<span class="field-label-desc text-white">Flat Rate + $/kg</span></span></th>
+                <th><span class="field-label text-white mb-0">Total Price<span class="field-label-desc text-white">Price customer sees</span></span></th>
+                <th><span class="field-label text-white mb-0">Boxes<span class="field-label-desc text-white">: Number of boxes for this portion</span></span></th>
+                <th><span class="field-label text-white mb-0">Sku<span class="field-label-desc text-white"></span></span></th>
+            </tr>
+            </thead>
+          <tbody>
+    {% set portion_names = ["Eighth","Quarter","Half","Whole"] %}
+  {% for option in ["8", "4", "2", "1"] %}
+    {% set fieldKey = "portion" ~ option ~ "Enabled" %}
+    {% set portion_enabled = portionControl.fieldValues[fieldKey] ?? true %}
+    
+    {% set boxesKey = "portion" ~ option ~ "boxes" %}
+    {% set skuKey = "portion" ~ option ~ "sku" %}
+    {# {{dump(boxesKey)}} #}
+    {% set boxesVal = portionControl.fieldValues[boxesKey] ?? '' %}
+    {% set skuVal = portionControl.fieldValues[skuKey] ?? '' %}
+    {# {{dump(boxesVal)}} #}
+    {% set surcharge = moneyvalue(portionControl.fieldValues["portion" ~ option ~ "Surcharge"] ?? 0) %}
+
+      <tr
+        x-data="portionrate('{{ option }}', '{{ surcharge }}', {{ portion_enabled ? 'true' : 'false' }}, $data)"
+        x-effect="update_prices()"
+      >
+        <td class="p-2 align-middle whitespace-nowrap">
+            <div class="flex items-center">
+                <!-- Always submit unchecked fallback -->
+             <!-- Always submit 0 as fallback -->
+      <!-- Always submit 0 as fallback -->
+        <input type="hidden" name="{{ productPortionSurchargeFn }}[{{ fieldKey }}]" value="0" />
+      {# <pre>{{portion_enabled}}</pre> #}
+        <!-- Only Alpine-controlled checkbox (no :checked!) -->
+        {# {{dump(portion_enabled)}} #}
+        <input 
+          type="checkbox"
+          name="{{ productPortionSurchargeFn }}[{{ fieldKey }}]"
+          value="1"
+          x-model="enabled"
+          x-bind:disabled="disabled"
+          class="mr-2 h-4 w-4"
+          checked={{portion_enabled ? true : false}}
+        />
+
+                <div>
+                    <span 
+                        x-bind:class="disabled ? 'line-through text-gray-400' : ''"
+                        class="font-medium text-left block w-full"
+                    >
+                        {{ portion_names[loop.index0] }}
+                    </span>
+                    <span 
+                        x-show="disabled"
+                        class="block text-xs text-gray-500 mt-1"
+                    >
+                        Not offered by selected butcher
+                    </span>
+                </div>
+            </div>
+        </td>
+
+            <td class="p-2 align-middle">
+                <span x-text="'$'+basePrice.toLocaleString()"></span>
+            </td>
+            <td class="p-2 align-middle">
+                <div class="relative">
+                    <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                        <span class="text-gray-500 sm:text-sm">$</span>
+                    </div>
+                    <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="surcharge"/>
+                    <input type="hidden" name="{{productPortionSurchargeFn}}[{{"portion" ~ option ~ "Surcharge"}}][value]" x-model="craft_money_value(surcharge)">
+                </div>
+            </td>
+           <td class="p-2 align-middle">
+                    <span x-show="butcherId"
+                          x-text="'$' + (Number(butcherFee || 0)).toLocaleString()"></span>
+                    <span x-show="!butcherId" class="text-xs text-red-700 font-medium">No Butcher Selected</span>
+                  </td>
+          <td class="p-2 align-middle">
+  <span class="font-semibold"
+        x-text="(() => {
+          const weight = parseFloat(dressedWeight) || 0;
+          const qty = parseFloat(portion) || 0;
+          const price = parseFloat(finalPrice) || 0;
+          if (weight > 0 && qty > 0) {
+            const perKg = (price / (weight / qty)).toFixed(2);
+            return '$' + price.toLocaleString() + ' - $' + perKg + '/kg';
+          }
+          return '$' + price.toLocaleString();
+        })()">
+  </span>
+</td>
+
+            <td class="p-2 align-middle">
+          <input
+            type="number"
+            min="0" step="1"
+            class="!w-24 !py-2 text-center"
+            name="{{ productPortionSurchargeFn }}[{{ boxesKey }}]"
+            value="{{ boxesVal }}"
+          >
+          {{ fieldError(productPortionSurchargeFn ~ '[' ~ boxesKey ~ ']', 'Boxes required') }}
+        </td>
+        <td class="p-2 align-middle">
+          <input
+            type="text"
+            class="!w-24 !py-2 text-center"
+            name="{{ productPortionSurchargeFn }}[{{ skuKey }}]"
+            value="{{ skuVal }}"
+          >
+          {{ fieldError(productPortionSurchargeFn ~ '[' ~ skuKey ~ ']', 'Sku required') }}
+        </td>
+        </tr>
+    {% endfor %}
+</tbody>
+        </table>
+
+        <button type="button" class="btn-green mt-4" x-on:click="opencutsheet();">View Cutsheet</button>
+    </div>
+</div>
+
+
+
+<style>
+.table-container {
+   
+}
+.table thead th {
+    position: sticky;
+    top: 0;
+    background-color: black; /* Optional: to make the header more visible */ 
+    color: white;
+    z-index: 1;
+}
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140);
+  font-size: 0.8rem;
+}
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+th,
+td {
+  border: 1px solid rgb(160 160 160);
+  padding: 8px 10px;
+  text-align: center;
+}
+td:last-of-type {
+  text-align: center;
+}
+tbody > tr:nth-of-type(even) {
+  background-color: rgb(237 238 242);
+}
+tfoot th {
+  text-align: right;
+}
+tfoot td {
+  font-weight: bold;
+}
+
+
+.table {
+  width: 100%;
+  table-layout: auto;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 300;
+}
+.\!table {
+  width: 100%;
+  table-layout: auto;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 300;
+}
+.table-header {
+  border-top-width: 1px;
+  border-bottom-width: 2px;
+  --tw-border-opacity: 1;
+  border-color: rgb(55 65 81 / var(--tw-border-opacity));
+  --tw-bg-opacity: 1; 
+ background-color: rgb(38 38 39);
+  font-weight: 500;
+  --tw-text-opacity: 1;
+  color: rgb(243 244 246 / var(--tw-text-opacity));
+}
+.table-header>th,
+    .table-header>td {
+  border-right-width: 1px;
+  --tw-border-opacity: 1;
+  border-color: rgb(55 65 81 / var(--tw-border-opacity));
+  font-weight: 500;
+}
+.table-header>th:first-child,
+    .table-header>td:first-child {
+  border-left-width: 1px;
+}
+.table-row {
+  border-bottom-width: 1px;
+  --tw-border-opacity: 1;
+  border-color: rgb(156 163 175 / var(--tw-border-opacity));
+}
+.table-row:nth-child(even) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(249 250 251 / var(--tw-bg-opacity));
+}
+.table-row:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(219 234 254 / var(--tw-bg-opacity));
+}
+.table-row:first-child {
+  border-top-width: 1px;
+}
+.table-row > td {
+  border-right-width: 1px;
+  --tw-border-opacity: 1;
+  border-color: rgb(209 213 219 / var(--tw-border-opacity));
+}
+.table-row.first-col-bold > td:first-child:first-child {
+  --tw-bg-opacity: 1;
+  background-color: rgb(243 244 246 / var(--tw-bg-opacity));
+  font-weight: 500;
+}
+.table-row.first-col-bold:hover > td:first-child {
+  --tw-bg-opacity: 1;
+  background-color: rgb(219 234 254 / var(--tw-bg-opacity));
+}
+.table-row.first-col-bold:nth-child(even) > td:first-child {
+  --tw-bg-opacity: 1;
+  background-color: rgb(229 231 235 / var(--tw-bg-opacity));
+}
+.table-row.first-col-bold:nth-child(even):hover>td:first-child {
+  --tw-bg-opacity: 1;
+  background-color: rgb(191 219 254 / var(--tw-bg-opacity));
+}
+</style>

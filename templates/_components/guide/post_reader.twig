@@ -1,0 +1,189 @@
+{% set mainimg = entry.postFeatureImage.one().getUrl('medium') ?? '' %}
+{% set isCustomerReviews = craft.app.request.pathInfo == 'guide/customer-reviews' %}
+
+<style>
+	.prose .align-center {
+		text-align: center;
+	}
+	.prose .align-right {
+		text-align: right;
+	}
+	.prose .align-left {
+		text-align: left;
+	}
+	.prose figure.align-center,
+	.prose img.align-center {
+		display: block;
+		margin-left: auto;
+		margin-right: auto;
+	}
+	/* 12-col grid */
+	.prose .grid {
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: 24px;
+		margin: 0 0 24px;
+	}
+
+	/* Base + spans */
+	.prose .column {
+		min-width: 0;
+	}
+	.prose .column-12 {
+		grid-column: span 12;
+	}
+	.prose .column-6 {
+		grid-column: span 6;
+	}
+	.prose .column-4 {
+		grid-column: span 4;
+	}
+	.prose .column-3 {
+		grid-column: span 3;
+	}
+	.prose .column-2 {
+		grid-column: span 2;
+	}
+
+	/* Mobile: stack */
+	@media(max-width: 768px) {
+		.prose .grid {
+			gap: 16px;
+		}
+		.prose .column-12,
+		.prose .column-6,
+		.prose .column-4,
+		.prose .column-3,
+		.prose .column-2 {
+			grid-column: 1 / -1;
+		}
+	}
+
+	/* Helpful defaults for WYSIWYG content inside grids */
+	.prose .grid img {
+		display: block;
+		max-width: 100%;
+		height: auto;
+	}
+	.prose .grid figure {
+		margin: 0;
+	}
+
+	@media (min-width: 768px) {
+		.related-posts-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+		}
+	}
+
+	.prose .related-posts-grid {
+		display: grid;
+		grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+		gap: 16px;
+		margin: 0;
+	}
+
+	@media (min-width: 768px) {
+		.prose .related-posts-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+		}
+	}
+</style>
+
+<div class="flex flex-col items-center w-full bg-gray-100">
+	<div class="flex flex-col px-6 my-4 w-full max-w-7xl">
+		{% set primaryCategory = entry.postCategories.one() %}
+		{% include "_includes/components/breadcrumbs.twig" with {
+            crumbs: [
+                {title: 'Guide', url: siteUrl('getting-started-with-farmer-to-fridge')},
+                {title: primaryCategory ? primaryCategory.title : 'Uncategorized', url: primaryCategory ? siteUrl('guide?category=' ~ primaryCategory.slug) : siteUrl('getting-started-with-farmer-to-fridge')},
+                {title: entry.title, url: entry.url},
+            ],
+        } %}
+		<div
+			class="mt-4 w-full bg-white shadow">
+			<!-- Article Image -->
+			<div class="flex overflow-hidden relative justify-center">
+				<div class="absolute bg-center bg-cover blur-lg" style="width: calc(100% + 32px); height: calc(100% + 32px); top: -16px; left: -16px; background-image: linear-gradient(to bottom, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.3) 100%), url({{mainimg}})"></div>
+				<img src="{{mainimg}}" class="z-10 w-auto max-h-96"/>
+			</div>
+			<div class="flex flex-col justify-start p-4 bg-white">
+				<div class="flex flex-wrap gap-2 mb-4">
+					{% for category in entry.postCategories.all() %}
+						<a href="{{siteUrl(blogType ~ '?category=' ~ category.slug)}}" class="text-base font-bold text-green-700 uppercase">{{category.title}}</a>
+					{% else %}
+						<span class="text-base font-bold text-green-700 uppercase">Uncategorized</span>
+					{% endfor %}
+
+					{# Get tags related to this entry via the blogTags field #}
+					{% set relatedTags = craft.tags()
+                        .relatedTo({
+                            sourceElement: entry,
+                            field: 'blogTags'
+                        })
+                        .all() %}
+
+					{% if relatedTags|length %}
+						<div class="flex gap-2 ml-auto">
+							{% for tag in relatedTags %}
+								<a href="{{siteUrl(blogType ~ '?tag=' ~ tag.id)}}" class="text-sm text-gray-600 hover:text-green-700">#{{tag.title}}</a>
+							{% endfor %}
+						</div>
+					{% endif %}
+
+					
+
+				</div>
+
+				<h1 class="pb-4 text-3xl font-bold hover:text-gray-700">{{entry.title}}</h1>
+				<p class="pb-3 text-sm">Published on
+					{{entry.postDate|date('jS F, Y')}}</p>
+			</div>
+
+			<div class="p-4 max-w-none prose">
+				{{ entry.postContent }}
+				{% if entry.slug == 'newsletter' %}
+					<div class="not-prose mt-8">
+						<script>
+							window.REQUIRED_CODE_ERROR_MESSAGE='Please choose a country code';
+							window.LOCALE='en';
+							window.EMAIL_INVALID_MESSAGE = window.SMS_INVALID_MESSAGE = "The information provided is invalid. Please review the field format and try again.";
+							window.REQUIRED_ERROR_MESSAGE="This field cannot be left blank.";
+							window.GENERIC_INVALID_MESSAGE="The information provided is invalid. Please review the field format and try again.";
+							window.INVALID_NUMBER="The information provided is invalid. Please review the field format and try again.";
+							window.translation={common:{selectedList:'{quantity} list selected',selectedLists:'{quantity} lists selected',selectedOption:'{quantity} selected',selectedOptions:'{quantity} selected'}};
+							var AUTOHIDE = Boolean(0);
+						</script>
+						{% include "_includes/brevo/subscribe.twig" with {
+							heading: "Stay Informed",
+							showPostcode: true
+						} %}
+					</div>
+				{% endif %}
+	{% if isCustomerReviews %}
+					<div id="trustindex-widget"></div>
+<script defer src="https://cdn.trustindex.io/loader.js?4d87f6f54d47964fcb36620ebdb"></script>
+				{% endif %}
+			</div>
+			
+
+			<!-- Related Posts Section -->
+			{% if relatedPosts is defined and relatedPosts|length %}
+				<div class="not-prose p-4 mt-8 border-t border-gray-200">
+					<h3 class="mb-4 text-xl font-bold">Related Posts</h3>
+					<div class="grid grid-cols-1 gap-4 related-posts-grid w-full">
+						{% for related in relatedPosts %}
+							<div class="flex items-start p-3 bg-gray-50 rounded min-w-0">
+								{% set relatedImage = related.postFeatureImage.one() %}
+								<div class="flex-shrink-0 mr-3 w-20 h-20 bg-center bg-cover rounded" {% if relatedImage %}style="background-image: url('{{ relatedImage.getUrl('medium') }}')"{% endif %}></div>
+								<div class="min-w-0">
+									<a href="{{related.url|replace({'blog':'guide'})}}" class="font-semibold hover:text-green-700 break-words">{{related.title}}</a>
+									<p class="mt-1 text-xs text-gray-500">{{related.postDate|date('M j, Y')}}</p>
+								</div>
+							</div>
+						{% endfor %}
+					</div>
+				</div>
+			{% endif %}
+		</div>
+	</div>
+</div>

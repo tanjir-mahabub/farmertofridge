@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Farmer to Fridge</title>
+    <style>
+        body,
+        table,
+        td,
+        a {
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+        }
+
+        table,
+        td {
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
+            border-collapse: collapse !important;
+        }
+
+        img {
+            -ms-interpolation-mode: bicubic;
+            border: 0;
+            outline: none;
+            text-decoration: none;
+            display: block;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100% !important;
+            height: 100% !important;
+            background: #f5f7fa;
+        }
+
+        .container {
+            width: 640px;
+            max-width: 640px;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .p-32 {
+            padding: 32px;
+        }
+
+        .divider {
+            height: 1px;
+            background: #e5e7eb;
+        }
+
+        .title {
+            font-size: 22px;
+            color: #111827;
+            font-weight: 800;
+            margin: 0;
+        }
+
+        .muted {
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        .accent {
+            color: #059669;
+        }
+
+        .badge {
+            display: inline-block;
+            border-radius: 6px;
+            padding: 10px 14px;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .badge--ticket {
+            background: #ecfdf5;
+            color: #065f46;
+        }
+
+        .label {
+            background: #f9fafb;
+            padding: 12px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #374151;
+            letter-spacing: .3px;
+            width: 35%;
+        }
+
+        .val {
+            background: #ffffff;
+            padding: 12px 14px;
+            color: #111827;
+        }
+
+        .box {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #ffffff;
+        }
+
+        @media screen and (max-width:600px) {
+            .container {
+                width: 100% !important
+            }
+
+            .p-32 {
+                padding: 20px !important
+            }
+
+            .w-100 {
+                width: 100% !important;
+                display: block !important
+            }
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body {
+                background: #0b1220 !important
+            }
+
+            .container {
+                background: #0f172a !important;
+                border-color: #1f2937 !important
+            }
+
+            .title {
+                color: #e5e7eb !important
+            }
+
+            .muted {
+                color: #9ca3af !important
+            }
+
+            .divider {
+                background: #1f2937 !important
+            }
+
+            .label {
+                background: #111827 !important;
+                color: #cbd5e1 !important
+            }
+
+            .val {
+                background: #0f172a !important;
+                color: #e5e7eb !important
+            }
+
+            .box {
+                background: #0f172a !important;
+                border-color: #1f2937 !important
+            }
+
+            .badge--ticket {
+                background: #064e3b !important;
+                color: #d1fae5 !important
+            }
+
+            .accent {
+                color: #34d399 !important
+            }
+        }
+
+        /*[if mso]*/
+        .fallback-font {
+            font-family: Arial, sans-serif !important
+        }
+
+        /*[endif]*/
+    </style>
+</head>
+
+<body>
+    <center style="width:100%;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+                <td align="center" style="padding:24px;">
+                    <table role="presentation" class="container" cellpadding="0" cellspacing="0">
+                        <!-- Header -->
+                        <tr>
+                            <td style="padding:20px 24px; background:#ffffff;">
+                                <table role="presentation" width="100%">
+                                    <tr>
+                                        <td align="left" class="fallback-font"
+                                            style="font-size:16px; color:#111827; font-weight:800;">
+                                            <img src="{{ siteUrl('webassets/F2F.png') }}"
+                                                alt="Farmer to Fridge" width="140" height="auto" style="height:auto;">
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="divider"></td>
+                        </tr>
+
+                        <!-- Title -->
+                        <tr>
+                            <td class="p-32">
+                                <table role="presentation" width="100%">
+                                    <tr>
+                                        <td>
+                                            <h1 class="title fallback-font">Hi, {{ fullName }}</h1>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+
+                        <!-- Summary table -->
+                        <tr>
+                            <td class="p-32" style="padding-top:0;">
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                                    style="border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
+                                    <tr>
+                                        <td class="label fallback-font">Name</td>
+                                        <td class="val fallback-font"><strong>{{ fullName }}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="label fallback-font">Email</td>
+                                        <td class="val fallback-font">{{ email }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="label fallback-font">Phone</td>
+                                        <td class="val fallback-font">{{ phone ?: '—' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="label fallback-font">Subject</td>
+                                        <td class="val fallback-font">{{ subject }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="label fallback-font">Message</td>
+                                        <td class="val fallback-font">{{ message }}</td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+
+                        <!-- Message echo -->
+                        {% if message %}
+                        <tr>
+                            <td class="p-32" style="padding-top:8px;">
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="box">
+                                    <tr>
+                                        <td style="padding:18px;">
+                                            <div class="fallback-font"
+                                                style="color:#374151; font-size:14px; line-height:1.7; word-wrap:break-word;">
+                                                {{ message|e|nl2br }}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        {% endif %}
+
+                        <!-- Footer copy -->
+                        <tr>
+                            <td class="p-32" style="padding-top:4px;">
+                                <p class="fallback-font muted" style="margin:0;">
+                                    You can reply to this email to add more details. We typically respond within 1–2
+                                    business days.
+                                </p>
+                                <p class="fallback-font muted" style="margin:6px 0 0;">
+                                    Received: {{ "now"|date("l, F j, Y \\a\\t g:i A") }}
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="divider"></td>
+                        </tr>
+
+                        <!-- Footer -->
+                        <tr>
+                            <td style="padding:20px 24px; background:#ffffff;">
+                                <table role="presentation" width="100%">
+                                    <tr>
+                                        <td class="fallback-font muted" style="font-size:12px;">
+                                            &copy; {{ "now"|date("Y") }} Farmer to Fridge. All rights reserved. &nbsp;
+                                            <a href="https://halfacow.farm"
+                                                style="color:#059669; text-decoration:none;">halfacow.farm</a> &middot;
+                                            <a href="https://facebook.com/localmeatlocalfarmers"
+                                                style="color:#059669; text-decoration:none;">Facebook</a>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </center>
+</body>
+
+</html>

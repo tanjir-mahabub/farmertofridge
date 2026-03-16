@@ -1,0 +1,124 @@
+<form method="post" accept-charset="UTF-8">
+	{{ csrfInput() }}
+    {{ actionInput('entries/save-entry') }}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+    {{ hiddenInput('entryId', business.id) }}
+
+	<div class="mb-4 flex justify-end sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+		<button type="submit" class="btn-green">Save</button>
+	</div>
+
+	<div class="p-4">
+
+        {% embed '_includes/components/expander.twig' with { expander_title: "Shipping Policy" } %}
+        {% block expander_content %}
+        <p class="text-sm mb-2">{{ fieldInstructions('shippingPolicy', business, true) }}</p>
+        <div 
+            x-data="quillPolicy('{{business.shippingPolicy | e('js')}}', 'fields[shippingPolicy]', 2000)" 
+            x-init="initQuill()" 
+            class="mb-4"
+        >
+            <div x-ref="editor" class="min-h-[120px] bg-white border border-gray-300 rounded"></div>
+            <p class="text-xs text-gray-400 mt-1">You have <span x-text="limit - charCount"></span> characters remaining</p>
+            <input type="hidden" :name="fieldName" x-model="content">
+        </div>
+        {% endblock %}
+        {% endembed %}
+
+        {% embed '_includes/components/expander.twig' with { expander_title: "Refund Policy" } %}
+        {% block expander_content %}
+        <p class="text-sm mb-2">{{ fieldInstructions('refundPolicy', business, true) }}</p>
+        <div 
+            x-data="quillPolicy('{{business.refundPolicy | e('js')}}', 'fields[refundPolicy]', 2000)" 
+            x-init="initQuill()" 
+            class="mb-4"
+        >
+            <div x-ref="editor" class="min-h-[120px] bg-white border border-gray-300 rounded"></div>
+            <p class="text-xs text-gray-400 mt-1">You have <span x-text="limit - charCount"></span> characters remaining</p>
+            <input type="hidden" :name="fieldName" x-model="content">
+        </div>
+        {% endblock %}
+        {% endembed %}
+
+        {% embed '_includes/components/expander.twig' with { expander_title: "Cancellation Policy" } %}
+        {% block expander_content %}
+        <p class="text-sm mb-2">{{ fieldInstructions('cancellationPolicy', business, true) }}</p>
+        <div 
+            x-data="quillPolicy('{{business.cancellationPolicy | e('js')}}', 'fields[cancellationPolicy]', 2000)" 
+            x-init="initQuill()" 
+            class="mb-4"
+        >
+            <div x-ref="editor" class="min-h-[120px] bg-white border border-gray-300 rounded"></div>
+            <p class="text-xs text-gray-400 mt-1">You have <span x-text="limit - charCount"></span> characters remaining</p>
+            <input type="hidden" :name="fieldName" x-model="content">
+        </div>
+        {% endblock %}
+        {% endembed %}
+
+    </div>
+</form>
+<script>
+function quillPolicy(initialValue, name, maxLength = 2000) {
+    return {
+        quill: null,
+        content: initialValue,
+        charCount: 0,
+        limit: maxLength,
+        fieldName: name,
+        initQuill() {
+            this.quill = new Quill(this.$refs.editor, {
+                modules: {
+                    toolbar: [
+                        [{ header: [1, 2, 3, false] }],
+                        ['bold', 'italic', 'underline'],
+                        ['blockquote', 'code-block'],
+                        [{ list: 'bullet' }],
+                        ['clean']
+                    ]
+                },
+                theme: 'snow',
+                placeholder: 'Enter policy content...'
+            });
+
+            if (this.content) {
+                this.quill.root.innerHTML = this.content;
+                this.charCount = this.quill.getText().trim().length;
+            }
+
+            this.quill.on('text-change', () => {
+                const plain = this.quill.getText().trim();
+                this.charCount = plain.length;
+                if (plain.length > this.limit) {
+                    this.truncateToLimit();
+                }
+                this.content = this.quill.root.innerHTML;
+            });
+        },
+        truncateToLimit() {
+            const delta = this.quill.getContents();
+            let length = 0;
+            let ops = [];
+
+            for (let op of delta.ops) {
+                if (length >= this.limit) break;
+
+                if (typeof op.insert === 'string') {
+                    let remaining = this.limit - length;
+                    if (op.insert.length <= remaining) {
+                        ops.push(op);
+                        length += op.insert.length;
+                    } else {
+                        ops.push({ ...op, insert: op.insert.substring(0, remaining) });
+                        length = this.limit;
+                    }
+                } else {
+                    ops.push(op);
+                }
+            }
+
+            this.quill.setContents({ ops });
+            this.quill.setSelection(this.quill.getLength(), 0);
+        }
+    }
+}
+</script>

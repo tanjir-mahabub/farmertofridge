@@ -1,0 +1,5 @@
+{# display list of farm orders #}
+{% include '_vendor/orders/_order_list.twig' with {
+	base_url: base_url ~ '/orders',
+	orders: craft.orders().businessId(farm.id).isCompleted(true).all(),
+} %}

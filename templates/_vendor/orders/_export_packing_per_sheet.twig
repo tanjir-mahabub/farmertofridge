@@ -1,0 +1,293 @@
+{# <!DOCTYPE html>
+<html lang="en">
+   <head>
+      <title></title>
+      <meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+      <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+      <link href="https://fonts.googleapis.com/css?family=Lato" rel="stylesheet" type="text/css"/>
+   </head>
+ 
+   <body class="body" style="background-color: #61ce70; margin: 0; padding: 0; -webkit-text-size-adjust: none; text-size-adjust: none;">
+     <div style="text-align:center;"> 
+    <h2 class="text-4xl font-bold">Print this Packing Sheet</h2> 
+    <input type="button" value="Print Page" class="btn btn-primary" onclick="printDiv('printableArea')" style="margin-bottom:5px;">
+    </div>
+
+    <div id="printableArea">
+{% set getAllCustomerOrder = craft.app.craftController.PrintPackingperSheet(info.vid,info.rid,info.uid)  %}
+
+    {% for row in getAllCustomerOrder %} 
+    
+      <table border="0" cellpadding="0" cellspacing="0" class="nl-container" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #61ce70;" width="100%">
+         <tbody>
+            <tr>
+               <td>
+                  <div class="spacer_block block-1" style="height:30px;line-height:30px;font-size:1px;">&hairsp;</div>
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-3" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                        <tbody>
+                            <tr>
+                            <td>
+                                <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #f5f5f5; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                                    <tbody>
+                                        <tr>
+                                        <td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; padding: 20px; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
+                                            <div style="color:#052D3D;font-family:'Lato', Tahoma, Verdana, Segoe, sans-serif;font-size:35px;line-height:120%;text-align:center;mso-line-height-alt:45.6px;">
+                                                <p style="margin: 0; word-break: break-word;"><span style="word-break: break-word;"><strong><span style="word-break: break-word;">{{ info.vendor }} Packing Sheet</span></strong></span></p>
+                                            </div>
+                                        </tr>
+                                        <tr>
+                                            <td class="pad">
+                                                <h1 style="margin: 0; color: #61ce70; direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 38px; font-weight: 700; letter-spacing: normal; line-height: 120%; text-align: center; margin-top: 0; margin-bottom: 0; mso-line-height-alt: 45.6px;"><span class="tinyMce-placeholder" style="word-break: break-word;">What's in your box</span></h1>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="pad">
+                                                <h4 style="padding: 20px; color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: normal; line-height: 120%; text-align: center; margin-top: 0; margin-bottom: 0; mso-line-height-alt: 45.6px;"><span class="tinyMce-placeholder" style="word-break: break-word;">The list refers to the following item or items only!</span></h4>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                        <tbody>
+                            <tr>
+                            <td>
+                                <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #F9F9F9; color: #333; width: 650px; margin: 0 auto;" width="650">
+                                    <tbody>
+                                        <tr>
+                                        <td class="column column-5" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; border-right: 1px dotted #E8E8E8; padding-bottom: 5px; padding-top: 55px; vertical-align: top; border-top: 0px; border-bottom: 0px; border-left: 0px;width:50%;" >
+                                            <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+                                                <tr>
+                                                    <td class="pad" style="padding-bottom:10px;padding-left:10px;padding-right:10px;">
+                                                    <div style="color:#555555;font-family:'Lato', Tahoma, Verdana, Segoe, sans-serif;font-size:20px;line-height:120%;text-align:center;mso-line-height-alt:24px;">
+                                                        <p style="margin: 0; word-break: break-word;"><span style="word-break: break-word;"><strong>Product Name</strong></span></p>
+                                                    </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                            <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+                                                <tr>
+                                                    <td>     
+                                                        <div style="color:#555555;font-family:'Lato', Tahoma, Verdana, Segoe, sans-serif;font-size:20px;min-height:100px;text-align:center;mso-line-height-alt:24px;">
+                                                            <span style="word-break: break-word;">{{row.item_name|replace({"�": "" , "&amp;":"&"}) }}</span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td class="column column-5" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; border-right: 1px dotted #E8E8E8; padding-bottom: 5px; padding-top: 55px; vertical-align: top; border-top: 0px; border-bottom: 0px; border-left: 0px;width:50%;" >
+                                            <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+                                                <tr>
+                                                    <td class="pad" style="padding-bottom:10px;padding-left:10px;padding-right:10px;">
+                                                    <div style="color:#555555;font-family:'Lato', Tahoma, Verdana, Segoe, sans-serif;font-size:20px;line-height:120%;text-align:center;mso-line-height-alt:24px;">
+                                                        <p style="margin: 0; word-break: break-word;"><span style="word-break: break-word;"><strong>Quantity</strong></span></p>
+                                                    </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                            <table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
+                                                <tr>
+                                                    <td>     
+                                                        <div style="color:#555555;font-family:'Lato', Tahoma, Verdana, Segoe, sans-serif;font-size:20px;height:100px;text-align:center;mso-line-height-alt:24px;">
+                                                            <span style="word-break: break-word;">{{ row.quantity }}</span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; border-radius: 0; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                        <tbody>
+                            <tr style="background-color:#eee;">
+                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Customer Name</td>
+                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Phone Number</td>
+                            </tr>
+                            <tr style=" background-color:#fff;">
+                                <td style="border:1px solid #ccc;border-bottom:0px;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">{{ row.shipping_first_name }} {{ row.shipping_last_name }}</td>
+                                <td style="border:1px solid #ccc;border-bottom:0px;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">{{ row.shipping_phone }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                   
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; border-radius: 0; color: #000000; width: 650px; margin: 0 auto;padding-top:10px;" width="650">
+                        <tbody>
+                            <tr style="background-color:#eee;">
+                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Order Number</td>
+                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Address</td>
+                            </tr>
+                            <tr style="border:1px solid #ccc; background-color:#fff;">
+                                <td style="border:1px solid #ccc;border-bottom:0px;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">{{ row.order_number }}</td>
+                                <td style="border:1px solid #ccc;border-bottom:0px;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">{{ row.shipping_address }}, {{ row.shipping_city }}, {{ row.shipping_state_code }}, {{ row.shipping_country_code }} {{ row.shipping_postcode }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-10" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                        <tbody>
+                            <tr>
+                                <td>
+                                <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; border-radius: 0; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                                    <tbody>
+                                        <tr>
+                                            <td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; padding-bottom: 5px; padding-top: 5px; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;padding-top:30px;" width="100%">
+                                            <table border="0" cellpadding="10" cellspacing="0" class="heading_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                                                <tr>
+                                                    <td class="pad">
+                                                        <h3 style="margin: 0; color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 24px; font-weight: 700; letter-spacing: normal; line-height: 120%; text-align: left; margin-top: 0; margin-bottom: 0; mso-line-height-alt: 28.799999999999997px;"><span class="tinyMce-placeholder" style="word-break: break-word;">Packing Option</span></h3>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; border-radius: 0; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                                        <tbody>
+                                            <tr style="background-color:#eee;">
+                                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Item</td>
+                                                <td style="border-top:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: center; margin: 10px;" width="50%">Packed?</td>
+                                            </tr>
+
+                                            {% set tags = row.metadata|split("|") %}
+                                            {% for tag in tags %}
+                                                <tr style="border:1px solid #ccc; background-color:#fff;">
+                                                    <td style="border:1px solid #ccc;color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: normal; line-height: 30px; text-align: left; margin: 10px;padding-left:15px;" width="50%">- {{tag|replace({"�": "" , "&amp;":"&"}) }}</td>
+                                                    <td style="border:1px solid #ccc;"></td>
+                                                </tr>
+                                            {% endfor %}
+
+
+
+
+
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+
+                        </tbody>
+                    </table>
+
+                  <table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-13" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                     <tbody>
+                        <tr>
+                           <td>
+                              <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                                 <tbody>
+                                    <tr>
+                                       <td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; padding-bottom: 5px; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
+                                          <h3 style="margin: 0; color:rgb(0, 0, 0); direction: ltr; font-family: 'Lato', Tahoma, Verdana, Segoe, sans-serif; font-size: 24px; font-weight: 700; letter-spacing: normal; line-height: 120%; text-align: left; margin-top: 0; margin: 20px;margin-top:50px;"><span class="tinyMce-placeholder" style="word-break: break-word;">Packed By: ________________________________________</span></h3>
+                                       </td>
+                                    </tr>
+                                 </tbody>
+                              </table>
+                           </td>
+                        </tr>
+                     </tbody>
+                  </table>
+                  
+                  <table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-13" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
+                     <tbody>
+                        <tr>
+                           <td>
+                              <table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #FFFFFF; color: #000000; width: 650px; margin: 0 auto;" width="650">
+                                 <tbody>
+                                    <tr>
+                                       <td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; padding-bottom: 5px; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
+                                          <div class="spacer_block block-1" style="height:20px;line-height:20px;font-size:1px;"> </div>
+                                       </td>
+                                    </tr>
+                                 </tbody>
+                              </table>
+                           </td>
+                        </tr>
+                     </tbody>
+                  </table>
+
+               </td>
+            </tr>
+         </tbody>
+      </table>
+      </td>
+      </tr>
+      </tbody>
+      </table><!-- End -->
+{% endfor %}
+    </div>
+
+   </body>
+   <script>
+function printDiv(divName) {
+     var printContents = document.getElementById(divName).innerHTML;
+     var originalContents = document.body.innerHTML;
+     document.body.innerHTML = printContents;
+     window.print();
+     document.body.innerHTML = originalContents;
+}
+   </script>
+   <style>
+    .btn {
+    display: inline-block;
+    font-weight: 400;
+    color: #212529;
+    text-align: center;
+    vertical-align: middle;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    background-color: transparent;
+    border: 1px solid transparent;
+    padding: 10px;
+    font-size: 15px;
+    line-height: 1.5;
+    border-radius: 0.25rem;
+    transition: color 0.15s ease-in-out,
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
+    cursor:pointer;
+    }
+    .btn:hover {
+    color: #212529;
+    text-decoration: none;
+    }
+    .btn-primary {
+    color: #fff;
+    background-color:rgb(156, 156, 156);
+    border-color:rgb(127, 128, 128);
+    }
+    .btn-primary:hover {
+    color: #fff;
+    background-color:rgb(124, 127, 131);
+    border-color:rgb(87, 90, 93);
+    }
+    .btn-primary:focus {
+    box-shadow: 0 0 0 0.2rem rgba(133, 139, 145, 0.5);
+    }
+    .btn-primary:not(:disabled):not(.disabled):active {
+    color: #fff;
+    background-color:rgb(101, 106, 110);
+    border-color:rgb(88, 93, 98);
+    }
+    .btn-primary:not(:disabled):not(.disabled):active:focuss {
+    box-shadow: 0 0 0 0.2rem rgba(95, 101, 106, 0.5);
+    }
+</style>
+</html>
+ #}

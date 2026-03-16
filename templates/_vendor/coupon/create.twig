@@ -1,0 +1,189 @@
+{# _vendor/coupon/create.twig #}
+{% requireLogin %}
+
+{# Use the common farm layout #}
+{% extends '_vendor/coupon/coupon_layout.twig' %}
+
+{# Still part of the coupons section #}
+{% set page = 'coupons' %}
+{% set isEdit = coupon is defined and coupon %}
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button"
+          x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+          class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3','h-6') }}
+  </button>
+ <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">
+  {{ isEdit ? 'Edit Coupon' : 'Create New Coupon' }}
+</h2>
+  {% if currentUser.admin and (farm.cpEditUrl ?? false) %}
+    <a class="btn-green py-1 px-2 text-xs" target="_blank" href="{{ farm.cpEditUrl }}">Craft Edit</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block page_content %}
+<div class="relative flex w-full h-full min-h-0">
+  <div class="relative grow min-w-0 h-full overflow-auto p-4 lg:p-6">
+
+    <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-sm border border-gray-200 p-6 lg:p-8">
+      <div class="flex items-center justify-between mb-6">
+      <h3 class="text-xl font-semibold text-gray-900">
+        {{ isEdit ? 'Edit Coupon' : 'New Coupon' }}
+        </h3>
+        <a
+        href="{{ siteUrl('v/farms/' ~ farm.id ~ '/coupons') }}"
+        class="text-sm text-gray-500 hover:text-gray-700"
+        >
+        ← Back to coupons
+        </a>
+      </div>
+
+      <form method="post" accept-charset="UTF-8" class="space-y-6">
+            {{ csrfInput() }}
+            {{ hiddenInput('action', 'hacmod/orders/save-coupon') }}
+            {{ hiddenInput('farmId', farm.id) }}
+            {% if isEdit %}
+            {{ hiddenInput('couponId', coupon.id) }}
+            {% endif %}
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div class="md:col-span-1">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Code<span class="text-red-500">*</span></label>
+           <input
+                type="text"
+                name="code"
+                required
+                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                placeholder="WELCOME10"
+                value="{{ isEdit ? coupon.code : '' }}"
+                >
+            <p class="mt-1 text-xs text-gray-500">Unique coupon code customers will enter at checkout.</p>
+          </div>
+
+          <div class="md:col-span-1">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Active</label>
+            <label class="inline-flex items-center mt-1">
+            <input
+            type="checkbox"
+            name="isActive"
+            value="1"
+            class="rounded border-gray-300 text-green-600 focus:ring-green-500"
+            {% if (isEdit and coupon.isActive) or (not isEdit) %}checked{% endif %}
+            />
+              <span class="ml-2 text-sm text-gray-700">Coupon is active</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+         <textarea
+            name="description"
+            rows="2"
+            class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+            placeholder="Short internal description for this coupon"
+            >{{ isEdit ? coupon.description : '' }}</textarea>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Discount Type<span class="text-red-500">*</span></label>
+            <select
+            name="discountType"
+            class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+            >
+            {% set dType = isEdit ? coupon.discountType : 'percent' %}
+            <option value="percent" {{ dType == 'percent' ? 'selected' }}>Percent (%)</option>
+            <option value="fixed"   {{ dType == 'fixed'   ? 'selected' }}>Fixed ($)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Amount<span class="text-red-500">*</span></label>
+                        <input
+                type="number"
+                step="0.01"
+                min="0"
+                name="discountAmount"
+                required
+                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                placeholder="10"
+                value="{{ isEdit ? coupon.discountAmount : '' }}"
+                >
+            <p class="mt-1 text-xs text-gray-500">
+              Use 10 for 10% off or $10 off depending on discount type.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Max Redemptions</label>
+           <input
+                type="number"
+                min="0"
+                name="maxRedemptions"
+                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                placeholder="Leave blank for unlimited"
+                value="{{ isEdit and coupon.maxRedemptions is not null ? coupon.maxRedemptions : '' }}"
+                >
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Per User Limit</label>
+        <input
+                type="number"
+                min="0"
+                name="perUserLimit"
+                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                placeholder="Leave blank for unlimited"
+                value="{{ isEdit and coupon.perUserLimit is not null ? coupon.perUserLimit : '' }}"
+                >
+          </div>
+        </div>
+{% set validFromVal = isEdit and coupon.validFrom ? coupon.validFrom|date('Y-m-d') : '' %}
+{% set validToVal   = isEdit and coupon.validTo   ? coupon.validTo|date('Y-m-d')   : '' %}
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Valid From</label>
+         
+                        <input
+                        type="date"
+                        name="validFrom"
+                        class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                        value="{{ validFromVal }}"
+                        >
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Valid To</label>
+          <input
+                type="date"
+                name="validTo"
+                class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500"
+                value="{{ validToVal }}"
+                >
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-4 space-x-3 border-t border-gray-200">
+          <a
+            href="{{ siteUrl('v/farms/' ~ farm.id ~ '/coupons') }}"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+          >
+            Cancel
+          </a>
+          <button
+            type="submit"
+            class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700"
+          >
+            Save Coupon
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

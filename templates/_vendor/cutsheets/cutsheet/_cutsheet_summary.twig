@@ -1,0 +1,84 @@
+<div class="p-2 md:p-4">
+
+{% set portion_names_long = ["Eighth","Quarter","Half","Whole"] %}
+{% set portion_names = ["1/8","1/4","1/2","1/1"] %}
+{# {{dump(cutsheet)}} #}
+{% set portion_rates = cutsheet.portionRates.one() %}
+
+
+<p class="font-bold text-base mb-2">Packing Options</p>
+<div class="mb-4 w-full max-w-3xl">
+    <table class="table">
+    <thead>
+        <tr class="table-header">
+            <th class="font-medium">Packing Option</th>
+            {% for p in portion_names %}
+                <td class="text-center w-20">
+                <span class="md:hidden">{{p}}</span>
+                <span class="hidden md:inline">{{portion_names_long[loop.index0]}}</span>
+                </td>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+    {% for packingoption in cutsheet.cutsheetPacking %}
+        <tr class="table-row first-col-bold">
+            <td class="">{{ packingoption.packingName }}</td>
+            {% for i in ["8","4","2","1"] %}
+                {% set cr_enabled = (portion_rates.fieldValues["portion" ~ i ~ "Enabled"] ?? false) %}
+                {% set pop_enabled = (packingoption.fieldValues["portion" ~ i ~ "Enabled"] ?? false) %}
+                {% set pop_price = moneyvalue(packingoption.fieldValues["portion" ~ i ~ "Price"] ?? 0) %}
+                {% if pop_enabled and cr_enabled %}
+                    <td class="">$ {{(pop_price)}}</td>
+                {% else %}
+                    <td class="bg-gray-400"></td>
+                {% endif %}
+            {% endfor %}
+        </tr>
+    {% endfor %}
+    </tbody>
+    </table>
+</div>
+
+<p class="font-bold text-base mb-2">Cut Options</p>
+<div class="w-full max-w-3xl">
+    <table class="table">
+    <tbody>
+        
+    {% for cut in cutsheet.cutsheettable %}
+    <tr class="">
+        <td class="font-bold pb-2 pt-2" colspan="100">{{ cut.cutType[0].title }}</td>
+    </tr>
+        <tr class="table-header">
+            <td class="">Cut Option</td>
+            {% for p in portion_names %}
+                <td class="text-center w-20">
+                <span class="md:hidden">{{p}}</span>
+                <span class="hidden md:inline">{{portion_names_long[loop.index0]}}</span>
+                </td>
+            {% endfor %}
+        </tr>
+        {% for cutoption in cut.cutOptions %}
+            <tr class="table-row first-col-bold">
+                <td class="">{{ cutoption.cutOptionName }}</td>
+                
+                {% for i in ["8","4","2","1"] %}
+                    {% set cr_enabled = (portion_rates.fieldValues["portion" ~ i ~ "Enabled"] ?? false) %}
+                    {% set cop_enabled = (cutoption.fieldValues["cutPortion" ~ i ~ "Enabled"] ?? false) %}
+                    {% set cop_price = moneyvalue(cutoption.fieldValues["cutPortion" ~ i ~ "Price"] ?? 0) %}
+                    
+                    {#<td class="border-r border-gray-300 w-8 text-blue-600">{% if cop_enabled %}{{ inlineSvg('check','w-6 h-6') }} {% endif %}</td>#}
+                    {% if cop_enabled and cr_enabled %}
+                        <td class="">$ {{(cop_price)}}</td>
+                    {% else %}
+                        <td class="bg-gray-400"></td>
+                    {% endif %}
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    {% endfor %}
+    </tbody>
+    </table>
+</div>
+
+</div>

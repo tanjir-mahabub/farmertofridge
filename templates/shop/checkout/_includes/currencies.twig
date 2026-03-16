@@ -1,0 +1,67 @@
+<!-- Template: {{ _self }}.twig -->
+{#
+Outputs radio inputs for currency selection.
+#}
+
+{# @var currencies \craft\commerce\models\Currency[] #}
+{% set currencies = craft.commerce.paymentCurrencies.allPaymentCurrencies %}
+{# @var cart \craft\commerce\elements\Order #}
+{% set cart = cart is defined ? cart : craft.commerce.carts.cart %}
+
+{# If cart is empty, try to get it from all carts for current user #}
+{% if cart is empty or (cart.lineItems is defined and cart.lineItems is empty) %}
+  {% set currentUser = currentUser ?? craft.app.user.identity %}
+  {% if currentUser %}
+    {% set userCarts = craft.orders()
+      .customer(currentUser)
+      .isCompleted(false)
+      .all() %}
+    {% if userCarts|length > 0 %}
+      {% set cart = userCarts[0] %}
+    {% endif %}
+  {% endif %}
+{% endif %}
+
+{% if currencies|length > 1 and cart is not empty %}
+  <label class="block font-semibold mt-6">
+    {{- 'Choose payment currency'|t }}:
+  </label>
+  {% for currency in currencies %}
+    <label class="block bg-gray-100 p-2 hover:bg-gray-200 cursor-pointer mt-3">
+      <span class="flex justify-start items-center">
+        <span class="pr-2">
+          {{ input('radio', 'paymentCurrency', currency.iso, {
+            checked: cart.paymentCurrency is defined and currency.iso == cart.paymentCurrency
+          }) }}
+        </span>
+        <span>
+          <strong>{{ currency.name }} {{ currency.iso }}</strong><br>
+          <span class="text-gray-600">{{ cart.outstandingBalance|commerceCurrency(currency.iso,convert=true) }}</span>
+        </span>
+      </span>
+    </label>
+  {% endfor %}
+{% endif %}
+
+{% if craft.commerce.paymentCurrencies.allPaymentCurrencies|length > 1 %}
+  {% set currentCurrency = cart.paymentCurrency ?? cart.currency %}
+  
+  <div class="form-group">
+    <label for="paymentCurrency" class="block mb-2 font-semibold">
+      {{ 'Currency'|t }}
+    </label>
+    
+    <select name="paymentCurrency" id="paymentCurrency" class="w-full border border-gray-300 hover:border-gray-500 px-4 py-2 leading-tight rounded">
+      {% for currency in craft.commerce.paymentCurrencies.allPaymentCurrencies %}
+        <option value="{{ currency.iso }}" {% if currentCurrency == currency.iso %}selected{% endif %}>
+          {{ currency.iso }} - {{ currency.name }}
+          {% if currency.primary %}({{ 'Primary'|t }}){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+    
+    <p class="text-sm text-gray-600 mt-1">
+      {{ 'Select the currency you would like to pay with.'|t }}
+    </p>
+  </div>
+{% endif %}

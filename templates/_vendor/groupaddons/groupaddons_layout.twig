@@ -1,0 +1,101 @@
+{% requireLogin %}
+
+{% extends '_vendor/_layout.twig' %}
+
+{# Resolve the farm entry #}
+{% if farmId != "new" %}
+  {% if currentUser.admin %}
+    {% set farm = craft.entries().section('businesses').type('farm').status(null).id(farmId).one() ?? false %}
+  {% else %}
+    {% set farm = craft.entries().section('businesses').type('farm').status(null).id(farmId).relatedTo(currentUser.vendorId[0].id).one() ?? false %}
+  {% endif %}
+  {% if not farm %}
+    {% redirect "v/farms" %}
+  {% endif %}
+{% else %}
+  {% set farm = { id: "new", title: "New Farm" } %}
+  {% set page = "new" %}
+{% endif %}
+
+{% set base_url = 'v/farms/' ~ farm.id %}
+
+
+{# allowlist must include child pages so they don't redirect #}
+{% if page is not defined or page not in [
+  'new','dashboard','products','messages','connections','settings','orders',
+  'deliveries','line-haul-and-delivery','group-addons','tickets'
+] %}
+  {% redirect base_url ~ '/dashboard' %}
+{% endif %}
+
+{% set page_title = farm.title ~ ' | ' ~ page|capitalize %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between grow pr-4 lg:px-4 lg:py-2 bg-green-950">
+  <button type="button"
+          x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'farm_sidebar',open:true})"
+          class="bg-black p-2 leading-none lg:hidden text-white">
+    {{ inlineSvg('bars-3','h-6') }}
+  </button>
+  <h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">{{ farm.title }}</h2>
+  {% if currentUser.admin and (farm.cpEditUrl ?? false != false) %}
+    <a class="btn-green py-1 px-2 text-xs" target="_blank" href="{{ farm.cpEditUrl }}">Craft Edit</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="relative flex w-full h-full">
+  {% if page != 'new' %}
+    {% embed '_vendor/_includes/_sidebar.twig' with { sidebar_id: 'farm_sidebar' } %}
+      {% block sidebar_content %}
+      <div class="bg-gray-800 min-h-full flex flex-col">
+        <div class="lg:hidden" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})">
+          {% include '_vendor/_includes/_menu_vertical.twig' with { links: [
+            { title: 'Main Menu', icon: 'arrow-left' }
+          ] } %}
+          <hr class="my-4 border-gray-500">
+        </div>
+
+        {# Sidebar links: Shipping has dropdown children #}
+        {% set links = [
+          { title: 'Dashboard',    url: base_url ~ '/dashboard',    icon: 'chart-bar' },
+          { title: 'Products',     url: base_url ~ '/products',     icon: 'shopping-bag' },
+          { title: 'Product Addon Groups', url: base_url ~ '/group-addons', icon: 'arrow-up-right' },
+          { title: 'Orders',       url: base_url ~ '/orders',       icon: 'list-bullet' },
+           {title: 'Coupons',       url: base_url ~ '/coupons',      icon: 'tag' },
+          {
+            title: 'Shipping',
+            url: base_url,
+            icon: 'truck',
+            children: [
+              { title: 'Deliveries',           url: 'deliveries' },
+              { title: 'Line Haul & Delivery', url: 'line-haul-and-delivery' }
+            ]
+          },
+          { title: 'Tickets',      url: base_url ~ '/tickets',      icon: 'arrow-up-left' },
+          { title: 'Settings',     url: base_url ~ '/settings',     icon: 'cog-6-tooth' }
+        ] %}
+
+        {# Uses the updated menu component with exact-match active state #}
+        {% include '_vendor/_includes/_menu_vertical.twig' with {
+          links: links,
+          bg_active_color: 'bg-green-700',
+          bg_hover_color:  'bg-green-600'
+        } %}
+      </div>
+      {% endblock %}
+    {% endembed %}
+  {% endif %}
+
+  {% if page != '' %}
+
+    <div class="relative grow">
+     {% include '_vendor/groupaddons/index.twig' with {
+    'vendor': vendor,
+    'groupAddons': result
+        } %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+
+{% set title = "Two-Factor Authentication Settings" %}
+
+{% block content %}
+
+<div class="field">
+    <div class="heading">
+        <h2>Global Two-Factor Authentication Settings</h2>
+        <p class="instructions">Configure two-factor authentication for all users. Only administrators can modify these settings.</p>
+    </div>
+</div>
+
+<form method="post" accept-charset="UTF-8">
+    {{ csrfInput() }}
+    {{ actionInput('twofactor/admin/save') }}
+    {{ redirectInput('two-factor/admin') }}
+
+    <div class="field">
+        {{ forms.lightswitchField({
+            label: "Enable Two-Factor Authentication",
+            instructions: "When enabled, two-factor authentication features are available to users.",
+            id: 'twoFactorEnabled',
+            name: 'twoFactorEnabled',
+            on: settings.enabled,
+        }) }}
+    </div>
+
+    <div class="readable">
+        <p><strong>How it works:</strong></p>
+        <ul>
+            <li>When enabled, ALL users must verify their email when logging into the control panel</li>
+            <li>Users receive a 6-digit verification code via email</li>
+            <li>No authenticator apps or complex setup required</li>
+            <li>Simple and secure email-based verification</li>
+        </ul>
+    </div>
+
+    <div class="buttons">
+        <input type="submit" class="btn submit" value="Save Settings">
+    </div>
+</form>
+
+<hr>
+
+<div class="field">
+    <div class="heading">
+        <h3>Two-Factor Authentication Statistics</h3>
+    </div>
+    <div id="twoFactorStats">
+        <p>Loading statistics...</p>
+    </div>
+</div>
+
+<hr>
+
+<div class="field">
+    <div class="heading">
+        <h3>Test Email System</h3>
+        <p class="instructions">Test the email verification system to ensure it's working properly.</p>
+    </div>
+</div>
+
+<div class="buttons">
+    <form method="post" accept-charset="UTF-8" style="display: inline-block;">
+        {{ csrfInput() }}
+        {{ actionInput('twofactor/admin/test-email') }}
+        {{ redirectInput('two-factor/admin') }}
+        <input type="submit" class="btn secondary" value="Send Test Email" 
+               onclick="return confirm('This will send a test verification email to your email address. Continue?')">
+    </form>
+</div>
+
+<script>
+// Load 2FA statistics
+fetch('/admin/actions/twofactor/admin/stats')
+    .then(response => response.json())
+    .then(data => {
+        const statsDiv = document.getElementById('twoFactorStats');
+        statsDiv.innerHTML = `
+            <div class="readable">
+                <p><strong>Total Users:</strong> ${data.totalUsers}</p>
+                <p><strong>Users with 2FA:</strong> ${data.usersWithTwoFactor} (${data.percentage}%)</p>
+                <p><strong>Admin Users:</strong> ${data.adminUsers}</p>
+                <p><strong>Admins with 2FA:</strong> ${data.adminsWith2FA}</p>
+            </div>
+        `;
+    })
+    .catch(error => {
+        document.getElementById('twoFactorStats').innerHTML = '<p>Error loading statistics.</p>';
+    });
+</script>
+
+{% endblock %}

@@ -1,0 +1,1985 @@
+<div x-data="shippingOptions()" class="w-full"  x-init="initializeShippingOptions()">
+    <!-- Hidden inputs for shipping quote data -->
+    <input type="hidden" name="shippingCost" :value="Number(shippingCost || 0).toFixed(2)">
+
+    <!-- Shipping Type Selection -->
+    <div class="p-4 mb-6 text-sm bg-blue-50 rounded-lg border border-blue-200">
+        <p class="text-blue-900">Choose how you'd like to receive your order. You can either have it delivered to your address or pick it up from a business location.</p>
+    </div>
+
+    <div class="mb-6">
+        <div class="grid gap-3 sm:grid-cols-2 max-w-3xl">
+            <label
+                class="flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition"
+                :class="shippingType === 'delivery' ? 'border-green-500 ring-2 ring-green-200 bg-green-50' : 'border-gray-200 hover:border-gray-300 bg-white'"
+            >
+                <input type="radio" name="shippingType" value="delivery" class="sr-only" x-model="shippingType">
+                <span class="mt-0.5">{{ inlineSvg('truck','h-5 w-5 text-green-600') }}</span>
+                <span class="flex flex-col">
+                    <span class="text-sm font-semibold text-gray-900">Delivery</span>
+                    <span class="text-xs text-gray-500">Ship to your address</span>
+                </span>
+            </label>
+            <label
+                class="flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition"
+                :class="shippingType === 'pickup' ? 'border-green-500 ring-2 ring-green-200 bg-green-50' : 'border-gray-200 hover:border-gray-300 bg-white'"
+            >
+                <input type="radio" name="shippingType" value="pickup" class="sr-only" x-model="shippingType">
+                <span class="mt-0.5">{{ inlineSvg('map-pin','h-5 w-5 text-green-600') }}</span>
+                <span class="flex flex-col">
+                    <span class="text-sm font-semibold text-gray-900">Pickup</span>
+                    <span class="text-xs text-gray-500">Collect from a business location</span>
+                </span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Show validation message if no shipping type is selected -->
+    <div class="mt-1 text-sm text-red-500 error-msg" x-show="!shippingType" x-cloak>Please select how you would like to receive your product.</div>
+
+    {% if currentUser %}
+        <div x-show="shippingType == 'delivery'" x-cloak>
+            {% include 'shop/_private/address/no_address_prompt.twig' %}
+        </div>
+    {% endif %}
+
+    <!-- Delivery Section -->
+    <div x-show="shippingType == 'delivery'" x-cloak>
+        <div class="p-4 mb-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+            <label class="mb-2 text-lg font-semibold field-label">Delivery Address <span class="text-red-500">*</span></label>
+
+            {% if currentUser %}
+            <!-- Success Alert: Address and Phone Present -->
+            <div x-show="shippingAddressId && shippingAddress?.address?.phone"
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                 class="p-3 mb-4 bg-emerald-50 rounded-lg border border-emerald-200" x-cloak>
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 text-emerald-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span class="text-sm text-emerald-900 font-medium">Address and phone number confirmed</span>
+                </div>
+            </div>
+
+            <!-- Warning Alert: Phone Number Missing -->
+            <div x-show="shippingAddressId && !shippingAddress?.address?.phone"
+                 x-transition:enter="transition ease-out duration-200"
+                 class="p-3 mb-4 bg-orange-50 rounded-lg border border-orange-200" x-cloak>
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 text-orange-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <span class="text-sm text-orange-900 font-medium">Phone number missing for this address. Please update your address.</span>
+                </div>
+            </div>
+            {% else %}
+            <!-- Guest: No Address Added Yet -->
+            <div x-show="!guestAddressExists"
+                 x-transition:enter="transition ease-out duration-200"
+                 class="p-4 mb-4 bg-gray-100 rounded-lg border border-gray-300 max-w-md" x-cloak>
+                <div class="flex items-start gap-3">
+                    <div class="p-2 rounded-lg bg-gray-200 flex-shrink-0">
+                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="font-medium text-gray-800">No delivery address added</p>
+                        <p class="text-sm text-gray-600 mt-1">Please add your delivery address to continue with checkout.</p>
+                        <button type="button"
+                            @click.prevent="showGuestForm = true"
+                            class="mt-3 inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            Add Delivery Address
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Guest Alerts (match logged-in style) -->
+            <div x-show="guestAddressExists && (() => { try { const a = JSON.parse(localStorage.getItem('guestAddress')); return a && a.phone; } catch(e) { return false; } })()"
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                 class="p-3 mb-4 bg-emerald-50 rounded-lg border border-emerald-200" x-cloak>
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 text-emerald-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span class="text-sm text-emerald-900 font-medium">Address and phone number confirmed</span>
+                </div>
+            </div>
+            <div x-show="guestAddressExists && (() => { try { const a = JSON.parse(localStorage.getItem('guestAddress')); return a && !a.phone; } catch(e) { return false; } })()"
+                 x-transition:enter="transition ease-out duration-200"
+                 class="p-3 mb-4 bg-orange-50 rounded-lg border border-orange-200" x-cloak>
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 text-orange-600 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <span class="text-sm text-orange-900 font-medium">Phone number missing for this address. Please update your address.</span>
+                </div>
+            </div>
+            {% endif %}
+
+            <div x-show="shippingAddresses && shippingAddresses.length > 0">
+                {% if currentUser %}
+                <!-- Address Cards for Logged-in Users -->
+                <div class="grid grid-cols-1 gap-3 mt-3 sm:grid-cols-2 max-w-4xl">
+                    <template x-for="address in shippingAddresses" :key="address.value">
+                        <button type="button"
+                            @click="shippingAddressId = address.value"
+                            :class="String(shippingAddressId) === String(address.value)
+                                ? 'border-green-500 bg-green-50 ring-2 ring-green-200'
+                                : 'border-gray-200 bg-white hover:border-green-300 hover:bg-gray-50'"
+                            class="p-4 text-left rounded-lg border transition-all relative">
+
+                            <!-- Selected indicator -->
+                            <div x-show="String(shippingAddressId) === String(address.value)"
+                                 class="absolute top-2 right-2">
+                                <svg class="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                </svg>
+                            </div>
+
+                            <!-- Address content -->
+                            <div class="pr-6">
+                                <div class="flex items-start gap-2">
+                                    <svg class="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    </svg>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-gray-900 truncate" x-text="address.address?.addressLine1 || ''"></p>
+                                        <p x-show="address.address?.addressLine2" class="text-xs text-gray-600 truncate" x-text="address.address?.addressLine2 || ''"></p>
+                                        <p class="text-xs text-gray-600">
+                                            <span x-text="address.address?.locality || ''"></span>,
+                                            <span x-text="address.address?.administrativeArea || ''"></span>
+                                            <span x-text="address.address?.postalCode || ''"></span>
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Phone number display -->
+                                <div class="mt-2 pt-2 border-t border-gray-100">
+                                    <div x-show="address.address?.phone" class="flex items-center gap-1.5 text-xs text-gray-600">
+                                        <svg class="w-3.5 h-3.5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                        </svg>
+                                        <span x-text="address.address?.phone"></span>
+                                    </div>
+                                    <div x-show="!address.address?.phone" class="flex items-center gap-1.5 text-xs text-amber-600">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                        </svg>
+                                        <span>No phone number</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Add new address link -->
+                <div class="mt-3">
+                    <a href="#" @click.prevent="window.dispatchEvent(new CustomEvent('show-add-address-form'))" class="inline-flex items-center text-sm text-green-600 hover:text-green-700 font-medium">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        Add new address
+                    </a>
+                </div>
+                {% else %}
+                <!-- Guest address card -->
+                <div class="grid grid-cols-1 gap-3 mt-3 max-w-2xl" x-show="guestAddressExists">
+                    <template x-for="address in shippingAddresses" :key="address.value">
+                        <button type="button"
+                            @click="shippingAddressId = address.value"
+                            :class="String(shippingAddressId) === String(address.value)
+                                ? 'border-green-500 bg-green-50 ring-2 ring-green-200'
+                                : 'border-gray-200 bg-white hover:border-green-300 hover:bg-gray-50'"
+                            class="p-4 text-left rounded-lg border transition-all relative">
+                            <div x-show="String(shippingAddressId) === String(address.value)"
+                                 class="absolute top-2 right-2">
+                                <svg class="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                </svg>
+                            </div>
+                            <div class="pr-6">
+                                <div class="flex items-start gap-2">
+                                    <svg class="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    </svg>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-medium text-gray-900 truncate" x-text="address.address?.addressLine1 || ''"></p>
+                                        <p x-show="address.address?.addressLine2" class="text-xs text-gray-600 truncate" x-text="address.address?.addressLine2 || ''"></p>
+                                        <p class="text-xs text-gray-600">
+                                            <span x-text="address.address?.locality || ''"></span>,
+                                            <span x-text="address.address?.administrativeArea || ''"></span>
+                                            <span x-text="address.address?.postalCode || ''"></span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="mt-2 pt-2 border-t border-gray-100">
+                                    <div x-show="address.address?.phone" class="flex items-center gap-1.5 text-xs text-gray-600">
+                                        <svg class="w-3.5 h-3.5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                        </svg>
+                                        <span x-text="address.address?.phone"></span>
+                                    </div>
+                                    <div x-show="!address.address?.phone" class="flex items-center gap-1.5 text-xs text-orange-600">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                        </svg>
+                                        <span>No phone number</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+                <button type="button"
+                    @click.prevent="showGuestForm = true"
+                    class="mt-3 text-sm text-green-600 hover:text-green-700 font-medium"
+                    x-show="guestAddressExists">
+                    Edit address
+                </button>
+                <div class="mt-3 max-w-2xl" x-show="!guestAddressExists">
+                    <button type="button"
+                        @click.prevent="showGuestForm = true"
+                        class="w-full p-4 text-left rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 hover:border-green-400 hover:bg-green-50 transition-all group">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2 rounded-lg bg-gray-200 group-hover:bg-green-100 transition-colors">
+                                <svg class="w-6 h-6 text-gray-500 group-hover:text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-gray-700 group-hover:text-green-700">Add Delivery Address</p>
+                                <p class="text-xs text-gray-500">Continue as a guest</p>
+                            </div>
+                        </div>
+                    </button>
+                    <p class="mt-2 text-xs text-center text-gray-500">
+                        Or <a href="{{ siteUrl('login/register') }}" class="font-medium text-green-600 hover:text-green-700 hover:underline">Sign up</a> for a faster checkout experience
+                    </p>
+                </div>
+                {% endif %}
+
+                <!-- Delivery address validation message -->
+                <div class="mt-1 text-sm text-red-500 error-msg" x-show="shippingType == 'delivery' && !shippingAddressId" x-cloak>Please select a delivery address.</div>
+            </div>
+
+            {% if currentUser  %}
+                <div x-show="(!shippingAddresses || shippingAddresses.length == 0)">
+                    <div class="p-4 rounded-lg alert-red">
+                        <span class="font-medium">No addresses available.</span>
+                        <p class="mt-2">Please add an address to your account.</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Shipping Methods -->
+        <div class="p-4 mb-4 bg-white rounded-lg border border-gray-200 shadow-sm" x-show="shippingType === 'delivery' && shippingAddressId">
+            <label class="mb-2 text-lg font-semibold field-label">Shipping Method <span class="text-red-500">*</span></label>
+            <div x-show="loadingmethods">
+                <div class="flex items-center p-2 bg-green-50 rounded-lg">
+                    <svg class="mr-3 -ml-1 w-5 h-5 text-green-500 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Loading shipping methods...</span>
+                </div>
+            </div>
+            <div x-show="!loadingmethods && shippingMethods && shippingMethods.length > 0">
+                <!-- Shipping Methods Cards -->
+                <div class="grid grid-cols-1 gap-3 mt-3 max-w-3xl">
+                    <template x-for="method in shippingMethods" :key="method.value">
+                        <button type="button"
+                            @click="shippingMethodId = method.value"
+                            :class="shippingMethodId === method.value
+                                ? 'border-green-500 bg-green-50 ring-2 ring-green-200'
+                                : 'border-gray-200 bg-white hover:border-green-300 hover:bg-gray-50'"
+                            class="p-4 text-left rounded-lg border transition-all relative">
+
+                            <!-- Selected indicator -->
+                            <div x-show="shippingMethodId === method.value"
+                                 class="absolute top-3 right-3">
+                                <svg class="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                </svg>
+                            </div>
+
+                            <div class="flex items-start justify-between pr-8">
+                                <div class="flex items-start gap-3">
+                                    <!-- Shipping truck icon -->
+                                    <div :class="shippingMethodId === method.value ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'"
+                                         class="p-2 rounded-lg flex-shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"></path>
+                                        </svg>
+                                    </div>
+
+                                    <div class="flex-1">
+                                        <!-- Method name -->
+                                        <p class="text-sm font-semibold text-gray-900" x-text="method.label"></p>
+
+                                        <!-- Days available -->
+                                        <div x-show="method.enableDayChoice && method.days && method.days.length > 0" class="mt-1">
+                                            <p class="text-xs text-gray-500">
+                                                Available:
+                                                <span x-text="method.days.map(d => typeof d === 'string' ? d : d.label).join(', ')"></span>
+                                            </p>
+                                        </div>
+
+                                        <!-- Lead time if available -->
+                                     
+                                    </div>
+                                </div>
+
+                                <!-- Price -->
+                                <div class="text-right flex-shrink-0">
+                                    <p :class="shippingMethodId === method.value ? 'text-green-700' : 'text-gray-900'"
+                                       class="text-lg font-bold">
+                                        $<span x-text="(method.price || 0).toFixed(2)"></span>
+                                    </p>
+                                    <p class="text-xs text-gray-500">shipping</p>
+                                </div>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Shipping method validation message -->
+                <div class="mt-3 text-sm text-red-600 px-3 py-2 sm:text-red-500 sm:px-0 sm:py-0 error-msg" x-show="shippingType == 'delivery' && shippingAddressId && !shippingMethodId" x-cloak>Please select a shipping method.</div>
+            </div>
+            <div x-show="!loadingmethods && (!shippingMethods || shippingMethods.length == 0)">
+                <div class="p-4 rounded-lg alert-red">
+                    <span class="font-medium">No shipping methods available for this address.</span>
+                    <p class="mt-2">Please select a different address or contact us for assistance.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Delivery selection summary -->
+        <div class="p-4 mt-4 bg-green-50 rounded-lg border border-green-200 shadow-sm transition-all duration-300" x-show="isDeliveryValid()" x-cloak>
+            <p class="mb-3 font-semibold text-green-800 text-lg">✓ Delivery details are complete</p>
+            <div class="grid grid-cols-2 gap-3 text-sm">
+                <span class="text-gray-600">Address:</span>
+                <span class="font-medium" x-html="shippingAddress?.label || ''"></span>
+                
+                <span class="text-gray-600">Method:</span>
+                <span class="font-medium" x-html="shippingMethod?.label || ''"></span>
+                
+                <span class="text-gray-600">Shipping Cost:</span>
+                <span class="font-bold text-xl text-green-700">$<span x-text="shippingCost.toFixed(2)"></span></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delivery Day Selection (only show for delivery, not pickup) -->
+    <div x-show="shippingType === 'delivery' && shippingMethod && shippingMethod.enableDayChoice && shippingMethod.days.length" class="mt-2" x-cloak>
+        <label class="text-sm font-semibold text-gray-800">
+            Please select preferred delivery day <span class="text-red-500">*</span>
+        </label>
+      
+        <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-label="Delivery day">
+            <template x-for="(d, i) in shippingMethod.days" :key="i">
+                <label
+                    class="inline-flex items-center px-3 py-1 text-xs rounded-full border transition cursor-pointer"
+                    :class="normalizeDay(d) === shippingDay
+                            ? 'bg-green-600 text-white border-green-600'
+                            : 'bg-green-100 text-green-800 border-green-200 hover:bg-green-200'">
+                    <input
+                        class="sr-only"
+                        type="radio"
+                        name="deliveryDay"
+                        :id="'delivery-day-'+i"
+                        :value="normalizeDay(d)"
+                        x-model="shippingDay"
+                    >
+                    <span x-text="(typeof d === 'string') ? d : (d.label || d.value)"></span>
+                </label>
+            </template>
+        </div>
+
+        <p class="mt-2 text-[14px]">The farmer has indicated they expect your order to be ready approximately  
+        {% if product.deliveryWindow == 'deliverywindow'%}
+        {% set tz = craft.app.timeZone ?? 'Australia' %}
+									{# normalize to timestamps #}
+									{% set startTs = product.deliveryWindowStart|date('U') %}
+									{% set endTs   = product.deliveryWindowEnd|date('U') %}
+
+    {% if endTs > startTs %}
+										{% set daysBetween = ((endTs - startTs) / 86400)|round(0, 'floor') %}
+										{% set label = daysBetween == 1 ? 'day' : 'days' %}
+                  	{{ startTs|date('E, d mm a', tz) }}
+                    –
+								{{ endTs|date('E, d  mm a', tz) }}
+
+                {% endif %}
+        {% else %}
+        {{product.deliveryLeadTimeValue}}
+            {{product.deliveryLeadTimeUnit}}
+
+            {% endif %}
+            after purchase</p>
+
+        <div class="mt-3 text-sm text-red-600 px-3 py-2 sm:text-red-500 sm:px-0 sm:py-0 error-msg"
+            x-show="shippingType==='delivery' && shippingAddressId && shippingMethodId && shippingMethod?.enableDayChoice && !shippingDay">
+            Please select a delivery day.
+        </div>
+    </div>
+
+    <!-- Pickup Section -->
+    <div x-show="shippingType == 'pickup'" x-cloak>
+        <div class="p-4 mb-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+            <label class="mb-3 text-lg font-semibold field-label block">Pickup Location <span class="text-red-500">*</span></label>
+
+            <div x-show="pickupMethods && pickupMethods.length > 0">
+                <!-- Pickup Location Cards -->
+                <div class="grid grid-cols-1 gap-3">
+                    <template x-for="method in pickupMethods" :key="method.id">
+                        <button type="button"
+                            @click="pickupMethodId = method.id"
+                            :class="pickupMethodId === method.id
+                                ? 'border-green-500 bg-green-50 ring-2 ring-green-200'
+                                : 'border-gray-200 bg-white hover:border-green-300 hover:bg-gray-50'"
+                            class="p-4 text-left rounded-lg border transition-all relative">
+
+                            <!-- Selected indicator -->
+                            <div x-show="pickupMethodId === method.id"
+                                 class="absolute top-3 right-3">
+                                <svg class="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                </svg>
+                            </div>
+
+                            <div class="flex items-start gap-3 pr-8">
+                                <!-- Store/Location icon -->
+                                <div :class="pickupMethodId === method.id ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'"
+                                     class="p-2.5 rounded-lg flex-shrink-0">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                                    </svg>
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+                                    <!-- Location name -->
+                                    <p class="text-sm font-semibold text-gray-900" x-text="method.customerTitle"></p>
+
+                                    <!-- Address if available -->
+                                    <div x-show="method.pickups && method.pickups[0]?.pickupLocation?.address" class="mt-1">
+                                        <p class="text-xs text-gray-500" x-text="(() => {
+                                            const addr = method.pickups?.[0]?.pickupLocation?.address;
+                                            if (!addr) return '';
+                                            return [addr.addressLine1, addr.locality, addr.administrativeArea, addr.postalCode].filter(Boolean).join(', ');
+                                        })()"></p>
+                                    </div>
+
+                                    <!-- Free pickup badge -->
+                                    <div class="mt-2">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                            </svg>
+                                            Free Pickup
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Pickup location validation message -->
+                <div class="mt-2 text-sm text-red-500 error-msg" x-show="shippingType == 'pickup' && !pickupMethodId" x-cloak>Please select a pickup location.</div>
+            </div>
+
+            <div x-show="!pickupMethods || pickupMethods.length == 0">
+                <div class="p-4 rounded-lg bg-red-50 border border-red-200">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-lg bg-red-100">
+                            <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-medium text-red-800">No pickup locations available</p>
+                            <p class="text-sm text-red-600">Please choose delivery instead or contact us for assistance.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if not currentUser %}
+        <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg md:max-w-md">
+            <p class="text-sm font-semibold text-amber-900">Continue as guest</p>
+            <p class="text-xs text-amber-800 mt-1">Enter your email and pickup contact number so we can send pickup updates.</p>
+            <button type="button"
+                class="mt-3 btn btn-green text-white bg-green-600 hover:bg-green-700"
+                x-show="!guestAddressExists"
+                x-on:click="showGuestForm = true">
+                Add Guest Details
+            </button>
+        </div>
+        {% endif %}
+
+        {% set defaultPhone = null %}
+        <!-- Phone Number for Pickup (only for logged-in users, guests provide phone in guest form) -->
+        {% if currentUser %}
+        <div class="p-4 mb-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+            <label class="mb-3 text-lg font-semibold field-label block">Contact Phone <span class="text-red-500">*</span></label>
+            <p class="text-sm text-gray-500 mb-3">We'll use this number to notify you when your order is ready for pickup.</p>
+
+            {# Get saved phone numbers from user's addresses #}
+            {% set userAddresses = currentUser.addresses ?? [] %}
+            {% set savedPhones = [] %}
+            {% for address in userAddresses %}
+                {% set addrRecord = craft.app.db.createCommand("SELECT phone, isDefault FROM addresses WHERE id = :id", {id: address.id}).queryOne() %}
+                {% if addrRecord and addrRecord.phone %}
+                    {% set savedPhones = savedPhones|merge([{
+                        phone: addrRecord.phone,
+                        title: address.title ?? 'Address',
+                        isDefault: addrRecord.isDefault ?? false
+                    }]) %}
+                {% endif %}
+            {% endfor %}
+
+            {# Remove duplicate phone numbers #}
+            {% set uniquePhones = [] %}
+            {% set seenPhones = [] %}
+            {% for item in savedPhones %}
+                {% if item.phone not in seenPhones %}
+                    {% set uniquePhones = uniquePhones|merge([item]) %}
+                    {% set seenPhones = seenPhones|merge([item.phone]) %}
+                {% endif %}
+            {% endfor %}
+
+            {% for item in uniquePhones %}
+                {% if item.isDefault and defaultPhone is null %}
+                    {% set defaultPhone = item.phone %}
+                {% endif %}
+            {% endfor %}
+            {% if defaultPhone is null and uniquePhones|length > 0 %}
+                {% set defaultPhone = uniquePhones[0].phone %}
+            {% endif %}
+
+            {# Saved Phone Numbers Badges #}
+            {% if uniquePhones|length > 0 %}
+            <div class="mb-3">
+                <p class="text-xs text-gray-500 mb-2 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+                    </svg>
+                    Saved numbers (click to use):
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    {% for item in uniquePhones %}
+                    <button type="button"
+                            @click="customerPhone = '{{ item.phone|e('js') }}'"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-full border transition-all duration-200 hover:shadow-md"
+                            :class="customerPhone === '{{ item.phone|e('js') }}'
+                                ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                                : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-600'">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                        </svg>
+                        <span>{{ item.phone }}</span>
+                        {% if item.isDefault %}
+                        <span class="px-1.5 py-0.5 text-xs bg-emerald-200 text-emerald-700 rounded">Default</span>
+                        {% endif %}
+                        <span class="text-xs text-gray-400">({{ item.title }})</span>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                    </svg>
+                </div>
+                <input type="tel"
+                       x-model="customerPhone"
+                       placeholder="e.g. 0412 345 678"
+                       :class="customerPhone ? 'border-green-300 focus:border-green-500 focus:ring-green-200' : 'border-gray-300 focus:border-green-500 focus:ring-green-200'"
+                       class="w-full pl-10 pr-10 py-3 border rounded-lg focus:ring-2 focus:outline-none transition-colors">
+                <!-- Success checkmark when phone entered -->
+                <div x-show="customerPhone" class="absolute inset-y-0 right-0 pr-3 flex items-center">
+                    <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Validation message -->
+            <div class="mt-2 text-sm text-red-500 error-msg flex items-center gap-1" x-show="shippingType == 'pickup' && !customerPhone" x-cloak>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+                Please enter your phone number for pickup notifications.
+            </div>
+
+            <!-- Success message when phone entered -->
+            <div class="mt-2 text-sm text-green-600 flex items-center gap-1" x-show="shippingType == 'pickup' && customerPhone" x-cloak>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                We'll send pickup notifications to this number.
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Pickup selection summary -->
+        <div class="p-5 mt-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border border-green-200 shadow-sm transition-all duration-still" x-show="isPickupValid()" x-cloak>
+            <div class="flex items-start gap-4">
+                <!-- Success icon -->
+                <div class="p-3 rounded-full bg-green-100 flex-shrink-0">
+                    <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+
+                <div class="flex-1">
+                    <h3 class="text-lg font-semibold text-green-800 mb-3">Pickup Details Confirmed</h3>
+
+                    <div class="space-y-3">
+                        <!-- Location -->
+                        <div class="flex items-start gap-3 p-3 bg-white rounded-lg border border-green-100">
+                            <div class="p-1.5 rounded bg-green-100 flex-shrink-0">
+                                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 uppercase tracking-wide">Pickup Location</p>
+                                <p class="font-medium text-gray-900" x-text="pickupMethod?.customerTitle || ''"></p>
+                            </div>
+                        </div>
+
+                        <!-- Phone -->
+                        <div class="flex items-start gap-3 p-3 bg-white rounded-lg border border-green-100">
+                            <div class="p-1.5 rounded bg-green-100 flex-shrink-0">
+                                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 uppercase tracking-wide">Contact Phone</p>
+                                <p class="font-medium text-gray-900" x-text="customerPhone || window.sp?.address?.phone || ''"></p>
+                            </div>
+                        </div>
+
+                        <!-- Cost -->
+                        <div class="flex items-center justify-between p-3 bg-green-100 rounded-lg">
+                            <span class="text-sm font-medium text-green-800">Pickup Cost</span>
+                            <span class="text-xl font-bold text-green-700">FREE</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <!-- Hidden inputs for delivery method -->
+    <input type="hidden" name="shippingMethodId" x-bind:value="shippingType === 'delivery' ? (shippingMethodFieldValue || '') : (pickupMethodId || '')">
+    
+    <!-- Add hidden input for pickup method to store the original value -->
+    <input type="hidden" name="pickupMethodId" x-bind:value="shippingType === 'pickup' ? pickupMethodId : ''">
+
+    <!-- Add hidden input for customer phone (required for pickup orders) -->
+    <!-- For guests, use address.phone from guest form; for logged-in users, use customerPhone from pickup section -->
+    <input type="hidden" name="customerPhone" x-bind:value="shippingType === 'pickup' ? (customerPhone || window.sp?.address?.phone || '') : ''">
+
+    <!-- Add shipping type to be sent to the server -->
+    <input type="hidden" name="shippingType" x-bind:value="shippingType">
+    <input type="hidden" name="deliveryDay" x-bind:value="shippingDay || ''">
+    <input type="hidden" name="shippingTimeslot" :value="shippingTimeslotFieldValue || ''">
+    
+    <!-- We won't send these to the server but keep them for client-side functionality -->
+    <input type="hidden" x-model="shippingType" x-ref="shippingType">
+
+    <div x-show="shippingError" x-text="shippingError" class="mt-2 text-sm text-red-500"></div>
+</div>
+
+{% if currentUser is not null %}
+    {% set userAddresses = craft.app.db.createCommand(
+        'SELECT * FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE user_id = :uid ORDER BY dateCreated DESC',
+        {':uid': currentUser.id}
+    ).queryAll() %}
+
+    {# exclude addresses that look like pickup placeholders #}
+    {% set filtered = userAddresses
+    |filter(u => 'pickup location' not in (u.addressLine1|lower))
+    |values %} 
+    {% set addresses = filtered|map(u => {
+        label: (
+            u.addressLine1
+            ~ (u.addressLine2 ? ', ' ~ u.addressLine2 : '')
+            ~ ', ' ~ u.locality ~ ' ' ~ u.administrativeArea ~ ' ' ~ u.postalCode
+             ~ (u.phone ? ' Phone: ' ~ u.phone ~ '' : '')
+        ),
+        value: u.id,
+       id:    u.id,
+        phone: u.phone,
+        address: {
+            countryCode:        u.countryCode,
+            addressLine1:       u.addressLine1,
+            addressLine2:       u.addressLine2,
+            administrativeArea: u.administrativeArea,
+            locality:           u.locality,
+            postalCode:         u.postalCode,
+            phone:              u.phone,
+            id:                 u.id,
+        }
+    }) %}
+{% else %}
+    {% set addresses = null %}
+{% endif %}
+
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+  Alpine.data('shippingOptions', () => ({
+    shippingType: 'delivery',
+    shippingDay: null,
+    shippingAddressId: null,
+    shippingAddress: null,
+    shippingAddresses: {{ addresses|json_encode|raw }},
+    product: {{ product|json_encode|raw  }},
+    shippingAddressFieldValue: null,
+    shippingTimeslot: null,
+    shippingTimeslotFieldValue: null,
+    shippingMethodId: null,
+    shippingMethod: null,
+    shippingMethods: [],
+    shippingMethodFieldValue: null,
+    loadingmethods: false,
+    shippingError: null,
+    portionId: null,
+    guestAddressExists: false,
+    // Shipping quote properties
+    shippingQuote: null,
+    shippingQuoteLoading: false,
+    shippingQuoteError: null,
+    _deliveryReqToken: 0,
+    _quoteReqToken: 0,
+
+    pickupMethodId: null,
+    pickupMethod: null,
+    pickupMethods: JSON.parse('{{ productGetPickupMethods(product)|json_encode|e('js') }}'),
+    pickupLocations: [],
+    pickupLocationId: null,
+    defaultCustomerPhone: {{ defaultPhone is not null ? defaultPhone|json_encode|raw : 'null' }},
+    customerPhone: {{ defaultPhone is not null ? defaultPhone|json_encode|raw : 'null' }},
+
+    // Add quantity tracking
+    quantity: 1,
+
+    ensureCheckoutStore() {
+      if (!Alpine.store('checkout')) {
+        Alpine.store('checkout', {
+          shippingCost: 0,
+          shippingType: 'delivery',
+          methodLabel: '',
+          addressLabel: '',
+          pickupMethodId: null,
+          customerPhone: '',
+          pickupReady: false,
+          deliveryReady: false,
+          isValid: false,
+          loadingmethods: false,
+          shippingQuoteLoading: false,
+          updatedAt: Date.now()
+        });
+      }
+    },
+
+    // Debug method
+    debugAddresses() {
+      console.log('=== Address Debug ===');
+      console.log('Shipping addresses:', this.shippingAddresses);
+      console.log('Type:', typeof this.shippingAddresses);
+      console.log('Is Array?', Array.isArray(this.shippingAddresses));
+      console.log('Length:', this.shippingAddresses?.length);
+      
+      if (this.shippingAddresses && this.shippingAddresses.length > 0) {
+        console.log('First address:', this.shippingAddresses[0]);
+        console.log('First address label:', this.shippingAddresses[0]?.label);
+        console.log('First address value:', this.shippingAddresses[0]?.value);
+        
+        // Check all addresses
+        const invalidAddresses = this.shippingAddresses.filter(addr => 
+          !addr?.label || !addr?.value
+        );
+        if (invalidAddresses.length > 0) {
+          console.log('Invalid addresses found:', invalidAddresses);
+        }
+      }
+      console.log('=====================');
+    },
+
+    // ✅ helper: push shipping values to global store (sidebar reads this)
+syncShippingToStore() {
+  try {
+    // Ensure store exists before syncing
+    this.ensureCheckoutStore();
+    const s = Alpine.store('checkout');
+
+    // Safety check (should never happen now)
+    if (!s) {
+      console.warn('Checkout store not found');
+      return;
+    }
+
+    console.log('[syncShippingToStore] current values:', {
+      shippingType: this.shippingType,
+      pickupMethodId: this.pickupMethodId,
+      customerPhone: this.customerPhone,
+      isPickupValid: this.isPickupValid(),
+      isValid: this.isValid()
+    });
+    
+    // Safely calculate shipping cost
+    let shippingCost = 0;
+    if (this.shippingType === 'delivery') {
+      shippingCost = this.calculateTotalFromBreakdown();
+      if (shippingCost === 0 && this.shippingMethod?.price) {
+        shippingCost = parseFloat(this.shippingMethod.price) || 0;
+      }
+    }
+    
+    // Update store with safe values
+    s.shippingCost = Number(shippingCost || 0);
+    s.shippingType = this.shippingType || 'delivery';
+    s.methodLabel = (this.shippingType === 'pickup')
+      ? (this.pickupMethod?.customerTitle || 'Pickup')
+      : (this.shippingMethod?.label || 'Not selected');
+    s.addressLabel = (this.shippingType === 'pickup')
+      ? (this.pickupMethod?.customerTitle || '')
+      : (this.shippingAddress?.label || '');
+
+    s.pickupMethodId = this.pickupMethodId || null;
+    s.customerPhone = this.customerPhone || window.sp?.address?.phone || '';
+    s.pickupReady = !!this.isPickupValid();
+    s.deliveryReady = !!this.isDeliveryValid();
+    s.isValid = !!this.isValid();
+    s.loadingmethods = this.loadingmethods || false;
+    s.shippingQuoteLoading = this.shippingQuoteLoading || false;
+    s.updatedAt = Date.now();
+
+      console.log('[checkout store synced]', {
+        shippingCost: s.shippingCost,
+        shippingType: s.shippingType,
+        methodLabel: s.methodLabel,
+        loadingmethods: s.loadingmethods,
+        shippingQuoteLoading: s.shippingQuoteLoading,
+        pickupReady: s.pickupReady,
+        deliveryReady: s.deliveryReady,
+        isValid: s.isValid
+      });
+
+      // Keep add-product order summary in sync with the latest shipping selection
+      window.dispatchEvent(new CustomEvent('shipping-cost-updated', {
+        detail: {
+          shippingCost: s.shippingCost,
+          shippingType: s.shippingType,
+          shippingMethodId: (s.shippingType === 'pickup') ? (this.pickupMethodId || null) : (this.shippingMethodId || null),
+          breakdown: this.shippingQuote?.breakdown || null
+        }
+      }));
+
+      // Dispatch event for button reactivity
+      window.dispatchEvent(new CustomEvent('checkout-updated', {
+        detail: { isValid: s.isValid, shippingType: s.shippingType }
+      }));
+    
+  } catch (error) {
+    console.error('Error syncing shipping to store:', error);
+  }
+},
+
+    // Calculate boxes for product
+    boxesForProduct(product, portion) {
+      if (!product) return 1;
+
+      const type = product?.type?.handle ?? product?.typeHandle ?? product?.type ?? null;
+
+      if (["productBox", "normalProduct"].includes(type)) {
+        const n = parseInt(product?.numberOfBox ?? 1, 10);
+        return Number.isFinite(n) && n > 0 ? n : 1;
+      }
+
+      if (type === "wholeAnimal") {
+        const block = Array.isArray(product?.productPortionControl)
+          ? product.productPortionControl[0]
+          : (product?.productPortionControl?.[0] ?? product?.productPortionControl);
+
+        if (!block) return 1;
+
+        const p = parseInt(portion, 10);
+
+        switch (p) {
+          case 1: return parseInt(block?.portion1boxes ?? 1, 10) || 1;
+          case 2: return parseInt(block?.portion2boxes ?? 1, 10) || 1;
+          case 4: return parseInt(block?.portion4boxes ?? 1, 10) || 1;
+          case 8: return parseInt(block?.portion8boxes ?? 1, 10) || 1;
+          default: return 1;
+        }
+      }
+
+      return 1;
+    },
+
+    normalizeDay(d) {
+      const s = (typeof d === 'string' ? d : (d.value || d.label || ''))
+        .toString().toLowerCase().replace(/[^a-z]/g,'');
+      const map = {
+        mon:'monday', monday:'monday',
+        tue:'tuesday', tues:'tuesday', tuesday:'tuesday',
+        wed:'wednesday', weds:'wednesday', wednesday:'wednesday',
+        thu:'thursday', thur:'thursday', thurs:'thursday', thursday:'thursday',
+        fri:'friday', friday:'friday',
+        sat:'saturday', saturday:'saturday',
+        sun:'sunday', sunday:'sunday'
+      };
+      return map[s] || s;
+    },
+
+    getPickupAddressJson() {
+      if (this.pickupMethod && this.pickupMethod.pickups && this.pickupMethod.pickups.length > 0) {
+        const pickup = this.pickupMethod.pickups[0];
+        const pickupLocation = pickup.pickupLocation;
+
+        return JSON.stringify({
+          countryCode: pickupLocation.address.countryCode || "US",
+          administrativeArea: pickupLocation.address.administrativeArea || "",
+          postalCode: pickupLocation.address.postalCode || "",
+          locality: pickupLocation.address.locality || "",
+          addressLine1: pickupLocation.address.addressLine1 || this.pickupMethod.customerTitle || "Pickup Location",
+          addressLine2: pickupLocation.address.addressLine2 || ""
+        });
+      }
+      return null;
+    },
+
+    getAddressFieldValue() {
+      if (this.shippingType === 'delivery' && this.shippingAddressId) {
+        return this.shippingAddressFieldValue;
+      } else if (this.shippingType === 'pickup' && this.pickupMethodId) {
+        return this.getPickupAddressJson();
+      }
+      return null;
+    },
+
+    isDeliveryValid() {
+      // Only require address and method - day/timeslot are optional
+      const result = !!(this.shippingType === 'delivery'
+        && this.shippingAddressId
+        && this.shippingMethodId);
+      console.log('[isDeliveryValid]', {
+        shippingAddressId: this.shippingAddressId,
+        shippingMethodId: this.shippingMethodId,
+        result: result
+      });
+      return result;
+    },
+
+    isPickupValid() {
+      // For logged-in users, check customerPhone input
+      // For guests, check guest address phone from localStorage or window.sp.address.phone
+      const isGuest = {{ currentUser is null ? 'true' : 'false' }};
+      let hasPhone = false;
+
+      if (isGuest) {
+        // Guest: check phone from guest address
+        const guestPhone = window.sp?.address?.phone || '';
+        hasPhone = !!(guestPhone && guestPhone.trim().length > 0);
+      } else {
+        // Logged-in: check customerPhone input
+        hasPhone = !!(this.customerPhone && this.customerPhone.trim().length > 0);
+      }
+
+      return this.shippingType === 'pickup' && !!this.pickupMethodId && hasPhone;
+    },
+
+    isValid() {
+      return !!(this.isDeliveryValid() || this.isPickupValid());
+    },
+
+    // Calculate total shipping from all breakdown items
+    calculateTotalFromBreakdown() {
+      const items = this.shippingQuote?.breakdown;
+      if (!Array.isArray(items) || !items.length) return 0;
+
+      let total = 0;
+      for (const item of items) {
+        const n = Number(item?.lineTotal);
+        if (Number.isFinite(n)) total += n;
+      }
+      return Math.max(0, total);
+    },
+
+    // ✅ shippingCost getter (API -> breakdown -> quote -> method fallback)
+    get shippingCost() {
+      if (this.shippingType === 'pickup') return 0;
+
+      const breakdownTotal = this.calculateTotalFromBreakdown();
+      if (breakdownTotal > 0) return breakdownTotal;
+
+      const quoteCost = Number(this.shippingQuote?.shippingCost);
+      if (Number.isFinite(quoteCost) && quoteCost > 0) return quoteCost;
+
+      if (this.shippingType === 'delivery' && this.shippingMethod && this.shippingMethod.price) {
+        return parseFloat(this.shippingMethod.price) || 0;
+      }
+
+      return 0;
+    },
+         initializeShippingOptions() {
+  // Ensure shippingAddressId is set on initialization if addresses are available
+  if (this.shippingAddresses && this.shippingAddresses.length > 0) {
+    this.shippingAddressId = this.shippingAddresses[0].value;
+    this.shippingAddressFieldValue = JSON.stringify(this.shippingAddresses[0].address);
+    
+    // Debug: Check if hidden input exists and has value
+    setTimeout(() => {
+      const hiddenInput = document.querySelector('[name="shippingAddressId"]');
+      console.log('Hidden input exists?', !!hiddenInput);
+      console.log('Hidden input value:', hiddenInput?.value);
+    }, 100);
+  }
+},
+    checkGuestAddress() {
+    console.log('guest checkout')
+        return !!localStorage.getItem('guestAddress') && !!localStorage.getItem('guestEmail');
+      },
+    deliveryLocationStorageKey: 'deliveryLocation',
+    saveDeliveryLocation(address) {
+      try {
+        const suburb = address?.locality || '';
+        const postcode = address?.postalCode || '';
+        if (!suburb && !postcode) return;
+        localStorage.setItem(this.deliveryLocationStorageKey, JSON.stringify({
+          suburb: suburb,
+          postcode: postcode,
+          updatedAt: Date.now()
+        }));
+      } catch (e) {
+        console.warn('Unable to save delivery location:', e);
+      }
+    },
+
+    init() {
+      this.ensureCheckoutStore();
+      this.guestAddressExists = this.checkGuestAddress();
+      console.log('picking methods',this.pickupMethods)
+      // Initialize quantity from form
+      this.getQuantityFromForm();
+      
+      // Convert shippingAddresses from Proxy to plain array if needed
+      this.fixAddressesArray();
+      
+      // Initialize portionId
+      try {
+        this.portionId = String(Alpine.store('portion')?.id || '');
+      } catch(e) {
+        this.portionId = '';
+      }
+
+      // Portion changes
+   window.addEventListener('portion-changed', (e) => {
+  const newId = String(e?.detail?.id || '');
+  if (!newId) return;
+
+  console.log('Portion changed in shipping component:', newId);
+  
+  // Update portionId
+  this.portionId = newId;
+
+  // Only reset shipping if we're in delivery mode
+  if (this.shippingType === 'delivery' && this.shippingAddressId) {
+    // Store current shipping method ID temporarily
+    const currentMethodId = this.shippingMethodId;
+    
+    // Clear shipping selections
+    this.shippingMethodId = null;
+    this.shippingMethod = null;
+    this.shippingMethodFieldValue = null;
+    this.shippingDay = null;
+    this.shippingTimeslot = null;
+    this.shippingTimeslotFieldValue = null;
+    this.shippingQuote = null;
+    this.shippingQuoteError = null;
+
+    // Wait a tick for UI to update, then reload methods
+    this.$nextTick(() => {
+      this.loadShippingMethods(this.shippingAddressId);
+    });
+  }
+});
+window.addEventListener('portion-confirmed', (e) => {
+  console.log('Portion confirmed:', e.detail);
+  // Force a UI refresh
+  this.$nextTick(() => {
+    this.syncShippingToStore();
+    this.updateTotalPrice();
+  });
+});
+  // Listen for new address saved by logged-in user
+  window.addEventListener('new-address-saved', (e) => {
+    const entry = e.detail?.entry;
+    if (!entry) return;
+    this.shippingAddresses.push(entry);
+    this.shippingAddressId = entry.value;
+    this.shippingAddress = entry;
+    this.shippingAddressFieldValue = JSON.stringify(entry.address);
+    if (this.shippingType === 'delivery') {
+      this.$nextTick(() => {
+        this.loadShippingMethods(this.shippingAddressId);
+      });
+    }
+  });
+
+  const isGuest = {{ currentUser is null ? 'true' : 'false' }};
+
+      if (isGuest) {
+    // Guest address init
+    const raw = localStorage.getItem('guestAddress');
+    if (raw) {
+      try {
+            const guestAddress = JSON.parse(raw);
+        const guestEntry = {
+          label: `${guestAddress.addressLine1}, ${guestAddress.locality}`,
+          value: guestAddress.addressLine1 + '_' + guestAddress.postalCode,
+          address: guestAddress
+        };
+        
+        this.shippingAddresses = [guestEntry];
+        this.shippingAddressId = guestEntry.value;
+        this.shippingAddress = guestEntry;
+        this.shippingAddressFieldValue = JSON.stringify(guestAddress);
+        this.saveDeliveryLocation(guestAddress);
+        
+        // Update parent component's address
+        if (window.sp) {
+          window.sp.address = {
+            ...window.sp.address,
+            ...guestAddress
+          };
+        }
+        this.guestAddressExists = this.checkGuestAddress();
+        this.$nextTick(() => {
+          this.loadShippingMethods(this.shippingAddressId);
+        });
+      } catch(e) {
+        console.error('Error parsing guest address:', e);
+      }
+    }
+  } else {
+    // User is logged in - clear any guest data from localStorage
+    localStorage.removeItem('guestAddress');
+    localStorage.removeItem('guestEmail');
+    localStorage.removeItem('lastShippingQuote');
+    
+    // FIX 1: Wait for next tick to ensure DOM is ready
+    this.$nextTick(() => {
+      if (this.shippingAddresses && this.shippingAddresses.length > 0) {
+        // Set first address as default
+        this.shippingAddressId = this.shippingAddresses[0].value;
+        this.shippingAddress = this.shippingAddresses[0];
+        this.shippingAddressFieldValue = JSON.stringify(this.shippingAddresses[0].address);
+        this.saveDeliveryLocation(this.shippingAddresses[0].address);
+        // Only load methods if in delivery mode
+        if (this.shippingType === 'delivery') {
+          this.loadShippingMethods(this.shippingAddressId);
+        }
+      }
+    });
+  }
+
+    this.$watch('shippingAddresses', (newAddresses) => {
+      console.log('address', newAddresses);
+    if (newAddresses && newAddresses.length > 0 && !this.shippingAddressId) {
+  
+      
+      this.shippingAddressId = newAddresses[0].value;
+      this.shippingAddress = newAddresses[0];
+      this.shippingAddressFieldValue = JSON.stringify(newAddresses[0].address);
+      
+      if (this.shippingType === 'delivery') {
+        this.loadShippingMethods(this.shippingAddressId);
+      }
+    }
+  });
+
+
+  // FIX 2: Move pickup method initialization to $nextTick as well
+  this.$nextTick(() => {
+    if (this.pickupMethods && this.pickupMethods.length > 0) {
+      this.pickupMethodId = this.pickupMethods[0].id;
+      this.pickupMethod = this.pickupMethods[0];
+    }
+  });
+
+
+ window.addEventListener('guest-address-saved', (e) => {
+    console.log('Guest address saved event received:', e.detail);
+    
+    // Reload guest address from localStorage
+    const raw = localStorage.getItem('guestAddress');
+    if (raw) {
+      try {
+        const guestAddress = JSON.parse(raw);
+        const guestEntry = {
+          label: `${guestAddress.addressLine1}, ${guestAddress.locality}`,
+          value: guestAddress.addressLine1 + '_' + guestAddress.postalCode,
+          address: guestAddress
+        };
+        
+        this.shippingAddresses = [guestEntry];
+        this.shippingAddressId = guestEntry.value;
+        this.shippingAddress = guestEntry;
+        this.shippingAddressFieldValue = JSON.stringify(guestAddress);
+        this.saveDeliveryLocation(guestAddress);
+        
+        // Update parent component's address
+        if (window.sp) {
+          window.sp.address = {
+            ...window.sp.address,
+            ...guestAddress
+          };
+        }
+          this.guestAddressExists = this.checkGuestAddress();
+        // Load shipping methods for the new address
+        this.$nextTick(() => {
+          if (this.shippingType === 'delivery') {
+            this.loadShippingMethods(this.shippingAddressId);
+          }
+        });
+        
+        console.log('Guest address loaded successfully');
+      } catch(e) {
+        console.error('Error parsing guest address:', e);
+      }
+    }
+  });
+
+      // Default address init
+     if (this.shippingAddresses && this.shippingAddresses.length > 0 && !this.shippingAddressId) {
+  this.shippingAddressId = this.shippingAddresses[0].value;
+  this.shippingAddress = this.shippingAddresses[0];
+  this.shippingAddressFieldValue = JSON.stringify(this.shippingAddresses[0].address);
+  this.saveDeliveryLocation(this.shippingAddresses[0].address);
+  
+  // ✅ Initialize parent address
+  if (window.sp) {
+    window.sp.address = {
+      ...window.sp.address,
+      id: this.shippingAddresses[0].id,
+      ...this.shippingAddresses[0].address
+    };
+  }
+  
+  this.loadShippingMethods(this.shippingAddressId);
+}
+
+      // Default pickup method init
+      if (this.pickupMethods && this.pickupMethods.length > 0) {
+        this.pickupMethodId = this.pickupMethods[0].id;
+        this.pickupMethod = this.pickupMethods[0];
+      }
+
+      // Track selection (keep your own implementation)
+      this.add_product_selection("Delivery Method",
+        () => {
+          if (this.shippingType === 'delivery' && this.shippingAddress) {
+            return "Shipping to: " + this.shippingAddress.label;
+          } else if (this.shippingType === 'pickup' && this.pickupMethod) {
+            return "Pickup from: " + this.pickupMethod.customerTitle;
+          }
+          return this.shippingType === 'delivery' ? "Delivery" : "Pickup";
+        },
+        () => this.shippingCost
+      );
+
+      // Timeslot watcher
+      this.$watch('shippingTimeslot', (val) => {
+        if (val) {
+          const ts = (this.shippingMethod?.timeslots || []).find(t => t.value === val) || null;
+          this.shippingTimeslotFieldValue = ts
+            ? JSON.stringify({ value: ts.value, label: ts.label })
+            : JSON.stringify({ value: val });
+        } else {
+          this.shippingTimeslotFieldValue = null;
+        }
+
+        this.$nextTick(() => this.syncShippingToStore());
+      });
+
+      // Address watcher
+this.$watch('shippingAddressId', (newValue) => {
+  if (newValue) {
+    const id = String(newValue);
+    console.log('selecting id', id)
+    this.shippingMethodId = null;
+    this.shippingMethod = null;
+    this.shippingMethodFieldValue = null;
+    this.shippingTimeslot = null;
+    this.shippingTimeslotFieldValue = null;
+
+    this.shippingAddress = this.shippingAddresses.find(a => String(a.value) === id);
+    this.shippingAddressFieldValue = this.shippingAddress?.address
+      ? JSON.stringify(this.shippingAddress.address)
+      : null;
+    this.saveDeliveryLocation(this.shippingAddress?.address);
+
+    // ✅ Update parent component's address directly
+    if (this.shippingAddress?.address && window.sp) {
+      window.sp.address = {
+        ...window.sp.address,
+        ...this.shippingAddress.address,
+        id: id,
+        fullName: this.shippingAddress.address.fullName || 
+                  window.sp.address.fullName || 
+                  '{{ currentUser.fullName ?? "" }}'
+      };
+    }
+
+    this.shippingQuote = null;
+    this.shippingQuoteError = null;
+
+    this.loadShippingMethods(id);
+
+    this.$nextTick(() => {
+      this.syncShippingToStore();
+      this.updateTotalPrice();
+    });
+  }
+});
+
+window.addEventListener('update-shipping-address', (e) => {
+  if (e.detail && e.detail.address) {
+    this.address = {
+      ...this.address,
+      ...e.detail.address
+    };
+  }
+});
+      // Method watcher
+      this.$watch('shippingMethodId', (newValue) => {
+        if (newValue) {
+          this.shippingMethod = _.find(this.shippingMethods, {value: newValue});
+          this.shippingMethodFieldValue = newValue;
+          this.shippingError = null;
+          this.shippingDay = null;
+
+          // ✅ IMPORTANT: push fallback method price to sidebar immediately
+          this.$nextTick(() => this.syncShippingToStore());
+
+          // Fetch quote with current quantity
+          this.fetchShippingQuote();
+        } else {
+          this.shippingMethod = null;
+          this.shippingDay = null;
+          this.shippingMethodFieldValue = null;
+          // Only show error if in delivery mode
+          if (this.shippingType === 'delivery') {
+            this.shippingError = 'Please select a shipping method';
+          }
+          this.shippingQuote = null;
+          this.shippingQuoteError = null;
+
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+        }
+      });
+
+      // Pickup watcher
+      this.$watch('pickupMethodId', (newValue) => {
+        if (newValue) {
+          this.pickupMethod = _.find(this.pickupMethods, {id: newValue});
+          this.shippingError = null;
+        } else {
+          this.pickupMethod = null;
+          this.shippingError = null;
+        }
+
+        this.$nextTick(() => {
+          this.syncShippingToStore();
+          this.updateTotalPrice();
+        });
+      });
+
+      // Customer phone watcher
+      this.$watch('customerPhone', () => {
+        this.$nextTick(() => {
+          this.syncShippingToStore();
+        });
+      });
+
+      // Shipping type watcher
+this.$watch('shippingType', (value) => {
+  if (value === 'delivery') {
+    // Clear pickup-related data
+    this.pickupMethodId = null;
+    this.pickupMethod = null;
+    this.shippingError = null;
+    this.shippingQuote = null;
+    this.shippingQuoteError = null;
+
+    if (!this.shippingAddressId && this.shippingAddresses && this.shippingAddresses.length > 0) {
+      // Wait for next tick to ensure DOM is ready
+      this.$nextTick(() => {
+        this.shippingAddressId = this.shippingAddresses[0].value;
+        this.shippingAddress = this.shippingAddresses[0];
+        this.shippingAddressFieldValue = JSON.stringify(this.shippingAddresses[0].address);
+        
+        // Update parent component's address
+        if (window.sp) {
+          window.sp.address = {
+            ...window.sp.address,
+            ...this.shippingAddresses[0].address,
+            id: this.shippingAddresses[0].id,
+            fullName: this.shippingAddresses[0].address.fullName || 
+                      window.sp.address.fullName || 
+                      '{{ currentUser.fullName ?? "" }}'
+          };
+        }
+        
+        // Load shipping methods for the selected address
+        this.loadShippingMethods(this.shippingAddressId);
+      });
+    } else if (this.shippingAddressId) {
+      // If address is already selected, just reload methods
+      this.loadShippingMethods(this.shippingAddressId);
+    }
+    
+  } else if (value === 'pickup') {
+    // Invalidate any in-flight delivery requests
+    this._deliveryReqToken++;
+    this._quoteReqToken++;
+
+    // Clear delivery-related data and errors
+    this.shippingAddressId = null;
+    this.shippingMethodId = null;
+    this.shippingAddressFieldValue = null;
+    this.shippingMethodFieldValue = null;
+    this.shippingTimeslot = null;
+    this.shippingTimeslotFieldValue = null;
+    this.shippingQuote = null;
+    this.shippingQuoteError = null;
+    this.shippingError = null;  // Clear any delivery errors
+
+    // Clear loading states (these are only for delivery)
+    this.loadingmethods = false;
+    this.shippingQuoteLoading = false;
+
+    // Auto-select first pickup method if available
+    if (!this.pickupMethodId && this.pickupMethods && this.pickupMethods.length > 0) {
+      this.pickupMethodId = this.pickupMethods[0].id;
+      this.pickupMethod = this.pickupMethods[0];
+    }
+    if (!this.customerPhone && this.defaultCustomerPhone) {
+      this.customerPhone = this.defaultCustomerPhone;
+    }
+
+    // Sync immediately when switching to pickup
+    this.syncShippingToStore();
+  }
+
+  this.$nextTick(() => {
+    this.syncShippingToStore();
+    this.updateTotalPrice();
+  });
+});
+
+      // Setup quantity watcher
+      this.setupQuantityWatcher();
+
+      // Shipping quote watcher (works because shippingQuote is real state)
+      this.$watch('shippingQuote', (quote) => {
+        if (quote && quote.ok) {
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+
+          window.dispatchEvent(new CustomEvent('shipping-quote-updated', {
+            detail: {
+              shippingCost: this.shippingCost,
+              breakdown: quote.breakdown,
+              totalFromBreakdown: this.calculateTotalFromBreakdown(),
+              shippingMethodId: this.shippingMethodId,
+              shippingType: this.shippingType
+            }
+          }));
+        }
+      });
+
+      // Init push to sidebar
+      this.$nextTick(() => {
+        this.syncShippingToStore();
+        this.updateTotalPrice();
+        // Debug on init
+        console.log('Shipping component initialized');
+        this.debugAddresses();
+      });
+    },
+
+    // Fix addresses array if it's a Proxy
+    fixAddressesArray() {
+      if (!this.shippingAddresses) return;
+      
+      // Check if it's a Proxy object
+      if (typeof this.shippingAddresses === 'object' && !Array.isArray(this.shippingAddresses)) {
+        try {
+          // Convert Proxy to plain array
+          const plainArray = [];
+          for (let i = 0; i < this.shippingAddresses.length; i++) {
+            plainArray.push({...this.shippingAddresses[i]});
+          }
+          this.shippingAddresses = plainArray;
+          console.log('Converted shipping addresses from Proxy to plain array', plainArray);
+        } catch (e) {
+          console.error('Failed to convert addresses array:', e);
+        }
+      }
+    },
+
+    // Method to get current quantity from form
+    getQuantityFromForm() {
+      // Try to get quantity from the product form
+      const qtyInput = document.querySelector('[name="qty"]') || 
+                      document.querySelector('[name="quantity"]') ||
+                      document.querySelector('[x-model="qty"]') ||
+                      document.querySelector('[x-model="quantity"]');
+      
+      if (qtyInput) {
+        this.quantity = parseInt(qtyInput.value, 10) || 1;
+      } else {
+        // Fallback to default
+        this.quantity = 1;
+      }
+      console.log('Initial quantity:', this.quantity);
+    },
+    
+    // Method to watch for quantity changes
+    setupQuantityWatcher() {
+      // Watch for Alpine.js quantity changes from shopProduct component
+      const shopProductComponent = window.sp;
+      if (shopProductComponent && shopProductComponent.$watch) {
+        shopProductComponent.$watch('qty', (newQty) => {
+          if (newQty && newQty !== this.quantity) {
+            console.log('Quantity changed via shopProduct watcher:', newQty);
+            this.quantity = newQty;
+            this.handleQuantityChange();
+          }
+        });
+      }
+      
+      // Also watch for direct input changes
+      const qtyInput = document.querySelector('[name="qty"]') || 
+                      document.querySelector('[name="quantity"]') ||
+                      document.querySelector('[x-model="qty"]') ||
+                      document.querySelector('[x-model="quantity"]');
+      
+      if (qtyInput) {
+        // Handle change events
+        qtyInput.addEventListener('change', () => {
+          console.log('Quantity input changed');
+          this.getQuantityFromForm();
+          this.handleQuantityChange();
+        });
+        
+        // Handle input events with debounce
+        qtyInput.addEventListener('input', _.debounce(() => {
+          console.log('Quantity input updated');
+          this.getQuantityFromForm();
+          this.handleQuantityChange();
+        }, 300));
+      }
+      
+      // Also listen for custom quantity change events
+      window.addEventListener('quantity-changed', (e) => {
+        if (e.detail && e.detail.quantity) {
+          console.log('Quantity changed via event:', e.detail.quantity);
+          this.quantity = e.detail.quantity;
+          this.handleQuantityChange();
+        }
+      });
+    },
+    
+    // Handle quantity changes - recalculate shipping
+    handleQuantityChange() {
+      console.log('handleQuantityChange called, quantity:', this.quantity, 'shippingType:', this.shippingType, 'methodId:', this.shippingMethodId);
+      
+      if (this.shippingType === 'delivery' && this.shippingMethodId) {
+        // Recalculate shipping cost based on new quantity
+        console.log('Recalculating shipping for quantity:', this.quantity);
+        this.fetchShippingQuote();
+      } else {
+        // Even if not delivery, update totals
+        this.updateTotalPrice();
+        this.syncShippingToStore();
+      }
+    },
+
+    add_product_selection(label, getTextCallback, getPriceCallback) {
+      // Keep your existing implementation.
+      // If your sidebar uses this, make sure it re-reads price on store updates.
+      // console.log('Adding product selection:', label, getTextCallback(), getPriceCallback());
+    },
+
+    loadShippingMethods(addressId) {
+  const reqToken = ++this._deliveryReqToken;
+  this.loadingmethods = true;
+  this.$dispatch('shipping-loading-changed', { loadingmethods: true });
+  this.syncShippingToStore();
+  this.shippingMethods = [];
+  this.shippingMethodId = null;
+
+  const selected = this.shippingAddresses.find(a => String(a.value) === String(addressId));
+  if (!selected || !selected.address) {
+    this.loadingmethods = false;
+    this.$dispatch('shipping-loading-changed', { loadingmethods: false });
+    this.syncShippingToStore();
+    return;
+  }
+
+      const suburb = selected.address.locality?.toLowerCase();
+      const postcode = selected.address.postalCode;
+  setTimeout(() => {
+      fetch('/actions/hacmod/orders/get-delivery-methods', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-Token': '{{ craft.app.request.csrfToken }}',
+        },
+        body: JSON.stringify({
+          productId: {{ product.id }},
+          suburb: suburb,
+          postcode: postcode,
+          portionId: this.portionId || null,
+          boxes: this.boxesForProduct(this.product, this.portionId) * this.quantity
+        }),
+      })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        if (reqToken !== this._deliveryReqToken) return;
+        if (data.success && data.methods.length > 0) {
+          console.log('Shipping methods loaded for address', addressId, 'quantity', this.quantity, data.methods);
+          this.shippingMethods = data.methods.map(method => {
+            const zone = method.zones?.[0] ?? {};
+
+            const toArray = (v) => {
+              if (Array.isArray(v)) return v;
+              if (v && typeof v === 'object') return Object.values(v);
+              return [];
+            };
+
+            const rawDays = toArray(zone.daysAvailable);
+            const rawTs = toArray(zone.timeslots);
+
+            const normList = (arr) => arr
+              .map(x => {
+                if (typeof x === 'string') {
+                  return { label: x, value: x.toLowerCase(), selected: true, valid: true };
+                }
+                return {
+                  label: x?.label ?? x?.value ?? '',
+                  value: (x?.value ?? x?.label ?? '').toLowerCase(),
+                  selected: x?.selected !== false,
+                  valid: x?.valid !== false
+                };
+              })
+              .filter(x => x.label && x.value && x.selected && x.valid);
+
+            const days = normList(rawDays);
+            const timeslots = normList(rawTs);
+
+            const basePrice = parseFloat(zone.cost ?? 0);
+            const boxes = this.boxesForProduct(this.product, this.portionId) * this.quantity;
+            const totalPrice = basePrice * boxes;
+
+            // Ensure we return objects with 'label' and 'value' properties
+            return {
+              // These are for the dropdown
+              label: method.customerTitle || method.title || `Shipping Method ${method.id}`,
+              value: method.id.toString(), // Ensure it's a string
+              
+              // These are for internal use
+              id: method.id,
+              price: totalPrice,
+              basePrice: basePrice,
+              boxes: boxes,
+              enableDayChoice: !!zone.enableDayChoice,
+              enableTimeSlotChoice: !!zone.enableTimeSlotChoice,
+              lineHaulDelayDays: Number(zone.lineHaulDelayDays ?? 0),
+              days: days,
+              timeslots: timeslots,
+              _raw: { zone, method }
+            };
+          });
+
+          // Set the first method as selected
+          if (this.shippingMethods.length > 0) {
+            this.shippingMethodId = this.shippingMethods[0].value;
+          }
+          if (this.shippingType === 'delivery') {
+            this.fetchShippingQuote();
+          }
+
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+
+        } else {
+          this.shippingMethods = [];
+          this.shippingError = data.message || 'No shipping methods available for this address';
+
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+        }
+      })
+      .catch(err => {
+        if (reqToken !== this._deliveryReqToken) return;
+        console.error('Shipping load error:', err);
+        this.shippingMethods = [];
+        this.shippingError = 'Failed to load shipping methods';
+
+        this.$nextTick(() => {
+          this.syncShippingToStore();
+          this.updateTotalPrice();
+        });
+      })
+      .finally(() => {
+        if (reqToken !== this._deliveryReqToken) return;
+        this.loadingmethods = false;
+        this.$dispatch('shipping-loading-changed', { loadingmethods: false });
+        this.syncShippingToStore();
+      });},50);
+    },
+
+    // Fetch shipping quote from API - updated to use this.quantity
+    fetchShippingQuote() {
+      if (!this.shippingMethodId || !this.shippingAddressId || this.shippingType !== 'delivery') {
+        return;
+      }
+      const reqToken = ++this._quoteReqToken;
+
+      this.shippingQuoteLoading = true;
+      this.$dispatch('quote-loading-changed', { shippingQuoteLoading: true });
+      this.syncShippingToStore();
+      this.shippingQuoteError = null;
+      this.shippingQuote = null;
+
+      const selectedMethod = this.shippingMethods.find(m => m.value === this.shippingMethodId);
+      if (!selectedMethod) {
+        this.shippingQuoteLoading = false;
+        this.$dispatch('quote-loading-changed', { shippingQuoteLoading: false });
+        this.syncShippingToStore();
+        this.shippingQuoteError = 'Shipping method not found';
+        return;
+      }
+
+      const payload = {
+        shippingType: 'delivery',
+        qty: this.quantity, // Use the tracked quantity
+        portion: this.portionId || null,
+        productId: this.product.id,
+        shippingMethod: selectedMethod._raw
+      };
+
+      console.log('Fetching shipping quote for quantity:', this.quantity, payload);
+
+      fetch('/api/shipping/quote', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-Token': '{{ craft.app.request.csrfToken }}',
+        },
+        body: JSON.stringify(payload)
+      })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        if (reqToken !== this._quoteReqToken) return;
+        if (data.ok) {
+          this.shippingQuote = data;
+          if (!this.shippingQuote.breakdown) this.shippingQuote.breakdown = [];
+
+          // Update method fallback price with quote result (so getter fallback stays accurate)
+          const calculatedCost = this.calculateTotalFromBreakdown() || Number(data.shippingCost || 0);
+          selectedMethod.price = calculatedCost;
+
+          const idx = this.shippingMethods.findIndex(m => m.value === this.shippingMethodId);
+          if (idx !== -1) this.shippingMethods[idx] = { ...selectedMethod };
+
+          // ✅ push to sidebar store now that API quote is ready
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+
+          window.dispatchEvent(new CustomEvent('shipping-quote-updated', {
+            detail: {
+              shippingCost: this.shippingCost,
+              breakdown: data.breakdown,
+              shippingMethodId: this.shippingMethodId,
+              shippingType: this.shippingType,
+              quantity: this.quantity
+            }
+          }));
+
+          if (this.shippingCost > 0) {
+            localStorage.setItem('lastShippingQuote', JSON.stringify({
+              cost: this.shippingCost,
+              methodId: this.shippingMethodId,
+              addressId: this.shippingAddressId,
+              breakdown: data.breakdown,
+              quantity: this.quantity,
+              timestamp: Date.now()
+            }));
+          }
+
+        } else {
+          this.shippingQuoteError = data.error || 'Failed to calculate shipping';
+          this.shippingQuote = null;
+
+          this.$nextTick(() => {
+            this.syncShippingToStore();
+            this.updateTotalPrice();
+          });
+        }
+      })
+      .catch(err => {
+        if (reqToken !== this._quoteReqToken) return;
+        console.error('Shipping quote error:', err);
+        this.shippingQuoteError = 'Failed to calculate shipping cost';
+        this.shippingQuote = null;
+
+        this.$nextTick(() => {
+          this.syncShippingToStore();
+          this.updateTotalPrice();
+        });
+      })
+      .finally(() => {
+        if (reqToken !== this._quoteReqToken) return;
+        this.shippingQuoteLoading = false;
+        this.$dispatch('quote-loading-changed', { shippingQuoteLoading: false });
+        this.syncShippingToStore();
+      });
+    },
+
+    updateTotalPrice() {
+      let unitPrice = 0;
+
+      const priceHost = document.querySelector('[data-unit-price]');
+      if (priceHost) {
+        const n = Number(priceHost.getAttribute('data-unit-price'));
+        if (Number.isFinite(n)) unitPrice = n;
+      }
+
+      if (!unitPrice) {
+        const el =
+          document.querySelector('[data-product-price]') ||
+          document.querySelector('.js-product-price') ||
+          document.querySelector('.product-price');
+
+        if (el) {
+          const txt = (el.textContent || '').replace(/,/g, '');
+          const m = txt.match(/(\d+(?:\.\d+)?)/);
+          if (m) unitPrice = Number(m[1]) || 0;
+        }
+      }
+
+      unitPrice = Math.max(0, Number(unitPrice) || 0);
+      const subtotal = unitPrice * this.quantity;
+      const shipping = Math.max(0, Number(this.shippingCost) || 0);
+      const total = subtotal + shipping;
+
+      const totalElements = document.querySelectorAll('[data-total-price], .total-price, .order-total, .checkout-total');
+      totalElements.forEach(el => el.textContent = total.toFixed(2));
+
+      window.dispatchEvent(new CustomEvent('total-price-updated', {
+        detail: {
+          subtotal,
+          shipping,
+          total,
+          quantity: this.quantity,
+          unitPrice,
+          shippingType: this.shippingType,
+          shippingCost: this.shippingCost
+        }
+      }));
+
+      const subtotalElements = document.querySelectorAll('[data-subtotal], .subtotal-price');
+      subtotalElements.forEach(el => el.textContent = subtotal.toFixed(2));
+
+      const shippingCostElements = document.querySelectorAll('[data-shipping-cost], .shipping-cost');
+      shippingCostElements.forEach(el => el.textContent = shipping.toFixed(2));
+    },
+
+    refreshShippingQuote() {
+      if (this.shippingType === 'delivery' && this.shippingMethodId) {
+        this.fetchShippingQuote();
+      }
+    },
+
+    validateShippingBeforeSubmit() {
+      if (this.shippingType === 'delivery') {
+        if (!this.shippingAddressId) { this.shippingError = 'Please select a delivery address'; return false; }
+        if (!this.shippingMethodId) { this.shippingError = 'Please select a shipping method'; return false; }
+        if (this.shippingQuoteLoading) { this.shippingError = 'Please wait for shipping calculation to complete'; return false; }
+        if (this.shippingMethod?.enableDayChoice && !this.shippingDay) { this.shippingError = 'Please select a delivery day'; return false; }
+      } else if (this.shippingType === 'pickup') {
+        if (!this.pickupMethodId) { this.shippingError = 'Please select a pickup location'; return false; }
+      } else {
+        this.shippingError = 'Please select a shipping method (delivery or pickup)';
+        return false;
+      }
+
+      this.shippingError = null;
+      return true;
+    },
+
+    
+    debugShipping() {
+      console.log('=== Shipping Debug Info ===');
+      console.log('Shipping Type:', this.shippingType);
+      console.log('Shipping Address:', this.shippingAddress);
+      console.log('Shipping Method:', this.shippingMethod);
+      console.log('Shipping Method Price:', this.shippingMethod?.price);
+      console.log('Shipping Quote:', this.shippingQuote);
+      console.log('Shipping Cost (getter):', this.shippingCost);
+      console.log('Quantity:', this.quantity);
+      console.log('Store checkout:', Alpine.store('checkout'));
+      console.log('===========================');
+    }
+  }));
+});
+{% endjs %}

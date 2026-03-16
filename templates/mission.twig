@@ -1,0 +1,208 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Our Mission" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-32 bg-gradient-to-r from-emerald-700 to-emerald-900 text-white">
+    <div class="absolute inset-0 bg-pattern opacity-10"></div>
+    
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Our Mission</h1>
+            <p class="text-xl text-emerald-100">Creating a direct connection between meat producers and conscious consumers</p>
+        </div>
+    </div>
+</section>
+
+{# Mission Statement Section #}
+<section class="py-20 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="max-w-7xl mx-auto px-6  text-center">
+            <span class="text-emerald-600 font-medium">WHY WE EXIST</span>
+            <h2 class="text-3xl md:text-4xl font-bold mt-2 mb-8">Revolutionizing Meat Distribution</h2>
+            
+            <div class="text-xl text-gray-700 leading-relaxed">
+                <p class="mb-6">Farmer to Fridge exists to transform the way meat reaches your table, creating a more ethical, sustainable, and transparent food system that benefits everyone involved.</p>
+                
+                <p class="mb-6">We believe that by connecting those who raise animals with care directly to those who value quality, ethically-produced meat, we can build a better food future.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Mission Pillars Section #}
+<section class="py-20 bg-emerald-50 w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">OUR PILLARS</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">The Foundations of Our Mission</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">These core principles guide everything we do at Farmer to Fridge.</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Quality First</h3>
+                <p class="text-gray-600">We believe in the exceptional flavor and nutritional value of properly raised meat. By working with farms that prioritize animal welfare and sustainable practices, we deliver meat products that are superior in taste, texture, and healthfulness.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Environmental Stewardship</h3>
+                <p class="text-gray-600">We support farming practices that work with nature, not against it. Our partners implement regenerative agriculture methods that prioritize soil health, water conservation, and biodiversity, creating a more sustainable food system.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Community Support</h3>
+                <p class="text-gray-600">We're committed to strengthening local food systems and rural economies. By creating direct connections between producers and consumers, we help keep dollars within communities and support the livelihoods of farmers who are stewarding the land.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Radical Transparency</h3>
+                <p class="text-gray-600">We believe you have the right to know exactly where your food comes from and how it was raised. We provide detailed information about our farm partners, their practices, and the journey your meat takes from farm to fridge.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Accessibility</h3>
+                <p class="text-gray-600">We're dedicated to making high-quality, ethically produced meat more accessible to more people. By cutting out middlemen and creating efficient distribution, we aim to deliver premium products at fair prices.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md transform transition duration-300 hover:scale-105">
+                <div class="text-emerald-600 mb-6">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-4">Animal Welfare</h3>
+                <p class="text-gray-600">We believe that animals deserve to be treated with respect and care throughout their lives. We partner only with farmers who demonstrate a commitment to humane treatment, natural behaviors, and proper care of their animals.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# How We Approach Section #}
+<section class="py-20 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+            <div>
+                <img src="/assets/images/mission-approach.jpg" alt="Our approach" class="rounded-xl shadow-lg w-full h-auto">
+            </div>
+            
+            <div>
+                <span class="text-emerald-600 font-medium">OUR APPROACH</span>
+                <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">How We're Making a Difference</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">Careful Farm Selection</h3>
+                        <p class="text-gray-600">We personally visit and vet every farm we partner with, ensuring they meet our rigorous standards for animal welfare, environmental practices, and product quality.</p>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">Direct Connections</h3>
+                        <p class="text-gray-600">Our platform eliminates traditional intermediaries, creating a more efficient supply chain that benefits both producers and consumers through better prices and fresher products.</p>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">Education & Advocacy</h3>
+                        <p class="text-gray-600">We provide resources to help consumers understand the benefits of ethically produced meat and make informed choices about the food they purchase.</p>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">Technology-Enabled Distribution</h3>
+                        <p class="text-gray-600">Our innovative logistics system ensures efficient routing, minimal waste, and optimal freshness while maintaining a minimal environmental footprint.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Our Impact Section #}
+<section class="py-20 bg-gray-50 w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">OUR IMPACT</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Making a Measurable Difference</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">We're proud of the positive change we're creating in the food system.</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div class="bg-white p-8 rounded-xl shadow-md text-center">
+                <div class="text-4xl md:text-5xl font-bold text-emerald-600 mb-4">50+</div>
+                <h3 class="text-xl font-semibold mb-2">Family Farms Supported</h3>
+                <p class="text-gray-600">Local producers who receive fair compensation for their quality products.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md text-center">
+                <div class="text-4xl md:text-5xl font-bold text-emerald-600 mb-4">30%</div>
+                <h3 class="text-xl font-semibold mb-2">Increased Farmer Income</h3>
+                <p class="text-gray-600">Average increase in revenue for farmers on our platform compared to conventional distribution.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md text-center">
+                <div class="text-4xl md:text-5xl font-bold text-emerald-600 mb-4">15K+</div>
+                <h3 class="text-xl font-semibold mb-2">Acres Using Regenerative Practices</h3>
+                <p class="text-gray-600">Land benefiting from sustainable farming methods that improve soil health.</p>
+            </div>
+            
+            <div class="bg-white p-8 rounded-xl shadow-md text-center">
+                <div class="text-4xl md:text-5xl font-bold text-emerald-600 mb-4">40%</div>
+                <h3 class="text-xl font-semibold mb-2">Reduced Carbon Footprint</h3>
+                <p class="text-gray-600">Decrease in emissions through our efficient, local supply chain compared to conventional distribution.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Join Our Mission Section #}
+<section class="py-20 bg-emerald-700 text-white w-full">
+    <div class="container mx-auto px-6 text-center">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6">Join Our Mission</h2>
+        <p class="text-xl text-emerald-100 mb-10 max-w-3xl mx-auto">Be part of the movement to create a more ethical, sustainable meat industry. Every purchase supports farmers who are doing things right.</p>
+        
+        <div class="flex flex-wrap justify-center gap-4">
+            <a href="/shop" class="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200">
+                Shop Our Products
+            </a>
+            <a href="/businesses" class="border-2 border-white text-white hover:bg-white hover:text-emerald-800 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200">
+                Meet Our Farmers
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block styles %}
+<style>
+.bg-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.2'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+</style>
+{% endblock %} 

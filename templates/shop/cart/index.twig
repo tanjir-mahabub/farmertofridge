@@ -1,0 +1,1396 @@
+{# Cache buster: 2026-01-04-v3 #}
+{% extends "shop/_private/layouts" %}
+
+{% set page_title = "Cart" %}
+{% set pageTitle = "Cart" %}
+{% set locationParam = craft.app.request.getQueryParam("l") %}
+{% set location = locationParam ? locationParam|split(',')|map(l => l|trim) : [] %}
+{% set cart = craft.commerce.carts.cart %}
+{% set paymentFees = cart.getAdjustmentsByType('paymentFee') %}
+{% set paymentFeeTotal = 0 %}
+{% for adj in paymentFees %}
+  {% set paymentFeeTotal = paymentFeeTotal + adj.amount %}
+{% endfor %}
+{% set cartTotalNoPaymentFee = cart.total - paymentFeeTotal %}
+{% set cartOffsetNoPaymentFee = cartTotalNoPaymentFee - cart.itemSubtotal %}
+
+{% set portionLabelMap = {
+  8: 'Eighth',
+  4: 'Quarter',
+  5: 'Half',
+  1: 'Whole'
+} %}
+
+{% set locationQuery = location and location|length > 0 ? ('?l=' ~ location|join(',')) : '' %}
+
+{# --- money() macro: symbol-only (no prefixes like A$) --- #}
+{% macro money(amount, cur) -%}
+  {% set sym = {
+    'USD':'$', 'AUD':'$', 'NZD':'$', 'CAD':'$',
+    'EUR':'€', 'GBP':'£', 'SGD':'$', 'HKD':'$', 'JPY':'¥'
+  }[cur] ?? '$' %}
+  {{- sym ~ (amount ?? 0)|number_format(2, '.', ',') -}}
+{%- endmacro %}
+{% from _self import money %}
+
+{% block styles %}
+  {{ parent() }}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    .cart-page, .cart-page * { font-family: 'Poppins', sans-serif; }
+    .fotter-new, .fotter-new * { font-family: 'Inter', sans-serif !important; }
+  </style>
+{% endblock %}
+
+{% block main %}
+  <!-- Template: {{ _self }}.twig -->
+
+  {% if cart.lineItems|length %}
+  {# Check for any out-of-stock or insufficient stock items #}
+  {% set hasOutOfStockItems = false %}
+  {% set hasInsufficientStockItems = false %}
+  {% for item in cart.lineItems %}
+    {% set itemStock = item.purchasable.stock ?? 0 %}
+    {% if itemStock <= 0 %}
+      {% set hasOutOfStockItems = true %}
+    {% elseif itemStock < item.qty %}
+      {% set hasInsufficientStockItems = true %}
+    {% endif %}
+  {% endfor %}
+
+  <div class="cart-page w-full max-w-7xl mx-auto px-6 py-12">
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">{{ 'Your Cart'|t }}</h1>
+    <p class="mt-1 text-sm text-gray-500">{{ 'Review your items before checkout'|t }}</p>
+
+    {# Global stock warning banner #}
+    {% if hasOutOfStockItems or hasInsufficientStockItems %}
+      <div class="mt-4 p-4 rounded-lg {{ hasOutOfStockItems ? 'bg-red-50 border border-red-200' : 'bg-amber-50 border border-amber-200' }}" id="stock-warning-banner">
+        <div class="flex items-start gap-3">
+          <svg class="h-5 w-5 {{ hasOutOfStockItems ? 'text-red-500' : 'text-amber-500' }} mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div>
+            {% if hasOutOfStockItems %}
+              <p class="font-medium text-red-800">{{ 'Some items in your cart are out of stock'|t }}</p>
+              <p class="text-sm text-red-700 mt-1">{{ 'Please remove the out-of-stock items marked in red below before proceeding to checkout.'|t }}</p>
+            {% else %}
+              <p class="font-medium text-amber-800">{{ 'Some items have limited availability'|t }}</p>
+              <p class="text-sm text-amber-700 mt-1">{{ 'Please adjust the quantities for items marked in yellow to match available stock.'|t }}</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {# Dynamic error message container for AJAX errors #}
+    <div id="cart-error-message" class="hidden mt-4 p-4 rounded-lg bg-red-50 border border-red-200">
+      <div class="flex items-start gap-3">
+        <svg class="h-5 w-5 text-red-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+          <p class="font-medium text-red-800" id="cart-error-title">{{ 'Unable to update cart'|t }}</p>
+          <p class="text-sm text-red-700 mt-1" id="cart-error-detail"></p>
+        </div>
+      </div>
+    </div>
+
+    <form method="post"
+          action="{{ actionUrl('commerce/cart/update-cart') }}"
+          class="mt-6"
+          id="cart-form"
+          data-currency="{{ cart.currency }}"
+          data-subtotal-initial="{{ cart.itemSubtotal }}"
+          data-total-initial="{{ cartTotalNoPaymentFee }}"
+          data-offset="{{ cartOffsetNoPaymentFee }}"
+          data-action-url="{{ actionUrl('commerce/cart/update-cart') }}">
+      {{ csrfInput() }}
+      {{ successMessageInput('Cart updated.'|t) }}
+      {{ redirectInput('shop/cart' ~ locationQuery) }}
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 lg:gap-8">
+        <!-- Items -->
+        <div class="lg:col-span-2 space-y-3" id="cart-lines">
+          {% for item in cart.lineItems %}
+            {# ---- Server-side initial numbers ---- #}
+            {% set addonPerItem = true %}
+            {% set rawAddons = item.options.addons ?? [] %}
+            {% set addonUnitSubtotal = 0 %}
+            {% for a in rawAddons %}
+              {% set addonUnitSubtotal = addonUnitSubtotal + ((a.price ?? 0)|float * (a.qty ?? 0)|integer) %}
+            {% endfor %}
+            {% set lineAddonsTotal = addonPerItem ? (addonUnitSubtotal * (item.qty|integer)) : addonUnitSubtotal %}
+            {% set lineTotal = (item.price * item.qty) %}
+
+            {# ---- Check current stock level ---- #}
+            {% set currentStock = item.purchasable.stock ?? 0 %}
+            {% set isOutOfStock = currentStock <= 0 %}
+            {% set hasInsufficientStock = currentStock > 0 and currentStock < item.qty %}
+
+            {% set _productImage = item.purchasable.product.image.one() ?? null %}
+            {% set _farm = item.purchasable.product.farmId.one() ?? null %}
+
+            <div class="bg-white rounded-2xl ring-1 {{ isOutOfStock ? 'ring-red-300' : (hasInsufficientStock ? 'ring-amber-300' : 'ring-gray-200') }} p-4 sm:p-5 hover:shadow-md transition-shadow duration-200"
+                 data-line
+                 data-line-id="{{ item.id }}"
+                 data-unit-price="{{ item.price }}"
+                 data-addons-unit-sum="{{ addonUnitSubtotal }}"
+                 data-addons-per-item="{{ addonPerItem ? '1' : '0' }}"
+                 data-stock="{{ currentStock }}"
+                 data-out-of-stock="{{ isOutOfStock ? '1' : '0' }}"
+                 data-insufficient-stock="{{ hasInsufficientStock ? '1' : '0' }}">
+              <div class="flex gap-4">
+                {# Product image #}
+                <div class="shrink-0">
+                  <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-gray-100">
+                    {% if _productImage %}
+                      <img src="{{ _productImage.getUrl('medium') ?? _productImage.url }}"
+                           alt="{{ item.snapshot.product.title }}"
+                           class="w-full h-full object-cover"
+                           loading="lazy">
+                    {% else %}
+                      <div class="w-full h-full flex items-center justify-center text-gray-300">
+                        <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.41a2.25 2.25 0 013.182 0l2.909 2.91m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                        </svg>
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+
+                {# Product info + remove #}
+                <div class="flex-1 min-w-0 flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <strong class="block text-base sm:text-lg font-semibold text-gray-900 truncate">
+                        {{- item.snapshot.product.title -}}
+                      </strong>
+                      {% if item.purchasable.product.type.handle == 'animalShare' %}
+                        <span class="text-[10px] uppercase tracking-wide font-medium bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                          Animal Share
+                        </span>
+                      {% endif %}
+                      {% if item.purchasable.product.type.handle == 'productBox' %}
+                        <span class="text-[10px] uppercase tracking-wide font-medium bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded-full">
+                          Product Box
+                        </span>
+                      {% endif %}
+                    </div>
+
+                    {# Farm link #}
+                    {% if _farm %}
+                      <a href="{{ _farm.url }}" class="inline-flex items-center gap-2 mt-1.5 text-xs font-medium text-green-700 hover:text-green-900 transition group">
+                        {{ inlineSvg('arrow-up-right', 'h-5 w-5 text-green-500 group-hover:text-green-700 transition') }}
+                        <span class="text-base sm:text-lg font-semibold group-hover:underline">More from {{ _farm.title }}</span>
+                      </a>
+                    {% endif %}
+
+                    <div class="mt-1 text-xs text-gray-500 flex flex-wrap gap-2">
+                      {% set portion = item.options.portion ?? null %}
+                      {% if item.purchasable.product.type.handle == 'wholeAnimal' and portion is not null %}
+                        <span class="inline-flex items-center gap-1">
+                          {{ inlineSvg('scale','h-4 w-4 text-gray-400') }}
+                          {{ portionLabelMap[portion] ?? portion }}
+                        </span>
+                      {% endif %}
+                    </div>
+
+                    {# Out of stock warning #}
+                    {% if isOutOfStock %}
+                      <div class="mt-2 flex items-center gap-2 text-red-600 text-sm font-medium">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        {{ 'Out of Stock - Please remove this item to continue'|t }}
+                      </div>
+                    {% elseif hasInsufficientStock %}
+                      <div class="mt-2 flex items-center gap-2 text-amber-600 text-sm font-medium">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        {{ 'Only %count% available - Please reduce quantity'|t({ '%count%': currentStock }) }}
+                      </div>
+                    {% endif %}
+                  </div>
+
+                  <!-- Remove -->
+                  <label class="shrink-0">
+                    {{ input('checkbox', 'lineItems[' ~ item.id ~ '][remove]', 1, {
+                      class: ['hidden'],
+                      id: 'rm-' ~ item.id,
+                      'data-remove-input': item.id
+                    }) }}
+                    <button
+                      type="button"
+                      class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+                      data-remove-toggle="{{ item.id }}"
+                      aria-label="Remove"
+                    >
+                      {{ inlineSvg('trash','h-5 w-5') }}
+                    </button>
+                  </label>
+                </div>
+              </div>
+
+              {# Variant info & unit price #}
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                {% if item.purchasable.title and item.purchasable.title != item.snapshot.product.title %}
+                  <span class="inline-flex items-center gap-1">
+                    <svg class="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
+                    {{ item.purchasable.title }}
+                  </span>
+                {% endif %}
+                {% if item.sku %}
+                  <span class="text-gray-400">SKU: {{ item.sku }}</span>
+                {% endif %}
+                {% if item.purchasable.product.type.handle == 'wholeAnimal' and rawAddons|length %}
+                  <span class="font-medium text-gray-700">{{ money(item.price - addonUnitSubtotal, cart.currency) }} {{ 'each'|t }}</span>
+                {% else %}
+                  <span class="font-medium text-gray-700">{{ money(item.price, cart.currency) }} {{ 'each'|t }}</span>
+                {% endif %}
+              </div>
+
+              <div class="mt-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                <!-- Quantity with + / - -->
+                <div>
+                  {% if item.purchasable.product.type.handle != 'wholeAnimal' %}
+                    <label for="qty-{{ item.id }}" class="block text-xs text-gray-500 mb-1">{{ 'Quantity'|t }}</label>
+
+                    <div class="inline-flex h-10 rounded-lg overflow-hidden border border-gray-300">
+                      <button
+                        type="button"
+                        class="h-full w-10 flex items-center justify-center border-r border-gray-300 hover:bg-green-50 active:scale-[0.98] transition focus:outline-none focus:ring-2 focus:ring-green-600/30"
+                        aria-label="Decrease quantity"
+                        data-qty-dec
+                        data-target="qty-{{ item.id }}"
+                      >−</button>
+
+                      <div class="flex items-center justify-center">
+                        <input
+                          id="qty-{{ item.id }}"
+                          type="number"
+                          name="lineItems[{{ item.id }}][qty]"
+                          value="{{ item.qty }}"
+                          min="1"
+                          class="h-full w-14 text-center text-[15px] qty-input border-none focus:outline-none focus:ring-0"
+                          data-qty-input="{{ item.id }}"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        class="h-full w-10 flex items-center justify-center border-l border-gray-300 hover:bg-green-50 active:scale-[0.98] transition focus:outline-none focus:ring-2 focus:ring-green-600/30"
+                        aria-label="Increase quantity"
+                        data-qty-inc
+                        data-target="qty-{{ item.id }}"
+                      >+</button>
+                    </div>
+
+                    {% if item.getFirstError('qty') %}
+                      <div class="text-red-500 text-xs mt-1">{{ item.getFirstError('qty') }}</div>
+                    {% endif %}
+                  {% endif %}
+                </div>
+
+                <!-- Line price (live) -->
+                <div class="text-right">
+                  <div class="text-lg font-semibold text-gray-900"
+                       data-line-total="{{ item.id }}">
+                    {{ money(lineTotal, cart.currency) }}
+                  </div>
+                </div>
+              </div>
+
+              {% if rawAddons|length %}
+              <details class="mt-4 group" open>
+                <summary class="cursor-pointer select-none flex items-center gap-2 text-xs font-medium text-gray-500 hover:text-gray-700 transition">
+                  <svg class="h-4 w-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                  {{ 'Add-ons'|t }} ({{ rawAddons|length }})
+                  <svg class="h-3 w-3 ml-auto transition-transform group-open:rotate-180 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </summary>
+                <div class="mt-2.5 grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+                  {% for add_on in rawAddons %}
+                    {% set addonProduct = getProductById(add_on.id) %}
+                    {% if addonProduct %}
+                      {% set addonImage = addonProduct.image.one() ?? null %}
+                      {% set unitPrice = add_on.price ?? 0 %}
+                      {% set addonQty = add_on.qty ?? 0 %}
+                      {% set oneLine = unitPrice * addonQty %}
+                      <div class="flex items-center gap-2.5 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 w-full sm:w-auto min-w-0">
+                        {# Addon thumbnail #}
+                        <div class="shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-gray-100">
+                          {% if addonImage %}
+                            <img src="{{ addonImage.getUrl('thumb') ?? addonImage.url }}"
+                                 alt="{{ addonProduct.title }}"
+                                 class="w-full h-full object-cover" loading="lazy">
+                          {% else %}
+                            <div class="w-full h-full flex items-center justify-center text-gray-300">
+                              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            </div>
+                          {% endif %}
+                        </div>
+                        {# Addon info #}
+                        <div class="min-w-0 flex-1">
+                          <p class="text-xs font-medium text-gray-800 truncate">{{ addonProduct.title }}</p>
+                          <p class="text-[11px] text-gray-500">{{ money(unitPrice, cart.currency) }} × {{ addonQty }}</p>
+                        </div>
+                        {# Addon line total #}
+                        <span class="text-xs font-semibold text-gray-900 shrink-0">{{ money(oneLine, cart.currency) }}</span>
+                      </div>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </details>
+              {% endif %}
+            </div>
+          {% endfor %}
+
+          <!-- Actions -->
+          <div class="mt-6 flex flex-col sm:flex-row gap-3 sm:gap-4">
+            <a href="{{ siteUrl('shop') }}{{ locationQuery }}" class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center w-full sm:w-auto">
+              {{ 'Continue Shopping'|t }}
+            </a>
+            <button type="submit" id="update-btn"
+                    class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium w-full sm:w-auto">
+              {{ 'Update Cart'|t }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Right column: Notes + Shipping + Summary -->
+        <aside class="mt-8 lg:mt-0 space-y-5">
+
+          {# Notes (auto-save enabled) — above summary #}
+          <div class="bg-white rounded-2xl p-5 border border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
+              <svg class="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              {{ 'Notes'|t }}
+            </h3>
+            <div class="space-y-3">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="order-message" class="block text-xs font-medium text-gray-600">{{ "Order Note"|t }}</label>
+                  <span id="order-message-status" class="text-xs text-gray-400 hidden"></span>
+                </div>
+                <textarea id="order-message" name="message"
+                          data-autosave="message"
+                          placeholder="{{ 'Add a note about your order...'|t }}"
+                          class="w-full min-h-[80px] rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder-gray-400
+                                 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500/20 outline-none transition hover:border-gray-300 resize-y">{{ cart.message }}</textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="shipping-message" class="block text-xs font-medium text-gray-600">{{ "Shipping Note"|t }}</label>
+                  <span id="shipping-message-status" class="text-xs text-gray-400 hidden"></span>
+                </div>
+                <textarea id="shipping-message" name="shippingNote"
+                          data-autosave="shippingNote"
+                          placeholder="{{ 'Delivery instructions, gate code, etc.'|t }}"
+                          class="w-full min-h-[80px] rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder-gray-400
+                                 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500/20 outline-none transition hover:border-gray-300 resize-y">{{ cart.shippingNote }}</textarea>
+              </div>
+            </div>
+          </div>
+
+          {# Shipping method & address details #}
+          <div class="bg-white rounded-2xl p-5 border border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
+              <svg class="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+              {% set _shippingType = '' %}
+              {% if cart.lineItems is defined and cart.lineItems|length %}
+                {% for item in cart.lineItems %}
+                  {% if _shippingType == '' and item.options.shippingType is defined %}
+                    {% set _shippingType = item.options.shippingType %}
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
+              {{ _shippingType == 'pickup' ? 'Pickup Details'|t : 'Shipping Details'|t }}
+            </h3>
+
+            {% set _shippingAddress = cart.getShippingAddress() %}
+            {% set _shippingMethodName = null %}
+            {% if cart.shippingMethodHandle %}
+              {% for handle, method in cart.availableShippingMethodOptions %}
+                {% if handle == cart.shippingMethodHandle %}
+                  {% set _shippingMethodName = method.name %}
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+
+            {% if _shippingMethodName or _shippingAddress %}
+              <div class="space-y-3">
+                {% if _shippingMethodName %}
+                  <div class="flex items-start gap-3 text-sm">
+                    <div class="mt-0.5 h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center shrink-0">
+                      <svg class="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                    </div>
+                    <div>
+                      <p class="text-xs text-gray-500">{{ 'Shipping Method'|t }}</p>
+                      <p class="font-medium text-gray-900">{{ _shippingMethodName }}</p>
+                    </div>
+                  </div>
+                {% endif %}
+
+                {% if _shippingAddress %}
+                  <div class="flex items-start gap-3 text-sm">
+                    <div class="mt-0.5 h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+                      <svg class="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </div>
+                    <div>
+                      <p class="text-xs text-gray-500">{{ _shippingType == 'pickup' ? 'Pickup Location'|t : 'Deliver To'|t }}</p>
+                      <p class="font-medium text-gray-900">
+                        {% if _shippingAddress.fullName %}{{ _shippingAddress.fullName }}<br>{% endif %}
+                        {% if _shippingAddress.addressLine1 %}{{ _shippingAddress.addressLine1 }}<br>{% endif %}
+                        {% if _shippingAddress.locality %}{{ _shippingAddress.locality }}{% endif %}
+                        {% if _shippingAddress.administrativeArea %} {{ _shippingAddress.administrativeArea }}{% endif %}
+                        {% if _shippingAddress.postalCode %} {{ _shippingAddress.postalCode }}{% endif %}
+                      </p>
+                      {% set _shippingPhone = craft.app.db.createCommand('SELECT phone FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE id = :id', {':id': _shippingAddress.id}).queryScalar() %}
+                      {% if _shippingPhone %}
+                        <p class="mt-1 text-xs text-gray-600">
+                          <span class="font-medium text-gray-700">{{ 'Phone'|t }}:</span> {{ _shippingPhone }}
+                        </p>
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+            {% else %}
+              <p class="text-sm text-gray-400 italic">{{ 'Shipping details will be set at checkout.'|t }}</p>
+            {% endif %}
+          </div>
+
+          {# Order Summary #}
+          <div class="lg:sticky lg:top-6 bg-white rounded-2xl p-5 border border-gray-200 shadow-sm" id="summary">
+            <h3 class="text-base font-semibold text-gray-900 mb-4">{{ 'Order Summary'|t }}</h3>
+
+            {# Per-item breakdown #}
+            <div class="space-y-3 mb-4" id="summary-items">
+              {% for item in cart.lineItems %}
+                {% set itemAddons = item.options.addons ?? [] %}
+
+                <div class="text-sm" data-summary-line="{{ item.id }}" data-summary-unit="{{ item.price }}">
+                  <div class="flex justify-between gap-2">
+                    <span class="text-gray-700 truncate flex-1" title="{{ item.snapshot.product.title }}">
+                      {{ item.snapshot.product.title }}
+                    </span>
+                    <span class="font-medium text-gray-900 shrink-0" data-summary-total="{{ item.id }}">{{ money(item.price * item.qty, cart.currency) }}</span>
+                  </div>
+                  <div class="text-xs text-gray-400 mt-0.5" data-summary-detail="{{ item.id }}">
+                    {{ money(item.price, cart.currency) }} &times; {{ item.qty }}
+                  </div>
+
+                  {% if itemAddons|length %}
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                      {% for a in itemAddons %}
+                        {% set aProduct = getProductById(a.id) %}
+                        <span class="inline-flex items-center gap-1 text-[11px] bg-green-50 text-green-700 border border-green-100 rounded-full px-2 py-0.5">
+                          <svg class="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                          {{ aProduct ? aProduct.title : ('Add-on #' ~ a.id) }}
+                        </span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+
+            <div class="border-t border-gray-200 pt-3 space-y-2.5 text-sm">
+              <div class="flex justify-between text-gray-600">
+                <span>{{ 'Subtotal'|t }} ({{ cart.lineItems|length }} {{ cart.lineItems|length == 1 ? 'item'|t : 'items'|t }})</span>
+                <span class="font-medium text-gray-900" id="summary-subtotal">{{ money(cart.itemSubtotal, cart.currency) }}</span>
+              </div>
+
+              <div class="flex justify-between text-gray-600">
+                <span>{{ 'Shipping'|t }}</span>
+                <span class="font-medium text-gray-900" id="summary-shipping">{{ money(cart.totalShippingCost, cart.currency) }}</span>
+              </div>
+
+              {% if cart.totalTax %}
+              <div class="flex justify-between text-gray-600">
+                <span>{{ 'Tax'|t }}</span>
+                <span class="font-medium text-gray-900" id="summary-tax">{{ money(cart.totalTax, cart.currency) }}</span>
+              </div>
+              {% endif %}
+
+              {% if cart.totalDiscount %}
+              <div class="flex justify-between text-gray-600">
+                <span>{{ 'Discount'|t }}</span>
+                <span class="font-medium text-green-600" id="summary-discount">-{{ money(cart.totalDiscount, cart.currency) }}</span>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="border-t border-gray-200 pt-3 mt-3">
+              <div class="flex justify-between items-baseline">
+                <span class="text-base font-bold text-gray-900">{{ 'Total'|t }}</span>
+                <span class="text-xl font-bold text-gray-900" id="summary-total">{{ money(cartTotalNoPaymentFee, cart.currency) }}</span>
+              </div>
+            </div>
+
+            <a href="{{ siteUrl('shop/checkout/payment-method') }}{{ locationQuery }}"
+               class="mt-5 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl px-5 py-3 w-full flex items-center justify-center gap-2 transition shadow-sm hover:shadow-md">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              {{ 'Checkout'|t }}
+            </a>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Remove Item Confirmation Modal -->
+<!-- Remove Item Confirmation Modal (smaller + nicer) -->
+<div
+  id="remove-confirm-modal"
+  class="hidden fixed inset-0 z-50"
+  aria-labelledby="modal-title"
+  role="dialog"
+  aria-modal="true"
+>
+  <!-- Backdrop -->
+  <div
+    id="modal-backdrop"
+    class="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity"
+  ></div>
+
+  <!-- Centered panel -->
+  <div class="relative min-h-full flex items-center justify-center p-4">
+    <div
+      class="w-full max-w-xs sm:max-w-sm bg-white rounded-2xl shadow-2xl ring-1 ring-black/5 overflow-hidden"
+    >
+      <!-- Header -->
+      <div class="px-5 pt-5 pb-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+              <svg class="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </div>
+
+            <div class="min-w-0">
+              <h3 id="modal-title" class="text-base font-semibold text-gray-900">
+                {{ 'Remove item?'|t }}
+              </h3>
+              <p id="modal-item-name" style="width: 250px;" class="text-sm text-gray-600 mt-0.5 truncate"></p>
+            </div>
+          </div>
+
+          <!-- optional close icon -->
+          <button
+            type="button"
+            id="modal-cancel-x"
+            class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition"
+            aria-label="Close"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="text-sm text-gray-500 mt-3">
+          {{ 'This will remove the item from your cart.'|t }}
+        </p>
+      </div>
+
+      <!-- Actions -->
+      <div class="px-5 pb-5 flex gap-2">
+        <button
+          type="button"
+          id="modal-cancel-btn"
+          class="flex-1 inline-flex justify-center items-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition focus:outline-none focus:ring-2 focus:ring-green-600/30"
+        >
+          {{ 'Cancel'|t }}
+        </button>
+
+        <button
+          type="button"
+          id="modal-confirm-btn"
+          class="flex-1 inline-flex justify-center items-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition focus:outline-none focus:ring-2 focus:ring-red-600/30"
+        >
+          {{ 'Remove'|t }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+    </form>
+
+    {# Spacer so footer is not hidden behind the fixed mobile bar #}
+    <div class="lg:hidden h-20"></div>
+  </div>
+
+  {# Mobile bottom bar — outside .cart-page div so footer stays clean #}
+  <div class="cart-page lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="text-sm">
+        <div class="text-gray-500">{{ 'Total'|t }}</div>
+        <div class="text-lg font-bold" id="mobile-total">{{ money(cartTotalNoPaymentFee, cart.currency) }}</div>
+      </div>
+      <a href="{{ siteUrl('shop/checkout/payment-method') }}{{ locationQuery }}"
+         class="bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl px-6 py-2.5 flex items-center gap-2 transition shadow-sm">
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        {{ 'Checkout'|t }}
+      </a>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- Empty cart -->
+  <div class="cart-page max-w-md mx-auto bg-white border border-blue-100 rounded-xl shadow-sm overflow-hidden mb-6">
+    <div class="p-6 text-center">
+      <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-50 mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-medium text-gray-800 mb-2">{{ 'Your cart is empty'|t }}</h3>
+      <p class="text-gray-600 mb-6">{{ 'Looks like you haven\'t added anything to your cart yet'|t }}</p>
+      <a href="{{ url('shop') }}{{ locationQuery }}"
+         class="inline-flex items-center px-5 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200">
+        {{ 'Browse products'|t }}
+        <svg xmlns="http://www.w3.org/2000/svg" class="ml-2 -mr-1 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+        </svg>
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- Brevo automation setup ---------- #}
+  {% js %}
+  // Brevo automation tracking
+  window.brevoConfig = {
+    cartId: '{{ cart.id ?? 'guest' }}',
+    currency: '{{ cart.currency }}',
+    userEmail: '{{ currentUser.email ?? cart.email ?? "" }}',
+    userFirstName: '{{ currentUser.firstName ?? "" }}',
+    userLastName: '{{ currentUser.lastName ?? "" }}'
+  };
+
+  // Initialize Brevo tracker if not already loaded
+  if (typeof Brevo === 'undefined') {
+    (function() {
+      window.Brevo = window.Brevo || [];
+      if (!window.Brevo.isLoaded) {
+        window.Brevo.isLoaded = true;
+        var script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://sibautomation.com/sa.js';
+        document.head.appendChild(script);
+      }
+    })();
+  }
+
+  // Function to track cart updates for Brevo automation
+  function trackBrevoCartUpdate() {
+    if (typeof Brevo === 'undefined') {
+      console.warn('Brevo tracker not loaded yet, retrying...');
+      setTimeout(trackBrevoCartUpdate, 1000);
+      return;
+    }
+
+    const config = window.brevoConfig;
+    if (!config.userEmail) {
+      console.log('No user email available for cart tracking');
+      return;
+    }
+
+    // Gather cart items data
+    const cartItems = [];
+    const lineElements = document.querySelectorAll('[data-line]');
+    
+    lineElements.forEach(function(lineEl) {
+      const lineId = lineEl.getAttribute('data-line-id');
+      const unitPrice = parseFloat(lineEl.getAttribute('data-unit-price') || '0');
+      const qtyInput = lineEl.querySelector(`[data-qty-input="${lineId}"]`);
+      const qty = qtyInput ? parseInt(qtyInput.value || '1') : 1;
+      
+      // Get product title from the line item
+      const titleEl = lineEl.querySelector('strong');
+      const productName = titleEl ? titleEl.textContent.trim() : 'Unknown Product';
+      
+      cartItems.push({
+        name: productName,
+        price: unitPrice,
+        quantity: qty,
+        total: unitPrice * qty,
+        id: lineId
+      });
+    });
+
+    const cartTotal = cartItems.reduce((sum, item) => sum + item.total, 0);
+
+    // Send cart_updated event to Brevo
+    try {
+        Brevo.push([
+          'track',
+          'cart_updated',
+        {
+          'email': config.userEmail,
+          'FIRSTNAME': config.userFirstName,
+          'LASTNAME': config.userLastName
+        },
+        {
+          'id': 'cart:' + config.cartId,
+          'data': {
+            'total': cartTotal,
+            'currency': config.currency,
+            'items': cartItems,
+            'itemCount': cartItems.length,
+            'timestamp': new Date().toISOString()
+          }
+        }
+      ]);
+      
+      console.log('Brevo cart_updated event tracked successfully');
+    } catch (error) {
+      console.error('Error tracking Brevo cart_updated event:', error);
+    }
+  }
+
+  {# ---------- Live update script ---------- #}
+  (function () {
+    const form = document.getElementById('cart-form');
+    if (!form) return;
+
+    const currency = form.dataset.currency || 'USD';
+    const offset = parseFloat(form.dataset.offset || '0'); // keep shipping/tax/discount difference stable
+
+    // Symbol-only money formatter (AUD/NZD/CAD => "$")
+    function money(n, cur = currency) {
+      const symbols = {
+        USD: '$', AUD: '$', NZD: '$', CAD: '$',
+        EUR: '€', GBP: '£', SGD: '$', HKD: '$', JPY: '¥'
+      };
+      const sym = symbols[cur] || '$';
+      const sign = n < 0 ? '-' : '';
+      const abs  = Math.abs(Number(n) || 0);
+      return sign + sym + abs.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function clamp(n, min) {
+      const v = parseInt(n, 10);
+      return isNaN(v) || v < min ? min : v;
+    }
+    function num(val) {
+      const n = parseFloat(val);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function updateLine(lineEl) {
+      const id = lineEl.getAttribute('data-line-id');
+      const unit = num(lineEl.getAttribute('data-unit-price'));
+
+      const qtyInput = lineEl.querySelector(`[data-qty-input="${id}"]`);
+      const qty = clamp(qtyInput ? qtyInput.value : 1, 1);
+
+      const lineTotal = unit * qty;
+
+      // Update left-side line total
+      const totalEl = lineEl.querySelector(`[data-line-total="${id}"]`);
+      if (totalEl) totalEl.textContent = money(lineTotal);
+
+      // Update order summary per-item row
+      const summaryTotal = document.querySelector(`[data-summary-total="${id}"]`);
+      const summaryDetail = document.querySelector(`[data-summary-detail="${id}"]`);
+      if (summaryTotal) summaryTotal.textContent = money(lineTotal);
+      if (summaryDetail) summaryDetail.textContent = money(unit) + ' \u00d7 ' + qty;
+
+      return lineTotal;
+    }
+
+    // Recalculate shipping based on current cart quantities
+    let currentShippingCost = {{ cart.totalShippingCost }};
+    let shippingAbortController = null;
+    async function recalculateShipping() {
+      // Abort any in-flight request before starting a new one
+      if (shippingAbortController) {
+        shippingAbortController.abort();
+      }
+      shippingAbortController = new AbortController();
+
+      const lines = Array.from(document.querySelectorAll('[data-line]'));
+
+      // Show loading indicator on shipping
+      const summaryShipping = document.getElementById('summary-shipping');
+      if (summaryShipping) summaryShipping.style.opacity = '0.5';
+
+      try {
+        const requestBody = {
+          cartId: '{{ cart.id }}',
+          // Send current quantities
+          lineItems: lines.map(lineEl => {
+            const lineId = lineEl.getAttribute('data-line-id');
+            const qtyInput = lineEl.querySelector(`[data-qty-input="${lineId}"]`);
+            return {
+              id: lineId,
+              qty: clamp(qtyInput ? qtyInput.value : 1, 1)
+            };
+          })
+        };
+
+        console.log('[Cart] Recalculating shipping with:', requestBody);
+
+        // Make API call to get updated shipping cost
+        const response = await fetch('/api/cart/shipping-quote', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
+          },
+          body: JSON.stringify(requestBody),
+          signal: shippingAbortController.signal
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          console.log('[Cart] Shipping response:', data);
+          if (data.ok && typeof data.shippingCost !== 'undefined') {
+            console.log('[Cart] New shipping cost:', data.shippingCost);
+            currentShippingCost = data.shippingCost;
+            if (summaryShipping) summaryShipping.style.opacity = '1';
+            return currentShippingCost;
+          }
+        }
+
+        console.warn('[Cart] Shipping recalculation response not OK:', response.status);
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          console.log('[Cart] Shipping request aborted (superseded by newer request)');
+          return null;
+        }
+        console.error('[Cart] Error recalculating shipping:', error);
+      }
+
+      // Return last known good shipping if API fails
+      if (summaryShipping) summaryShipping.style.opacity = '1';
+      return currentShippingCost;
+    }
+
+    async function updateSummary() {
+      const lines = Array.from(document.querySelectorAll('[data-line]'));
+      const subtotal = lines.reduce((sum, el) => sum + updateLine(el), 0);
+
+      // Recalculate shipping dynamically
+      const shippingResult = await recalculateShipping();
+
+      // Use last known good shipping if request was aborted (null)
+      const shippingCost = shippingResult !== null ? shippingResult : currentShippingCost;
+
+      const summarySubtotal = document.getElementById('summary-subtotal');
+      const summaryShipping = document.getElementById('summary-shipping');
+      const summaryTotal    = document.getElementById('summary-total');
+      const mobileTotal     = document.getElementById('mobile-total');
+
+      if (summarySubtotal) summarySubtotal.textContent = money(subtotal);
+      if (summaryShipping) summaryShipping.textContent = money(shippingCost);
+
+      // Calculate total: subtotal + shipping + tax - discount
+      const tax = {{ cart.totalTax|default(0) }};
+      const discount = {{ cart.totalDiscount|default(0) }};
+      const grand = subtotal + shippingCost + tax - discount;
+
+      if (summaryTotal)    summaryTotal.textContent    = money(grand);
+      if (mobileTotal)     mobileTotal.textContent     = money(grand);
+    }
+
+    // Auto-save cart quantities (debounced)
+    let autoSaveTimeout;
+    let autoSaving = false;
+    async function autoSaveCart() {
+      if (autoSaving) return;
+      autoSaving = true;
+
+      const updateBtn = document.getElementById('update-btn');
+      const originalText = updateBtn ? updateBtn.innerHTML : '';
+      if (updateBtn) {
+        updateBtn.disabled = true;
+        updateBtn.innerHTML = '{{ "Saving..."|t }}';
+        updateBtn.classList.remove('bg-green-600', 'hover:bg-green-700', 'text-white');
+        updateBtn.classList.add('bg-gray-100', 'text-gray-500');
+      }
+
+      try {
+        const formData = new FormData(form);
+        formData.delete('redirect');
+        const actionUrl = form.dataset.actionUrl || '{{ actionUrl('commerce/cart/update-cart') }}';
+
+        const response = await fetch(actionUrl, {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          }
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          let msg = '{{ "An error occurred while updating your cart."|t }}';
+          if (data && (data.message || data.error)) msg = data.message || data.error;
+          showCartError('{{ "Unable to update cart"|t }}', msg);
+        } else {
+          hideCartError();
+        }
+      } catch (err) {
+        console.error('[Cart] Auto-save error:', err);
+      } finally {
+        autoSaving = false;
+        if (updateBtn) {
+          updateBtn.disabled = false;
+          updateBtn.innerHTML = '{{ "Update Cart"|t }}';
+          updateBtn.classList.remove('bg-gray-100', 'text-gray-500', 'bg-green-600', 'hover:bg-green-700', 'text-white');
+          updateBtn.classList.add('bg-gray-100', 'hover:bg-gray-200', 'text-gray-700');
+        }
+      }
+    }
+
+    function scheduleAutoSave() {
+      clearTimeout(autoSaveTimeout);
+      autoSaveTimeout = setTimeout(autoSaveCart, 800);
+    }
+
+    // Expose to recompute totals & auto-save
+    window.checkForChanges = async function () {
+      await updateSummary();
+      scheduleAutoSave();
+
+      // Track cart update with Brevo automation
+      if (typeof trackBrevoCartUpdate === 'function') {
+        trackBrevoCartUpdate();
+      }
+    };
+
+    // +/- buttons
+    document.addEventListener('click', async function (e) {
+      const dec = e.target.closest('[data-qty-dec]');
+      const inc = e.target.closest('[data-qty-inc]');
+      const btn = dec || inc;
+      if (!btn) return;
+
+      const targetId = btn.getAttribute('data-target');
+      const input = document.getElementById(targetId);
+      if (!input) return;
+
+      const min = parseInt(input.getAttribute('min') || '1', 10);
+      const delta = dec ? -1 : 1;
+      const next = clamp((parseInt(input.value || '0', 10) + delta), min);
+      if (next !== parseInt(input.value || '0', 10)) {
+        input.value = next;
+        if (typeof window.checkForChanges === 'function') await window.checkForChanges();
+      }
+    });
+
+    // Manual qty typing
+    let qtyInputTimeout;
+    document.addEventListener('input', function (e) {
+      const input = e.target.closest('[data-qty-input]');
+      if (!input) return;
+
+      // Debounce the API call for manual typing
+      clearTimeout(qtyInputTimeout);
+      qtyInputTimeout = setTimeout(async () => {
+        if (typeof window.checkForChanges === 'function') await window.checkForChanges();
+      }, 500);
+    });
+
+    document.addEventListener('change', async function (e) {
+      const input = e.target.closest('[data-qty-input]');
+      if (!input) return;
+      const min = parseInt(input.getAttribute('min') || '1', 10);
+      input.value = clamp(input.value, min);
+
+      clearTimeout(qtyInputTimeout);
+      if (typeof window.checkForChanges === 'function') await window.checkForChanges();
+    });
+
+    // Initial compute (use default shipping on page load)
+    (async function() {
+      const lines = Array.from(document.querySelectorAll('[data-line]'));
+      const subtotal = lines.reduce((sum, el) => sum + updateLine(el), 0);
+
+      const summarySubtotal = document.getElementById('summary-subtotal');
+      if (summarySubtotal) summarySubtotal.textContent = money(subtotal);
+
+      const grand = subtotal + offset;
+      const summaryTotal = document.getElementById('summary-total');
+      const mobileTotal = document.getElementById('mobile-total');
+      if (summaryTotal) summaryTotal.textContent = money(grand);
+      if (mobileTotal) mobileTotal.textContent = money(grand);
+    })();
+
+    // Track initial cart state with Brevo automation
+    setTimeout(function() {
+      if (typeof trackBrevoCartUpdate === 'function') {
+        trackBrevoCartUpdate();
+      }
+    }, 1500); // Delay to ensure Brevo script is loaded
+    
+    // Track cart updates on form submission with AJAX error handling
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      // Track with Brevo before submitting
+      if (typeof trackBrevoCartUpdate === 'function') {
+        trackBrevoCartUpdate();
+      }
+
+      // Check for out-of-stock items before submitting
+      const outOfStockItems = document.querySelectorAll('[data-out-of-stock="1"]');
+      const insufficientStockItems = document.querySelectorAll('[data-insufficient-stock="1"]');
+
+      // Check if any out-of-stock items are NOT marked for removal
+      let hasUnremovedOutOfStock = false;
+      outOfStockItems.forEach(function(item) {
+        const lineId = item.getAttribute('data-line-id');
+        const removeCheckbox = document.querySelector(`[data-remove-input="${lineId}"]`);
+        if (!removeCheckbox || !removeCheckbox.checked) {
+          hasUnremovedOutOfStock = true;
+        }
+      });
+
+      if (hasUnremovedOutOfStock) {
+        showCartError(
+          '{{ "Cannot update cart"|t }}',
+          '{{ "Please remove the out-of-stock items before proceeding. Click the trash icon next to the item and then Update Cart."|t }}'
+        );
+        return;
+      }
+
+      // Disable submit button and show loading state
+      const submitBtn = document.getElementById('update-btn');
+      const originalBtnText = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '{{ "Updating..."|t }}';
+
+      // Submit form via AJAX
+      const formData = new FormData(form);
+      // Remove redirect - we handle it in JavaScript
+      formData.delete('redirect');
+
+      // Use data-action-url to avoid DOM clobbering issue with form.action
+      const actionUrl = form.dataset.actionUrl || '{{ actionUrl('commerce/cart/update-cart') }}';
+
+      fetch(actionUrl, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(function(response) {
+        if (!response.ok) {
+          return response.json().then(function(data) {
+            throw { status: response.status, data: data };
+          }).catch(function(parseError) {
+            if (parseError.status) throw parseError;
+            throw { status: response.status, data: null };
+          });
+        }
+        return response.json();
+      })
+      .then(function(data) {
+        // Success - redirect or reload
+        hideCartError();
+        const redirectUrl = '{{ siteUrl('shop/cart') ~ locationQuery }}';
+        window.location.href = redirectUrl;
+      })
+      .catch(function(error) {
+        // Re-enable button
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+
+        // Handle error
+        let errorMessage = '{{ "An error occurred while updating your cart. Please try again."|t }}';
+
+        if (error.status === 400) {
+          if (error.data && error.data.message) {
+            // Commerce-specific error message
+            errorMessage = error.data.message;
+          } else if (error.data && error.data.error) {
+            errorMessage = error.data.error;
+          } else {
+            // Generic out-of-stock message for 400 errors
+            errorMessage = '{{ "One or more items in your cart are out of stock or have insufficient quantity available. Please review your cart and adjust quantities or remove unavailable items."|t }}';
+          }
+        } else if (error.status === 422) {
+          errorMessage = '{{ "There was a validation error. Please check your cart items and try again."|t }}';
+        }
+
+        showCartError('{{ "Unable to update cart"|t }}', errorMessage);
+      });
+    });
+
+    // Helper functions for showing/hiding error messages
+    function showCartError(title, message) {
+      const errorContainer = document.getElementById('cart-error-message');
+      const errorTitle = document.getElementById('cart-error-title');
+      const errorDetail = document.getElementById('cart-error-detail');
+
+      if (errorContainer) {
+        errorTitle.textContent = title;
+        errorDetail.textContent = message;
+        errorContainer.classList.remove('hidden');
+        errorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function hideCartError() {
+      const errorContainer = document.getElementById('cart-error-message');
+      if (errorContainer) {
+        errorContainer.classList.add('hidden');
+      }
+    }
+  })();
+
+      // Remove item with confirmation modal
+(function() {
+  const modal = document.getElementById('remove-confirm-modal');
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalItemName = document.getElementById('modal-item-name');
+  const confirmBtn = document.getElementById('modal-confirm-btn');
+  const cancelBtn = document.getElementById('modal-cancel-btn');
+
+  let pendingRemoveLineId = null;
+
+  function showModal(lineId, itemName) {
+    pendingRemoveLineId = lineId;
+    modalItemName.textContent = itemName;
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function hideModal() {
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    pendingRemoveLineId = null;
+  }
+
+  function removeItem(lineId) {
+    const lineEl = document.querySelector(`[data-line-id="${lineId}"]`);
+
+    // Show loading state
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = '{{ "Removing..."|t }}';
+
+    if (lineEl) {
+      lineEl.style.opacity = '0.5';
+      lineEl.style.pointerEvents = 'none';
+    }
+
+    // Build form data for removal
+    const csrfToken = '{{ craft.app.request.csrfToken }}';
+    const csrfName = '{{ craft.app.config.general.csrfTokenName }}';
+    const actionUrl = '{{ actionUrl('commerce/cart/update-cart') }}';
+
+    const formData = new FormData();
+    formData.append(csrfName, csrfToken);
+    formData.append(`lineItems[${lineId}][remove]`, '1');
+
+    fetch(actionUrl, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(function(response) {
+      if (!response.ok) {
+        throw new Error('Failed to remove item');
+      }
+      return response.json();
+    })
+    .then(function(data) {
+      // Success - reload page
+      window.location.reload();
+    })
+    .catch(function(error) {
+      console.error('Remove item error:', error);
+      hideModal();
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = '{{ "Yes, Remove"|t }}';
+
+      if (lineEl) {
+        lineEl.style.opacity = '1';
+        lineEl.style.pointerEvents = 'auto';
+      }
+
+      // Show error
+      const errorContainer = document.getElementById('cart-error-message');
+      const errorTitle = document.getElementById('cart-error-title');
+      const errorDetail = document.getElementById('cart-error-detail');
+      if (errorContainer) {
+        errorTitle.textContent = '{{ "Unable to remove item"|t }}';
+        errorDetail.textContent = '{{ "An error occurred. Please try again."|t }}';
+        errorContainer.classList.remove('hidden');
+      }
+    });
+  }
+
+  // Trash button click - show modal
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-remove-toggle]');
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const lineId = btn.getAttribute('data-remove-toggle');
+    const lineEl = document.querySelector(`[data-line-id="${lineId}"]`);
+    const itemName = lineEl ? lineEl.querySelector('strong')?.textContent?.trim() || '' : '';
+
+    showModal(lineId, itemName);
+  });
+
+  // Confirm button
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function() {
+      if (pendingRemoveLineId) {
+        removeItem(pendingRemoveLineId);
+      }
+    });
+  }
+
+  // Cancel button
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', hideModal);
+  }
+
+  // X close button
+  const cancelXBtn = document.getElementById('modal-cancel-x');
+  if (cancelXBtn) {
+    cancelXBtn.addEventListener('click', hideModal);
+  }
+
+  // Click backdrop to close
+  if (modalBackdrop) {
+    modalBackdrop.addEventListener('click', hideModal);
+  }
+
+  // Escape key to close
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      hideModal();
+    }
+  });
+})();
+
+// Auto-save for Order Note and Shipping Note
+(function() {
+  const csrfToken = '{{ craft.app.request.csrfToken }}';
+  const csrfName = '{{ craft.app.config.general.csrfTokenName }}';
+  const updateUrl = '{{ actionUrl('commerce/cart/update-cart') }}';
+
+  // Debounce helper
+  function debounce(func, wait) {
+    let timeout;
+    return function(...args) {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => func.apply(this, args), wait);
+    };
+  }
+
+  // Update status indicator
+  function updateStatus(textareaId, status) {
+    const statusEl = document.getElementById(textareaId + '-status');
+    if (!statusEl) return;
+
+    statusEl.classList.remove('hidden', 'text-gray-400', 'text-green-600', 'text-red-500');
+
+    switch(status) {
+      case 'saving':
+        statusEl.textContent = '{{ "Saving..."|t }}';
+        statusEl.classList.add('text-gray-400');
+        statusEl.classList.remove('hidden');
+        break;
+      case 'saved':
+        statusEl.textContent = '{{ "Saved"|t }}';
+        statusEl.classList.add('text-green-600');
+        statusEl.classList.remove('hidden');
+        // Hide after 2 seconds
+        setTimeout(() => {
+          statusEl.classList.add('hidden');
+        }, 2000);
+        break;
+      case 'error':
+        statusEl.textContent = '{{ "Failed to save"|t }}';
+        statusEl.classList.add('text-red-500');
+        statusEl.classList.remove('hidden');
+        break;
+      default:
+        statusEl.classList.add('hidden');
+    }
+  }
+
+  // Save note via AJAX
+  async function saveNote(fieldName, value, textareaId) {
+    updateStatus(textareaId, 'saving');
+
+    const formData = new FormData();
+    formData.append(csrfName, csrfToken);
+    formData.append('action', 'commerce/cart/update-cart');
+    formData.append(fieldName, value);
+
+    try {
+      const response = await fetch(updateUrl, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
+
+      if (response.ok) {
+        updateStatus(textareaId, 'saved');
+      } else {
+        updateStatus(textareaId, 'error');
+      }
+    } catch (error) {
+      console.error('Auto-save error:', error);
+      updateStatus(textareaId, 'error');
+    }
+  }
+
+  // Create debounced save functions for each field
+  const debouncedSaveMessage = debounce((value) => {
+    saveNote('message', value, 'order-message');
+  }, 1000);
+
+  const debouncedSaveShippingNote = debounce((value) => {
+    saveNote('shippingNote', value, 'shipping-message');
+  }, 1000);
+
+  // Attach event listeners to textareas
+  const orderMessage = document.getElementById('order-message');
+  const shippingMessage = document.getElementById('shipping-message');
+
+  if (orderMessage) {
+    orderMessage.addEventListener('input', function() {
+      debouncedSaveMessage(this.value);
+    });
+  }
+
+  if (shippingMessage) {
+    shippingMessage.addEventListener('input', function() {
+      debouncedSaveShippingNote(this.value);
+    });
+  }
+})();
+
+  {% endjs %}
+
+{% endblock %}

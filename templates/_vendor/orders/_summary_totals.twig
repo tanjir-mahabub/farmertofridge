@@ -1,0 +1,310 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Summary List" %}
+
+{% block dashboard_header %}
+  <div class="flex flex-row justify-between items-center pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+    <button
+      type="button"
+      x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+      class="p-2 leading-none text-white bg-green-800 lg:hidden">
+      {{ inlineSvg('bars-3','h-6') }}
+    </button>
+    <h1 class="font-bold text-white opacity-80 lg:text-2xl">Summary List</h1>
+  </div>
+
+  <script>
+    function togglePeriodFields(type){
+      var m=document.getElementById('monthSel');
+      var q=document.getElementById('quarterSel');
+      var y=document.getElementById('yearSel');
+      if(!m||!q||!y){return;}
+      m.style.display = (type==='monthly') ? '' : 'none';
+      q.style.display = (type==='quarterly') ? '' : 'none';
+      y.style.display = (type && type!=='') ? '' : 'none';
+    }
+
+    function applyPeriodFilter(baseUrl, vendorId, farmId, status){
+      var type=document.getElementById('periodType').value;
+      var yearInput=document.getElementById('yearSel');
+      var y=parseInt(yearInput && yearInput.value ? yearInput.value : new Date().getFullYear());
+
+      var from='', to='';
+      var month='', quarter='';
+
+      if(type==='monthly'){
+        month = document.getElementById('monthSel').value;
+        var d=new Date(y, parseInt(month)-1, 1);
+        var last=new Date(y, parseInt(month), 0);
+        from=d.toISOString().slice(0,10);
+        to=last.toISOString().slice(0,10);
+      } else if(type==='quarterly'){
+        quarter = document.getElementById('quarterSel').value;
+        if(quarter==='Q1'){ from=y+'-07-01'; to=y+'-09-30'; }
+        else if(quarter==='Q2'){ from=y+'-10-01'; to=y+'-12-31'; }
+        else if(quarter==='Q3'){ from=(y+1)+'-01-01'; to=(y+1)+'-03-31'; }
+        else if(quarter==='Q4'){ from=(y+1)+'-04-01'; to=(y+1)+'-06-30'; }
+      } else if(type==='yearly'){
+        from=y+'-07-01'; to=(y+1)+'-06-30';
+      }
+
+      var params=new URLSearchParams();
+      params.set('vendorId', vendorId);
+      if(farmId){ params.set('farmId', farmId); }
+      if(status){ params.set('status', status); }
+      params.set('page','1');
+      params.set('perPage','{{ perPage ?? 25 }}');
+
+      // Persist period selection
+      if(type){ params.set('periodType', type); }
+      if(y){ params.set('year', y); }
+      if(month){ params.set('month', month); }
+      if(quarter){ params.set('quarter', quarter); }
+
+      if(from&&to){
+        params.set('from', from);
+        params.set('to', to);
+      }
+
+      window.location.href = baseUrl + '?' + params.toString();
+      return false;
+    }
+
+    document.addEventListener('DOMContentLoaded', function(){
+      var p=document.getElementById('periodType');
+      if(p){
+        togglePeriodFields(p.value);
+        p.addEventListener('change', function(){ togglePeriodFields(this.value); });
+      }
+    });
+  </script>
+{% endblock %}
+
+{% block dashboard_content %}
+  {% set _table_headers = _table_headers ?? [] %}
+  {% set _table_rows    = _table_rows ?? [] %}
+  {% set sortBy         = sortBy  ?? 'desc' %}
+  {% set orderBy        = orderBy ?? 'completedDate' %}
+  {% set farmId         = farmId is defined ? farmId : craft.app.request.getParam('farmId') %}
+  {% set currentPage    = currentPage is defined ? currentPage : (craft.app.request.getParam('page') ?? 1) %}
+  {% set perPage        = perPage is defined ? perPage : (craft.app.request.getParam('perPage') ?? 25) %}
+  {% set pageCount      = pageCount is defined ? pageCount : 1 %}
+  {% set totalCount     = totalCount is defined ? totalCount : 0 %}
+  {% set status         = status is defined ? status : craft.app.request.getQueryParam('status') %}
+  {% set periodType     = craft.app.request.getQueryParam('periodType') ?? '' %}
+  {% set yearParam      = craft.app.request.getQueryParam('year') ?? now|date('Y') %}
+  {% set monthParam     = craft.app.request.getQueryParam('month') ?? '' %}
+  {% set quarterParam   = craft.app.request.getQueryParam('quarter') ?? '' %}
+  {% set fromParam      = craft.app.request.getQueryParam('from') %}
+  {% set toParam        = craft.app.request.getQueryParam('to') %}
+
+  <form method="get" action="{{ siteUrl('v/summary-totals') }}" class="pr-6 pl-6 mt-4">
+    <input type="hidden" name="vendorId" value="{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}">
+
+    <div class="flex gap-3 items-center">
+      <label class="text-sm font-medium text-gray-700">Farm</label>
+      <select name="farmId" class="px-3 py-2 rounded-md border" onchange="window.location.href=this.value">
+        <option
+          value="{{ siteUrl('v/summary-totals', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), perPage: perPage, page: 1, status: status ?? null }) }}"
+          {{ not farmId ? 'selected' : '' }}>
+          All farms
+        </option>
+        {% for f in farms %}
+          <option
+            value="{{ siteUrl('v/summary-totals', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: f.id, perPage: perPage, page: 1, status: status ?? null }) }}"
+            {{ farmId and farmId == f.id ? 'selected' : '' }}>
+            {{ f.title }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label class="text-sm font-medium text-gray-700">Status</label>
+      <select name="status" class="px-3 py-2 rounded-md border" onchange="window.location.href=this.value">
+        <option value="{{ siteUrl('v/summary-totals', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: farmId ?? null, perPage: perPage, page: 1 }) }}" {{ not status ? 'selected' : '' }}>All statuses</option>
+        {% for s in ['Delivered','Refunded'] %}
+          <option value="{{ siteUrl('v/summary-totals', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: farmId ?? null, status: s, perPage: perPage, page: 1 }) }}" {{ status == s ? 'selected' : '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+
+      <label class="text-sm font-medium text-gray-700">Period</label>
+      <select id="periodType" class="px-3 py-2 rounded-md border">
+        <option value="" {{ periodType == '' ? 'selected' : '' }}>All</option>
+        <option value="monthly" {{ periodType == 'monthly' ? 'selected' : '' }}>Monthly</option>
+        <option value="quarterly" {{ periodType == 'quarterly' ? 'selected' : '' }}>Quarterly (FY)</option>
+        <option value="yearly" {{ periodType == 'yearly' ? 'selected' : '' }}>Yearly (FY Jul–Jun)</option>
+      </select>
+
+      <select id="monthSel" class="px-3 py-2 rounded-md border" style="display:none;">
+        <option value="01" {{ monthParam == '01' ? 'selected' : '' }}>January</option>
+        <option value="02" {{ monthParam == '02' ? 'selected' : '' }}>February</option>
+        <option value="03" {{ monthParam == '03' ? 'selected' : '' }}>March</option>
+        <option value="04" {{ monthParam == '04' ? 'selected' : '' }}>April</option>
+        <option value="05" {{ monthParam == '05' ? 'selected' : '' }}>May</option>
+        <option value="06" {{ monthParam == '06' ? 'selected' : '' }}>June</option>
+        <option value="07" {{ monthParam == '07' ? 'selected' : '' }}>July</option>
+        <option value="08" {{ monthParam == '08' ? 'selected' : '' }}>August</option>
+        <option value="09" {{ monthParam == '09' ? 'selected' : '' }}>September</option>
+        <option value="10" {{ monthParam == '10' ? 'selected' : '' }}>October</option>
+        <option value="11" {{ monthParam == '11' ? 'selected' : '' }}>November</option>
+        <option value="12" {{ monthParam == '12' ? 'selected' : '' }}>December</option>
+      </select>
+
+      <select id="quarterSel" class="px-3 py-2 rounded-md border" style="display:none;">
+        <option value="Q1" {{ quarterParam == 'Q1' ? 'selected' : '' }}>Q1 (July–September)</option>
+        <option value="Q2" {{ quarterParam == 'Q2' ? 'selected' : '' }}>Q2 (October–December)</option>
+        <option value="Q3" {{ quarterParam == 'Q3' ? 'selected' : '' }}>Q3 (January–March)</option>
+        <option value="Q4" {{ quarterParam == 'Q4' ? 'selected' : '' }}>Q4 (April–June)</option>
+      </select>
+
+      <input
+        id="yearSel"
+        type="number"
+        class="px-3 py-2 w-24 rounded-md border"
+        min="2000"
+        max="2100"
+        value="{{ yearParam }}"
+        style="display:none;">
+
+      <button
+        type="button"
+        class="px-3 py-2 btn-light"
+        onclick="applyPeriodFilter('{{ siteUrl('v/summary-totals') }}', '{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}', '{{ farmId ?? '' }}', '{{ status ?? '' }}')">
+        Apply
+      </button>
+    </div>
+  </form>
+
+  <div class="flex justify-between items-center pr-6 pl-6 mt-4">
+    <div class="text-sm text-gray-600">
+      Showing page {{ currentPage }} of {{ pageCount }} ({{ totalCount }} orders)
+    </div>
+
+    <div class="flex gap-2 items-center">
+      {% set baseParams = {
+        vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''),
+        farmId: farmId ?? null,
+        status: status ?? null
+      } %}
+      {% set prevPage = currentPage > 1 ? currentPage - 1 : 1 %}
+      {% set nextPage = currentPage < pageCount ? currentPage + 1 : pageCount %}
+
+      <a class="px-3 py-2 btn-light"
+         href="{{ siteUrl('v/summary-totals', baseParams|merge({ page: prevPage, perPage: perPage })) }}">
+        Prev
+      </a>
+
+      <a class="px-3 py-2 btn-light"
+         href="{{ siteUrl('v/summary-totals', baseParams|merge({ page: nextPage, perPage: perPage })) }}">
+        Next
+      </a>
+
+      <form method="get" action="{{ siteUrl('v/summary-totals') }}">
+        <input type="hidden" name="vendorId" value="{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}">
+        <input type="hidden" name="farmId"   value="{{ farmId ?? '' }}">
+        <input type="hidden" name="status"   value="{{ status ?? '' }}">
+        <input type="hidden" name="page"     value="1">
+
+        <select
+          name="perPage"
+          class="px-2 py-2 rounded-md border"
+          onchange="this.form.submit()">
+          {% for n in [25, 50, 100] %}
+            <option value="{{ n }}" {{ perPage == n ? 'selected' : '' }}>
+              {{ n }} / page
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+
+  {# 🔹 Totals + summary row #}
+  {% set useProvidedTotals = totalOrderSum is defined %}
+  {% if useProvidedTotals or _table_rows|length %}
+    {% if useProvidedTotals %}
+      {% set totalOrder    = (totalOrderSum|replace({',':''})|float) %}
+      {% set totalPGFee    = (totalPGFeeSum|replace({',':''})|float) %}
+      {% set totalPlatform = (totalPlatformSum|replace({',':''})|float) %}
+      {% set totalDue      = (totalDueSum|replace({',':''})|float) %}
+    {% else %}
+      {% set totalOrder = 0 %}
+      {% set totalPGFee = 0 %}
+      {% set totalPlatform = 0 %}
+      {% set totalDue = 0 %}
+      {% for row in _table_rows %}
+        {% set totalOrder    = totalOrder + (row.orderTotal|replace({',':''})|float) %}
+        {% set totalPGFee    = totalPGFee + (row.paymentGatewayFee|replace({',':''})|float) %}
+        {% set totalPlatform = totalPlatform + (row.platformFee|replace({',':''})|float) %}
+        {% set totalDue      = totalDue + (row.dueToFarmer|replace({',':''})|float) %}
+      {% endfor %}
+    {% endif %}
+
+    {# Label for summary row #}
+    {% if fromParam and toParam %}
+      {% set periodLabel = fromParam ~ ' – ' ~ toParam %}
+    {% elseif periodType %}
+      {% if periodType == 'monthly' and monthParam %}
+        {% set monthName = monthParam|date('F', false) %}
+        {% set periodLabel = monthName ~ ' ' ~ yearParam %}
+      {% elseif periodType == 'quarterly' and quarterParam %}
+        {% set periodLabel = quarterParam ~ ' ' ~ yearParam ~ ' (FY)' %}
+      {% elseif periodType == 'yearly' %}
+        {% set periodLabel = 'FY ' ~ yearParam ~ ' (Jul–Jun)' %}
+      {% else %}
+        {% set periodLabel = 'Selected period' %}
+      {% endif %}
+    {% else %}
+      {% set periodLabel = 'All period' %}
+    {% endif %}
+
+{# Summary row: যোগফল দেখাবে #}
+{% set summaryRow = {
+  orderNumber: '—',
+  completedDate: periodLabel,
+  status: status ? status|upper : 'ALL',
+  orderTotal: totalOrder|number_format(2, '.', ','),
+  paymentGatewayFee: totalPGFee|number_format(2, '.', ','),
+  platformFee: totalPlatform|number_format(2, '.', ','),
+  dueToFarmer: totalDue|number_format(2, '.', ','),
+  paidToFarmer: (paidToFarmerSum is defined ? paidToFarmerSum : '—'),
+  balance: (balanceSum is defined ? balanceSum : (totalDue - (paidToFarmerSum is defined ? paidToFarmerSum|replace({',':''})|float : 0))|number_format(2, '.', ','))
+} %}
+
+{# যদি periodType set থাকে (monthly / quarterly / yearly নির্বাচন করা হয়েছে),
+   তাহলে শুধু একটাই রো দেখাবো – এই summaryRow।
+   নাহলে পুরনো আচরণ: সব রো + নিচে summary row #}
+{% if periodType %}
+  {# শুধু টোটাল রো দেখাও #}
+  {% set _table_rows = [summaryRow] %}
+{% else %}
+  {# সব অর্ডার + শেষে summary row #}
+  {% set _table_rows = _table_rows|merge([summaryRow]) %}
+{% endif %}
+
+
+    <div class="grid grid-cols-1 gap-4 pr-6 pl-6 mt-6 mb-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="p-4 text-white bg-green-900 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Order Amount</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalOrder|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-800 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Platform Fees</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalPlatform|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-700 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Payment Gateway Fees</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalPGFee|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-600 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Due to Farmers</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalDue|number_format(2, '.', ',') }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+    _table_sortby: sortBy,
+    _table_orderby: orderBy
+  } %}
+{% endblock %}

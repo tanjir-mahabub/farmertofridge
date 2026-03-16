@@ -1,0 +1,230 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Delivery Details" %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Delivery Details</h2>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+
+{% set orderId = craft.app.request.getSegment(4) %}
+{% set delivery = craft.app.craftController.getDeliveryDetails(orderId) %}
+
+<div class="p-10">
+    <div class="flex items-center justify-between mb-6">
+        <h1 class="text-3xl font-bold">Delivery Details</h1>
+        <a class="btn-green" href="{{ siteUrl('v/orders/closed') }}">
+            {{inlineSvg('chevron-left','h-6 inline')}} Back to Deliveries
+        </a>
+    </div>
+
+    {% if delivery %}
+    
+    {# Delivery Status Badge #}
+    <div class="mb-6">
+        <span class="inline-block px-4 py-2 text-lg font-semibold text-white bg-green-600 rounded">
+            ✓ {{ delivery.order_status }}
+        </span>
+    </div>
+
+    {# Main Information Grid #}
+    <div class="grid grid-cols-1 gap-6 mb-8 lg:grid-cols-2">
+        
+        {# Order Information Card #}
+        <div class="p-6 bg-white border rounded-lg shadow">
+            <h2 class="mb-4 text-xl font-bold text-gray-800">Order Information</h2>
+            <div class="space-y-3">
+                <div class="flex justify-between py-2 border-b">
+                    <span class="font-semibold text-gray-600">Order Number:</span>
+                    <span class="text-gray-900">{{ delivery.order_number }}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <span class="font-semibold text-gray-600">Run Name:</span>
+                    <span class="text-gray-900">{{ delivery.facingname ?? delivery.runname ?? 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <span class="font-semibold text-gray-600">Order Date:</span>
+                    <span class="text-gray-900">{{ delivery.order_date|date('M d, Y') }}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <span class="font-semibold text-gray-600">Delivered Date:</span>
+                    <span class="font-semibold text-green-600">{{ delivery.delivered_date|date('M d, Y') }}</span>
+                </div>
+                <div class="flex justify-between py-2 border-b">
+                    <span class="font-semibold text-gray-600">Archived Date:</span>
+                    <span class="text-gray-900">{{ delivery.archiveddate|date('M d, Y') }}</span>
+                </div>
+            </div>
+        </div>
+
+        {# Customer Information Card #}
+        <div class="p-6 bg-white border rounded-lg shadow">
+            <h2 class="mb-4 text-xl font-bold text-gray-800">Customer Information</h2>
+            <div class="space-y-3">
+                <div class="py-2 border-b">
+                    <span class="font-semibold text-gray-600">Name:</span>
+                    <p class="text-gray-900">{{ delivery.billing_first_name }} {{ delivery.billing_last_name }}</p>
+                </div>
+                <div class="py-2 border-b">
+                    <span class="font-semibold text-gray-600">Email:</span>
+                    <p class="text-gray-900">
+                        <a href="mailto:{{ delivery.billing_email }}" class="text-blue-600 hover:underline">
+                            {{ delivery.billing_email }}
+                        </a>
+                    </p>
+                </div>
+                <div class="py-2 border-b">
+                    <span class="font-semibold text-gray-600">Phone:</span>
+                    <p class="text-gray-900">
+                        <a href="tel:{{ delivery.billing_phone }}" class="text-blue-600 hover:underline">
+                            {{ delivery.billing_phone }}
+                        </a>
+                    </p>
+                </div>
+                <div class="py-2 border-b">
+                    <span class="font-semibold text-gray-600">Company:</span>
+                    <p class="text-gray-900">{{ delivery.billing_company_name ?: 'N/A' }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Product Details Card #}
+    <div class="p-6 mb-8 bg-white border rounded-lg shadow">
+        <h2 class="mb-4 text-xl font-bold text-gray-800">Product Details</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Product Name</span>
+                <p class="text-lg font-semibold text-gray-900">{{ delivery.item_name }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Quantity</span>
+                <p class="text-lg font-semibold text-gray-900">{{ delivery.quantity }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Unit Price</span>
+                <p class="text-lg font-semibold text-gray-900">${{ delivery.item_cost|number_format(2) }}</p>
+            </div>
+            <div class="p-4 bg-green-50 rounded">
+                <span class="text-sm text-gray-600">Total Amount</span>
+                <p class="text-xl font-bold text-green-600">${{ (delivery.quantity * delivery.item_cost)|number_format(2) }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Product ID</span>
+                <p class="text-lg font-semibold text-gray-900">{{ delivery.product_id }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Vendor ID</span>
+                <p class="text-lg font-semibold text-gray-900">{{ delivery.vendor_id }}</p>
+            </div>
+        </div>
+        
+        {% if delivery.metadata %}
+        <div class="mt-4">
+            <span class="font-semibold text-gray-600">Product Options:</span>
+            <p class="mt-2 text-gray-900">{{ delivery.metadata }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    {# Addresses Grid #}
+    <div class="grid grid-cols-1 gap-6 mb-8 lg:grid-cols-2">
+        
+        {# Billing Address Card #}
+        <div class="p-6 bg-white border rounded-lg shadow">
+            <h2 class="mb-4 text-xl font-bold text-gray-800">Billing Address</h2>
+            <div class="space-y-2 text-gray-900">
+                <p class="font-semibold">{{ delivery.billing_first_name }} {{ delivery.billing_last_name }}</p>
+                {% if delivery.billing_company_name %}
+                <p>{{ delivery.billing_company_name }}</p>
+                {% endif %}
+                <p>{{ delivery.billing_address }}</p>
+                <p>{{ delivery.billing_city }}, {{ delivery.billing_state_code }} {{ delivery.billing_postcode }}</p>
+                <p>{{ delivery.billing_country_code }}</p>
+                {% if delivery.billing_phone %}
+                <p class="mt-2"><strong>Phone:</strong> {{ delivery.billing_phone }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {# Shipping Address Card #}
+        <div class="p-6 bg-white border rounded-lg shadow">
+            <h2 class="mb-4 text-xl font-bold text-gray-800">Shipping Address</h2>
+            <div class="space-y-2 text-gray-900">
+                <p class="font-semibold">{{ delivery.shipping_first_name }} {{ delivery.shipping_last_name }}</p>
+                <p>{{ delivery.shipping_address }}</p>
+                <p>{{ delivery.shipping_city }}, {{ delivery.shipping_state_code }} {{ delivery.shipping_postcode }}</p>
+                <p>{{ delivery.shipping_country_code }}</p>
+                {% if delivery.deliveryaddress %}
+                <div class="p-3 mt-3 bg-blue-50 rounded">
+                    <strong class="text-blue-900">Full Delivery Address:</strong>
+                    <p class="mt-1 text-blue-800">{{ delivery.deliveryaddress }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# Shipping & Delivery Information #}
+    <div class="p-6 mb-8 bg-white border rounded-lg shadow">
+        <h2 class="mb-4 text-xl font-bold text-gray-800">Shipping & Delivery Information</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Shipping Method</span>
+                <p class="font-semibold text-gray-900">{{ delivery.shippingmethod ?: 'N/A' }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Shipping Day</span>
+                <p class="font-semibold text-gray-900">{{ delivery.shipDay ?: 'N/A' }}</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded">
+                <span class="text-sm text-gray-600">Time Slot</span>
+                <p class="font-semibold text-gray-900">{{ delivery.shipTimeSlot ?: 'N/A' }}</p>
+            </div>
+        </div>
+    </div>
+
+    {# Customer Notes #}
+    {% if delivery.customer_note %}
+    <div class="p-6 mb-8 bg-yellow-50 border border-yellow-200 rounded-lg">
+        <h2 class="mb-3 text-xl font-bold text-yellow-900">Customer Notes</h2>
+        <p class="text-yellow-800">{{ delivery.customer_note }}</p>
+    </div>
+    {% endif %}
+
+    {# Action Buttons #}
+    <div class="flex gap-4">
+        <a class="btn-green" href="{{ siteUrl('v/orders/closed') }}">
+            {{inlineSvg('chevron-left','h-6 inline')}} Back to Deliveries
+        </a>
+        <button onclick="window.print()" class="px-6 py-2 text-white bg-blue-600 rounded hover:bg-blue-700">
+            {{inlineSvg('printer','h-6 inline')}} Print Details
+        </button>
+    </div>
+
+    {% else %}
+    
+    {# No delivery found #}
+    <div class="p-8 text-center bg-red-50 rounded-lg">
+        <h2 class="mb-4 text-2xl font-bold text-red-700">Delivery Not Found</h2>
+        <p class="mb-4 text-red-600">The delivery details you're looking for could not be found.</p>
+        <a class="btn-green" href="{{ siteUrl('v/orders/closed') }}">
+            {{inlineSvg('chevron-left','h-6 inline')}} Back to Deliveries
+        </a>
+    </div>
+    
+    {% endif %}
+</div>
+
+<style>
+@media print {
+    .btn-green, button, nav, aside {
+        display: none !important;
+    }
+}
+</style>
+
+{% endblock %}

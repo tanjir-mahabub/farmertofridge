@@ -1,0 +1,60 @@
+<div id="{{progressbarID ?? 'progressbar'}}" x-data="progressbar" class="w-full">
+    <template id="progressbar-step">
+        <div x-on:click="step_click(step)" class="progressbar-step flex flex-col items-center w-64 p-2 rounded-lg transition cursor-pointer select-none" x-bind:class="step_index > step ? 'bg-green-800 hover:bg-green-700 text-white' : (step_index == step ? 'bg-green-500 hover:bg-green-400 text-white' : 'bg-gray-100 hover:bg-gray-200')">
+            <div x-text="Number(step) + 1"></div>
+            <div x-text="steps[step]" class="text-center text-xs md:text-sm"></div>
+        </div>
+    </template>
+    <template id="progressbar-separator">
+        <div class="w-full max-w-sm flex items-center">
+            <div class="h-1 bg-gray-300 rounded-full w-full relative overflow-hidden">
+            <div class="bg-green-500 h-full absolute transition-all" x-bind:class="step_index > step ? 'w-full' : 'w-0'"></div>
+            </div>
+        </div>
+    </template>
+    <div class="progressbar-steps flex gap-2 overflow-x-auto pb-2"></div>
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+	Alpine.data('progressbar', (_steps) => ({ 
+        step_index: 0,
+        steps: _steps ?? [],
+        callback: null,
+        step_next() {
+            this.step_goto(this.step_index + 1);
+        },
+        step_prev() {
+            this.step_goto(this.step_index - 1);
+        },
+        step_goto(_step_index) {
+            let _new_step_index = clamp(_step_index,0,this.steps.length-1);
+            this.step_index = _new_step_index;
+            let _el = $(".progressbar-step",this.$root).get(this.step_index);
+            if (_el) { _el.scrollIntoView({ behavior: "smooth", block: "end", inline: "nearest" }); }
+        },
+        set_steps(_steps, _callback = null) {
+            console.log("set steps");
+            this.steps = _steps;
+            let _steps_el = $(".progressbar-steps",this.$root);
+            _steps_el.html("");
+            for (let _s = 0; _s < this.steps.length; _s++) {
+                let _clone = $(template_clone('#progressbar-step')).attr('x-data',`{step: ${_s}}`);
+                _steps_el.append(_clone);
+                if (_s < this.steps.length-1) {
+                    let _clone = $(template_clone('#progressbar-separator')).attr('x-data',`{step: ${_s}}`);
+                    _steps_el.append(_clone);
+                }
+            }
+            this.callback = _callback;
+            this.step_goto(0);
+        },
+        step_click(_index) {
+            this.callback(_index);
+        },
+        init() {
+            
+        }
+    }))
+});
+{% endjs %}

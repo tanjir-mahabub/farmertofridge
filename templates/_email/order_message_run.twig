@@ -1,0 +1,26 @@
+
+{% extends "_email/_layout.twig" %}
+
+{% block content %}
+<div>
+    <p style="margin: 0;"><span style="font-family: Arial; font-size: 16px;">Your order or items have been updated. Please read the message below carefully. Please note this update may not be for every item in your order. </span><br></p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;"> </h4>
+    <p style="margin: 0;"><br></p>
+    <p style="margin: 0;"><span style="font-family: Arial; font-size: 18px;"><strong>Farm Name: {{ info.farmname }}</strong></span></p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;"> </h4>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;">
+    <span style="font-family: Arial; font-size: 18px;">Order Number: {{ info.ordernumber }} </span></h4>
+    <p style="margin: 0;"> </p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;"><span style="font-family: Arial; font-size: 18px;">Order Status: {{ info.orderstatus }} </span></h4>
+    <p style="margin: 0;"> </p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;">Item Name: {{ info.itemname }}<h4>
+    <p style="margin: 0;"> </p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;">Run Name: {{ info.runname }}</h4>
+    <p style="margin: 0;"> </p>
+    <h4 class="default-heading4" style="margin: 0; color: #1f2d3d; font-family: arial,helvetica,sans-serif; font-size: 18px; word-break: break-word;"><span style="font-family: Arial; font-size: 18px;">Run Status: {{ info.runstatus }}<span></h4>
+    <p style="margin: 0;"><br></p>
+    <p style="margin: 0;"><i>Update Message:<br><br> {{ info.message }}<i></p>
+    <p style="margin: 0;"><br><br></p>
+    <p style="margin: 0;"><i><strong>Thank You</strong></i></p>
+</div>
+{% endblock %}

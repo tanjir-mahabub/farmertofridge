@@ -1,0 +1,117 @@
+{% extends "_layout.twig" %}
+{% set page_title = "Frequently Asked Questions" %}
+
+{% block body_content %}
+
+{# ---------------- Hero ---------------- #}
+<section class="relative w-full py-24 bg-gradient-to-r from-emerald-700 to-emerald-900 text-white">
+  <div class="max-w-7xl mx-auto px-6 relative z-10">
+    <div class="max-w-3xl">
+      <h1 class="text-4xl md:text-5xl font-bold mb-6">FAQs</h1>
+      <p class="text-xl text-emerald-100">Answers to your most common questions</p>
+    </div>
+  </div>
+</section>
+
+{# ---------------- Fetch all FAQs (NO showcaseFAQ filter) ---------------- #}
+{% set faqs = craft.entries()
+  .section('faq')        
+  .status('live')
+  .orderBy('postDate asc')
+  .all()
+%}
+
+{# ---------------- Group by custom "label" field ---------------- #}
+{% set groups = {} %}
+{% for e in faqs %}
+  {% set label = (e.label ?? 'General')|trim %}
+  {% set id = label|lower|replace({'&':'and','/':'-',' ':'-'}) %}
+
+  {# get existing or initialize #}
+  {% set current = groups[id] ?? { title: label, id: id, items: [] } %}
+  {% set current = current|merge({ items: current.items|merge([e]) }) %}
+  {% set groups = groups|merge({ (id): current }) %}
+{% endfor %}
+
+{# ---------------- Optional: preferred display order ---------------- #}
+{% set preferredOrder = ['ordering','delivery','products','account-and-ordering','for-vendors','general'] %}
+{% set ordered = [] %}
+{% set seen = [] %}
+{% for slug in preferredOrder %}
+  {% if groups[slug] is defined %}
+    {% set ordered = ordered|merge([groups[slug]]) %}
+    {% set seen = seen|merge([slug]) %}
+  {% endif %}
+{% endfor %}
+{# append any remaining groups not in preferred list #}
+{% for key, g in groups %}
+  {% if key not in seen %}
+    {% set ordered = ordered|merge([g]) %}
+  {% endif %}
+{% endfor %}
+
+{# ---------------- Render ---------------- #}
+<section class="py-16 bg-white w-full">
+  <div class="container mx-auto px-6 max-w-7xl">
+
+    {# Pills / category nav #}
+    {% if ordered|length %}
+      <div class="mb-12">
+        <div data-faq-category-scroll class="overflow-x-auto snap-x snap-mandatory pb-2" style="-webkit-overflow-scrolling: touch;">
+          <div class="flex flex-nowrap gap-4 w-max min-w-full md:justify-center">
+            {% for g in ordered %}
+              <a href="#{{ g.id }}"
+                 class="shrink-0 snap-start px-6 py-3 bg-emerald-100 text-emerald-800 rounded-full hover:bg-emerald-200 transition-colors">
+                {{ g.title }}
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {# Groups and questions #}
+    {% for g in ordered %}
+      <div id="{{ g.id }}" class="mb-16">
+        <h2 class="text-2xl md:text-3xl font-bold mb-8 pb-3 border-b border-gray-200">
+          {{ g.title }}
+        </h2>
+
+        <div class="space-y-6">
+          {% for e in g.items %}
+            <article class="p-6 bg-gray-50 rounded-lg">
+              <h3 class="text-xl font-semibold mb-3">{{ e.title }}</h3>
+              <div class="text-gray-600 prose prose-emerald max-w-none">
+                {{ e.description }} {# change to your actual body field handle if different #}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+
+    {# Fallback if no FAQs exist #}
+    {% if ordered is empty %}
+      <div class="text-center text-gray-600 p-12 bg-gray-50 rounded-lg">
+        No FAQs found yet. Please check back soon.
+      </div>
+    {% endif %}
+
+    {# Still have questions #}
+    <div class="mt-16 p-8 bg-emerald-50 rounded-lg text-center">
+      <h3 class="text-2xl font-bold mb-4">Still Have Questions?</h3>
+      <p class="text-gray-700 mb-6">Our customer support team is here to help. Get in touch with us!</p>
+      <div class="flex flex-wrap justify-center gap-4">
+        <a href="/contact" class="bg-emerald-600 text-white hover:bg-emerald-700 px-6 py-3 rounded-lg transition-colors duration-200">
+          Contact Support
+        </a>
+        <a href="mailto:support@farmertofridge.com" class="border border-emerald-600 text-emerald-600 hover:bg-emerald-50 px-6 py-3 rounded-lg transition-colors duration-200">
+          Email Us
+        </a>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+{% endblock %}

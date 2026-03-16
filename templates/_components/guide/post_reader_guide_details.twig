@@ -1,0 +1,495 @@
+{% set mainimg = entry.postFeatureImage.one().getUrl('large') ?? '' %}
+
+<style>
+	/* Guide Page Custom Styles */
+	.guide-content h1,
+	.guide-content h2 {
+		color: #1ABC9C;
+		font-weight: bold;
+		margin-top: 2rem;
+		margin-bottom: 1rem;
+	}
+
+	.guide-content h1 {
+		font-size: 2rem;
+		line-height: 2.5rem;
+	}
+
+	.guide-content h2 {
+		font-size: 1.5rem;
+		line-height: 2rem;
+	}
+
+	.guide-content h3,
+	.guide-content h4 {
+		font-weight: 600;
+		margin-top: 1.5rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.guide-content p {
+		margin-bottom: 1rem;
+		line-height: 1.75;
+		color: #4a5568;
+	}
+
+	.guide-content a {
+		color: #1ABC9C;
+		text-decoration: underline;
+	}
+
+	.guide-content a:hover {
+		color: #16a085;
+	}
+
+	.guide-content ul,
+	.guide-content ol {
+		margin-left: 1.5rem;
+		margin-bottom: 1rem;
+	}
+
+	.guide-content li {
+		margin-bottom: 0.5rem;
+		line-height: 1.75;
+	}
+
+	.guide-content img {
+		max-width: 100%;
+		height: auto;
+		border-radius: 8px;
+		margin: 1.5rem 0;
+	}
+
+	.guide-content .button,
+	.guide-content .btn {
+		background-color: #1ABC9C;
+		color: white;
+		padding: 0.75rem 1.5rem;
+		border-radius: 4px;
+		display: inline-block;
+		text-decoration: none;
+		font-weight: 600;
+		margin-top: 1rem;
+	}
+
+	.guide-content .button:hover,
+	.guide-content .btn:hover {
+		background-color: #16a085;
+	}
+
+	/* Grid support */
+	.guide-content .grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+		gap: 2rem;
+		margin: 2rem 0;
+	}
+
+	.guide-content .card {
+		background: #f7fafc;
+		padding: 1.5rem;
+		border-radius: 8px;
+		text-align: center;
+	}
+
+	.guide-content .card img {
+		margin: 0 auto 1rem;
+	}
+
+	/* Responsive */
+	@media(max-width: 768px) {
+		.guide-content h1 {
+			font-size: 1.75rem;
+		}
+
+		.guide-content h2 {
+			font-size: 1.25rem;
+		}
+
+		.guide-summary {
+			font-size: 24px !important;
+			line-height: 28px !important;
+		}
+
+		.guide-content {
+			font-size: 14px !important;
+			line-height: 28px !important;
+		}
+	}
+</style>
+
+<!-- Main Content -->
+<div class="w-full bg-white">
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-3 py-8">
+
+		<!-- Breadcrumbs -->
+		{# {% set primaryCategory = entry.postCategories.one() %}
+																        <div class="mb-6">
+																            {% include "_includes/components/breadcrumbs.twig" with {
+																                crumbs: [
+																                    {title: 'Guide', url: siteUrl('guide')},
+																                    {title: primaryCategory ? primaryCategory.title : 'Uncategorized', url: primaryCategory ? siteUrl('guide/' ~ primaryCategory.slug) : siteUrl('guide')},
+																                    {title: entry.title, url: entry.url},
+																                ],
+																            } %}
+																        </div> #}
+
+		<!-- Article Header -->
+			<article
+			class="max-w-7xl mx-auto"> <!-- Title Section -->
+			<header class="mb-8">
+				<h1 class="text-3xl md:text-4xl lg:text-5xl font-bold text-[#14D187] mb-4 text-center" style="color: #14D187;">
+					Buying meat direct from farm
+				</h1>
+
+				<!-- Meta Information -->
+				{# <div class="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+																																                    <time datetime="{{ entry.postDate|date('Y-m-d') }}">
+																																                        {{ entry.postDate|date('F j, Y') }}
+																																                    </time>
+																																                    
+																																                    {% if entry.postCategories.all()|length %}
+																																                        <div class="flex gap-2">
+																																                            {% for category in entry.postCategories.all() %}
+																																                                <a href="{{ siteUrl(blogType ~ '?category=' ~ category.slug) }}" 
+																																                                   class="inline-block px-3 py-1 bg-green-100 text-[#1ABC9C] rounded-full text-xs font-semibold hover:bg-green-200 transition">
+																																                                    {{ category.title }}
+																																                                </a>
+																																                            {% endfor %}
+																																                        </div>
+																																                    {% endif %}
+																																                </div> #}
+			</header>
+
+			<!-- Featured Image -->
+			{# {% if mainimg %}
+																								                <div class="mb-8 rounded-lg overflow-hidden shadow-lg">
+																								                    <img src="{{ mainimg }}" 
+																								                         alt="{{ entry.title }}" 
+																								                         class="w-full h-auto object-cover"
+																								                         loading="lazy">
+																								                </div>
+																								            {% endif %} #}
+
+			<!-- Article Content -->
+				<div class="guide-summary mb-6" style="color: #14D187; font-size: 32px; font-weight: 700;line-height: 32px; font-family: 'Poppins', sans-serif;"> Buying meat direct from farm
+			</div>
+			<div class="guide-content prose prose-lg max-w-none" style="color: #324A6D
+																				; font-size: 16px; font-weight: 300; line-height: 40px; font-family: 'Poppins', sans-serif;">
+				Buying direct from a farmer comes with many advantages, but if you’ve never bought like this before, you may not know where to start!
+																					
+																					Buying Farmer to Fridge isn’t the same as going to the supermarket. There are some great savings to be had by buying in bulk, but you may get cuts you don’t usually see in the shops!
+																					
+																					We’ve prepared some useful information to help guide you on your Farmer to Fridge journey. 
+																					
+																					Experience better meat, and make the switch to better food that directly supports the farmer!
+			</div>
+
+			{# Find Your First Box Banner #}
+			<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-3 py-8 md:py-12">
+				<div
+					class="border-2 border-gray-300 rounded-2xl p-4 md:p-8 bg-gray-50 flex flex-col md:flex-row items-center justify-between gap-4">
+
+					{# Icon & Content #}
+					<div class="flex flex-col md:flex-row items-center md:items-start flex-1 gap-4 text-center md:text-left w-full">
+						<div class="w-16 h-16 md:w-20 md:h-20 flex-shrink-0">
+							<svg class="w-full h-full text-gray-700" viewbox="0 0 576 512" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+								<path d="M560 288h-80v96l-32-21.3-32 21.3v-96h-80c-8.8 0-16 7.2-16 16v192c0 8.8 7.2 16 16 16h224c8.8 0 16-7.2 16-16V304c0-8.8-7.2-16-16-16zm-384-64h224c8.8 0 16-7.2 16-16V16c0-8.8-7.2-16-16-16h-80v96l-32-21.3L256 96V0h-80c-8.8 0-16 7.2-16 16v192c0 8.8 7.2 16 16 16zm64 64h-80v96l-32-21.3L96 384v-96H16c-8.8 0-16 7.2-16 16v192c0 8.8 7.2 16 16 16h224c8.8 0 16-7.2 16-16V304c0-8.8-7.2-16-16-16z"></path>
+							</svg>
+						</div>
+
+						{# Content #}
+						<div class="flex-1">
+							<h2 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 mb-2" style="color: #324A6D; font-family: 'Poppins', sans-serif;">Find Your First Box!</h2>
+							<p class="text-sm md:text-base text-gray-600 mb-1">Not sure where to start?</p>
+							<p class="text-xs md:text-sm text-gray-600">Explore our curated selection of first box options from our most trusted farms!</p>
+						</div>
+					</div>
+
+					{# Button #}
+					<div class="w-full md:w-auto mt-4 md:mt-0">
+						<a href="{{ siteUrl('shop') }}" class="block md:inline-block text-center bg-white border-2 border-gray-300 text-gray-700 font-semibold py-3 px-6 md:px-8 rounded-lg hover:bg-gray-100 transition-colors duration-300">
+							Get Started
+						</a>
+					</div>
+				</div>
+			</div>
+
+			<div class="guide-summary mb-6" style="color: #14D187; font-size: 32px; font-weight: 700;line-height: 32px; font-family: 'Poppins', sans-serif;">Customer Buying Guide
+			</div>
+			<div class="guide-content prose prose-lg max-w-none mb-6" style="color: #324A6D
+																							; font-size: 16px; font-weight: 300; line-height: 40px; font-family: 'Poppins', sans-serif;">
+				Buying a side of Lamb, Beef and Pork is a fantastic experience. But it pays to be prepared. 
+																
+																			We’ve prepared some useful guides which will help you make the right purchase decision.
+			</div>
+
+
+			{# Three Column Guide Section #}
+			<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-3 py-8 md:py-12">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 md:gap-8">
+        
+        {# Column 1: What's the Process? #}
+        <a href="{{siteUrl('guide/buying-meat-direct-from-farm-2')}}" class="flex flex-col items-center text-center hover:opacity-90 transition-opacity">
+            <div>
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold px-4 inline-block" style="color: #10b981;">
+                    What's the Process?
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/5 (1).webp')}}" alt="Farmer to Fridge Logo" class="w-20 md:w-28 mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+        {# Column 2: Freezer Space #}
+        <a href="{{siteUrl('guide/how-much-freezer-space-do-we-need-2')}}" class="flex flex-col items-center text-center hover:opacity-90 transition-opacity">
+            <div class="mb-4">
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold mb-4" style="color: #10b981;">
+                    Freezer Space
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/145Lchestfreezer (1).webp')}}" alt="Freezer Space Guide" class="w-32 md:w-48 h-auto mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+        {# Column 3: What's Dressed Weight #}
+        <a href="{{siteUrl('guide/dressed-weight-what-is-it-2')}}" class="flex flex-col items-center text-center sm:col-span-2 md:col-span-1 hover:opacity-90 transition-opacity">
+            <div class="mb-4">
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold mb-4" style="color: #10b981;">
+                    What's Dressed Weight
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/Live-Weight.png')}}" alt="Dressed Weight Guide" class="w-32 md:w-48 h-auto mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+    </div>
+</div>
+
+
+			<div class="guide-summary mb-6" style="color: #14D187; font-size: 32px; font-weight: 700;line-height: 32px; font-family: 'Poppins', sans-serif;">Buying An Eighth, Quarter or Side!</div>
+			<div class="guide-content prose prose-lg max-w-none" style="color: #324A6D
+																						; font-size: 16px; font-weight: 300; line-height: 40px; font-family: 'Poppins', sans-serif;">
+				There are many ways to buy meat from a farmer, however most will sell their meat in terms of a full ‘side”, half “side” or quarter ‘side” (1/8th of a cow)
+															
+															This means you’ll get all the cuts of a cow, but for one flat rate, instead of paying the extra retail markup.
+															
+														However, you'll get more than just steaks… there's a whole range of delicious cuts and meals waiting for you!
+			</div>
+
+
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-3 py-8 md:py-12">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 md:gap-8">
+        
+        {# Column 1: Beef Cuts In Detail #}
+        <a href="{{siteUrl('guide/beef-cuts-in-detail-2')}}" class="flex flex-col items-center text-center hover:opacity-90 transition-opacity">
+            <div class="mb-4">
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold mb-4 px-4 py-2 inline-block" style="color: #10b981;">
+                    Beef Cuts In Detail
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/wireframe_10.webp')}}" alt="Beef cuts guide" class="w-20 md:w-28 mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+        {# Column 2: Lamb Cuts In Detail #}
+        <a href="{{siteUrl('guide/lamb-cuts-in-detail-2')}}" class="flex flex-col items-center text-center hover:opacity-90 transition-opacity">
+            <div class="mb-4">
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold mb-4" style="color: #10b981;">
+                    Lamb Cuts In Detail
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/wireframe_12.webp')}}" alt="Lamb cuts guide" class="w-20 md:w-28 mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+        {# Column 3: Pork Cuts In Detail #}
+        <a href="{{siteUrl('guide/pork-cuts-in-detail')}}" class="flex flex-col items-center text-center sm:col-span-2 md:col-span-1 hover:opacity-90 transition-opacity">
+            <div class="mb-4">
+                <h3 class="text-lg md:text-xl lg:text-2xl font-bold mb-4" style="color: #10b981;">
+                    Pork Cuts In Detail
+                </h3>
+            </div>
+            <div class="mb-4">
+                <img src="{{siteUrl('uploads/wireframe_9.webp')}}" alt="Pork cuts guide" class="w-20 md:w-28 mx-auto" loading="lazy" onerror="this.style.display='none'">
+            </div>
+        </a>
+
+    </div>
+</div>
+
+			{# {% endcache %} #}
+			{# Related Posts Section #}
+			<div class="guide-summary mb-6" style="color: #14D187; font-size: 32px; font-weight: 700;line-height: 32px; font-family: 'Poppins', sans-serif;">Cooking Guides
+			</div>
+			<!-- Tags Section -->
+			{% set relatedTags = craft.tags()
+                .relatedTo({
+                    sourceElement: entry,
+                    field: 'blogTags'
+                })
+                .all() %}
+
+			{% if relatedTags|length %}
+				<div class="mt-8 pt-8 border-t border-gray-200">
+					<h3 class="text-sm font-semibold text-gray-900 mb-3">Tags:</h3>
+					<div class="flex flex-wrap gap-2">
+						{% for tag in relatedTags %}
+							<a href="{{ siteUrl(blogType ~ '?tag=' ~ tag.slug) }}" class="inline-block px-3 py-1 bg-gray-100 text-gray-700 rounded text-sm hover:bg-gray-200 transition">
+								#{{ tag.title }}
+							</a>
+						{% endfor %}
+					</div>
+				</div>
+			{% endif %}
+		</article>
+		<!-- Dynamic Cooking Guides Section -->
+
+
+		<div class="mt-8 md:mt-16 mb-8 md:mb-12 px-4">
+			<div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+
+				<div>
+					<div class="flex flex-col h-full">
+						<h3 class="text-lg md:text-xl lg:text-2xl font-bold text-[#14D187] text-center mb-4" style="color: #14D187;">
+							How to Cook Each Cut
+						</h3>
+						<div class="text-gray-700 mb-6 flex-grow text-sm md:text-base" style="color: #324A6D; font-weight: 300; line-height: 1.8; font-family: 'Poppins', sans-serif;">
+							Each cut of beef has a right way, a wrong way and a BEST way to cook!
+							<br><br>
+							This guide offers a 'no frills" list of cuts and their recommended cooking methods
+						</div>
+						<div class="text-center mb-6">
+							<a href="https://farmertofridge.com.au/beef-cuts-cooking-guide/" class="inline-block hover:bg-[#12B96F] bg-[#14D187] text-white font-medium py-3 px-6 md:px-8 rounded-lg transition-all duration-300 transform hover:scale-105 hover:shadow-lg text-sm md:text-base" style="background-color: #14D187;">
+								View Guide
+							</a>
+						</div>
+						<div class="rounded-lg overflow-hidden">
+							<img src="{{siteUrl('uploads/NEL-MeatPhoto-1-768x512.webp')}}" alt="Beef Cuts Guide" class="w-full h-48 md:h-64 object-cover" loading="lazy">
+						</div>
+					</div>
+				</div>
+
+				<div>
+					<div class="flex flex-col h-full">
+						<h3 class="text-lg md:text-xl lg:text-2xl font-bold text-[#14D187] text-center mb-4" style="color: #14D187;">
+							Recipe Inspiration
+						</h3>
+						<div class="text-gray-700 mb-6 flex-grow text-sm md:text-base" style="color: #324A6D; font-weight: 300; line-height: 1.8; font-family: 'Poppins', sans-serif;">
+							Submitted by fans our recipe guide is a growing collection of fan favourite recipes to be followed to the letter… or as inspiration for your next adventure.
+							<br><br>
+							Best of all, you can filter by meat type – so wonder no more how to "cook this cut" – and cook a side of beef with confidence!
+						</div>
+						<div class="text-center mb-6">
+							<a href="https://farmertofridge.com.au/beef-cuts-cooking-guide/" class="inline-block hover:bg-[#12B96F] bg-[#14D187] text-white font-medium py-3 px-6 md:px-8 rounded-lg transition-all duration-300 transform hover:scale-105 hover:shadow-lg text-sm md:text-base" style="background-color: #14D187;">
+								View Guide
+							</a>
+						</div>
+						<div class="rounded-lg overflow-hidden">
+							<img src="{{siteUrl('uploads/pexels-rdne-5737461-768x512.webp')}}" alt="Recipe Inspiration" class="w-full h-48 md:h-64 object-cover" loading="lazy">
+						</div>
+					</div>
+				</div>
+
+			</div>
+		</div>
+
+	</div>
+</div>
+
+<div class="guide-summary mb-6" style="color: #14D187; font-size: 32px; font-weight: 700;line-height: 32px; font-family: 'Poppins', sans-serif;">Latest Blog Articles
+</div>
+<!-- Fallback: Default Static Cards -->{# <div class="mt-16 mb-12">
+																		<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+																			
+																			<!-- How to Cook Each Cut Card -->
+																			<div>
+																				<div class="p-8 flex flex-col h-full">
+																					<h3 class="text-2xl font-bold text-[#14D187] text-center mb-4" style="color: #14D187; font-size: 19px;">
+																						How to Cook Each Cut
+																					</h3>
+																					<div class="text-gray-700 mb-6 flex-grow">
+																						<p class="mb-3" style="color: #4a5568; font-size: 16px; font-weight: 300;">Each cut of beef has a right way, a wrong way and a BEST way to cook!</p>
+																						<p class="mb-4" style="color: #4a5568; font-size: 16px; font-weight: 300;">This guide offers a 'no frills' list of cuts and their recommended cooking methods</p>
+																					</div>
+																					<div class="text-center mb-6 hover:bg-[#12B96F]">
+																						<a href="{{ siteUrl('beef-cuts-cooking-guide') }}" 
+																						   class="inline-block hover:bg-[#12B96F] bg-[#14D187] text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-105 hover:shadow-lg" 
+																						   style="color: #fff; font-size: 16px; background-color: #14D187; font-weight: 500">
+																							View Guide
+																						</a>
+																					</div>
+																					<div class="rounded-lg overflow-hidden">
+																						<img src="{{ siteUrl('assets/images/meat-cuts.jpg') }}" 
+																						     alt="Traditional Half Lamb Box" 
+																						     class="w-full h-64 object-cover"
+																						     loading="lazy"
+																						     onerror="this.src='https://farmertofridge.com.au/wp-content/uploads/2024/05/NEL-MeatPhoto-1-768x512.webp'">
+																					</div>
+																				</div>
+																			</div>
+															
+																			<!-- Recipe Inspiration Card -->
+																			<div>
+																				<div class="p-8 flex flex-col h-full">
+																					<h3 class="text-2xl font-bold text-[#14D187] text-center mb-4" style="color: #14D187; font-size: 19px;">
+																						Recipe Inspiration
+																					</h3>
+																					<div class="text-gray-700 mb-6 flex-grow">
+																						<p class="mb-3" style="color: #4a5568; font-size: 16px; font-weight: 300;">Submitted by fans our recipe guide is a growing collection of fan favourite recipes to be followed to the letter… or as inspiration for your next adventure.</p>
+																						<p class="mb-4" style="color: #4a5568; font-size: 16px; font-weight: 300;">Best of all, you can filter by meat type – so wonder no more how to "cook this cut" – and cook a side of beef with confidence!</p>
+																					</div>
+																					<div class="text-center mb-6 hover:bg-[#12B96F]">
+																						<a href="{{ siteUrl('recipecollections') }}" 
+																						   class="inline-block text-white font-bold py-3 px-8 rounded-lg transition-all duration-300 transform hover:scale-105 hover:shadow-lg" 
+																						   style="background-color: #14D187; font-weight: 500">
+																							View Recipes
+																						</a>
+																					</div>
+																					<div class="rounded-lg overflow-hidden">
+																						<img src="{{ siteUrl('assets/images/recipe-book.jpg') }}" 
+																						     alt="Recipe Collections" 
+																						     class="w-full h-64 object-cover"
+																						     loading="lazy"
+																						     onerror="this.src='https://farmertofridge.com.au/wp-content/uploads/2024/08/pexels-rdne-5737461-768x512.jpg'">
+																					</div>
+																				</div>
+																			</div>
+															
+																		</div>
+																	</div> #}
+<!-- Related Products Section -->
+{# {% set relatedProducts = craft.entries()
+								.section('products')
+								.limit(3)
+								.all() %} #}
+
+{# {% if relatedProducts|length %}
+										<div class="max-w-7xl mx-auto mt-16 pt-8 border-t border-gray-200">
+											<h2 class="text-2xl font-bold text-[#14D187] mb-6" style="color: #14D187;">Shop Our Products</h2>
+											<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+												{% for product in relatedProducts %}
+													{% set productImg = product.productImages.one() %}
+													<a href="{{ product.url }}" class="group block bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300">
+														{% if productImg %}
+															<div class="h-64 bg-cover bg-center" style="background-image: url('{{ productImg.url }}')"></div>
+														{% endif %}
+														<div class="p-4">
+															<h3 class="font-bold text-lg text-gray-900 group-hover:text-[#14D187] mb-2 transition-colors">
+																{{ product.title }}
+															</h3>
+															{% if product.defaultVariant.price %}
+																<p class="text-lg font-bold text-[#14D187]" style="color: #14D187;">
+																	{{ product.defaultVariant.price|commerceCurrency }}
+																</p>
+															{% endif %}
+														</div>
+													</a>
+												{% endfor %}
+											</div>
+										</div>
+										{% endif %}</div></div> #}

@@ -1,0 +1,101 @@
+{% requireLogin %}
+
+{% extends "_vendor/_layout.twig" %}
+
+{% set page_title = "Farms" %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between grow pr-4 lg:px-4 lg:py-2 bg-green-950">
+  <h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">Farms</h2>
+  <a class="btn-green py-1 px-2 text-xs" href="{{ siteUrl('v/farms/new') }}">
+    {{ inlineSvg('plus', 'h-4 w-4 mr-1 inline-block align-middle') }}<span class="align-middle">Add New Farm</span>
+  </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="relative flex w-full h-full">
+
+  {# we show sidebar on farm detail screens, but here it's still useful for nav, so include it #}
+
+
+  <div class="relative grow p-4 overflow-x-auto">
+
+    {# ---------- QUERY FARMS ---------- #}
+    {% set _table_headers = [
+      { handle: 'id',     label: 'ID',     sortable: true,  width: 'w-16' },
+      { handle: 'title',  label: 'Title',  sortable: true },
+      { handle: 'active', label: 'Active', sortable: true, width: 'w-16' },
+      { handle: 'link',   label: '',       sortable: false, width: 'w-32' },
+    ] %}
+
+    {% set sortBy  = (sortBy ?? 'desc')|lower %}
+    {% set orderBy = orderBy ?? _table_headers[0].handle %}
+    {% set query   = (query ?? false) ? ("title:*" ~ query ~ "*") : "" %}
+
+    {# Admin sees ALL farms, vendor sees only their farms #}
+    {% if currentUser.admin %}
+      {% set businesses = craft.entries()
+        .section('businesses')
+        .type('farm')
+        .status(null)
+        .search(query)
+        .all()
+      %}
+    {% else %}
+      {% set businesses = craft.entries()
+        .section('businesses')
+        .type('farm')
+        .status(null)
+        .relatedTo(currentUser.vendorId[0].id)
+        .search(query)
+        .all()
+      %}
+    {% endif %}
+
+    {% set _checkicon  = inlineSvg('check-circle', 'h-6 md:w-full text-green-700') %}
+    {% set _crossicon  = inlineSvg('x-circle',   'h-6 md:w-full text-red-700') %}
+    {% set _table_rows = [] %}
+
+    {% for farm in businesses %}
+      {# Action buttons for each row #}
+      {% set _link %}
+        <div class="flex flex-col space-y-2">
+          <a class="btn-green w-full text-center" href="{{ siteUrl('v/farms') ~ '/' ~ farm.id }}">
+            View
+          </a>
+          <a class="btn-green w-full text-center" href="{{ siteUrl('v/farms') ~ '/' ~ farm.id ~ '/settings' }}">
+            Settings
+          </a>
+        </div>
+      {% endset %}
+
+      {% set _row = {
+        id: farm.id,
+        title: farm.title,
+        active: farm.enabled ? _checkicon : _crossicon,
+        link: _link,
+      } %}
+
+      {% set _table_rows = _table_rows|merge([_row]) %}
+    {% endfor %}
+
+    {% set tbl_header %}
+      <a class="btn-green" href="{{ siteUrl('v/farms/new') }}">
+        {{ inlineSvg('plus','h-5 mr-2') }}Add New Farm
+      </a>
+    {% endset %}
+
+    {# ---------- RENDER TABLE COMPONENT ---------- #}
+    {% include '_includes/components/table.twig' with {
+      _table_headers: _table_headers,
+      _table_rows: _table_rows,
+      _table_header_content: tbl_header,
+      _table_classes: 'min-h-full',
+      _table_sortby: sortBy,
+      _table_orderby: orderBy,
+    } %}
+
+  </div>
+</div>
+{% endblock %}

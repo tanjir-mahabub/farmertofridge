@@ -1,0 +1,26 @@
+{% macro heading(text) %}
+    <h2 class="flex items-center mb-4 text-lg font-semibackdrop:bold">{{text|raw}}</h2>
+{% endmacro %}
+
+{% macro cell_start() %}
+    <div class="p-4 bg-white border border-gray-200 rounded shadow-lg cell-boxes">
+{% endmacro %}
+
+{% macro cell_end() %}
+    </div>
+{% endmacro %}
+
+{% macro list(items) %}
+    <ul class="overflow-y-auto max-h-48">
+    {% for item in items %}
+    <li class="flex items-center justify-between px-2 py-2 text-black border-b border-gray-400 odd:bg-gray-50 text-md first:border-t">
+        {{item}}
+    </li>
+    {% endfor %}
+    </ul>
+{% endmacro %}
+
+{% macro business_list_item(text,url) %}
+  <span class="font-medium sm:pl-2">{{text|raw}}</span>
+  <a class="btn-green" href="{{url|raw}}">View</a>
+{% endmacro %}

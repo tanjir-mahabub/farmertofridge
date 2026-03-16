@@ -1,0 +1,105 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "My Runs" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Order Status</h2>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+<div class="p-10">
+    <h1 class="my-4 text-3xl font-bold">Order List</h1>
+    <div class="table gap-3 ">
+        <div class="left-table">
+            <table class="table">
+              <thead class="bg-yellow-400">
+                <tr>
+                  <th scope="col">Global Admin Status</th>
+                  <th scope="col">Customer Facing Order Status</th>
+                  <th scope="col">Internal Vendor Status</th>
+                  <th scope="col">Order Number</th>
+                  <th scope="col">Order Date</th>
+                  <th scope="col">Payment Method</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Order Run # / Name</th>
+                  <th scope="col">Farm / Butcher Name</th>
+                  <th scope="col">Run</th>
+                  <th scope="col">Due Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                  <tr>    
+                      <td class="name">Open</td>
+                      <td class="name">Pending Payment</td>
+                      <td class="name">Open</td>
+                      <td class="name">34890</td>
+                      <td class="name">10-07-2024</td>
+                      <td class="name">Stripe</td>
+                      <td class="name">$4500</td>
+                      <td class="name">
+                            <a class="mx-auto text-blue-700 underline" href="{{siteUrl('v/orders/manage')}}">Run #3518</a>
+                      </td>
+                      <td class="name">Big Chicken</td>
+                      <td class="name">1st Run</td>
+                      <td class="name">10-07-2024</td>
+                  </tr>
+              </tbody>
+            </table>
+            <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{siteUrl('v/orders/my-run')}}">{{inlineSvg('chevron-left','h-6')}} Go Back</a></div>
+        </div>
+    </div>
+</div>
+
+
+<style>
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140 / 50%);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+thead tr th{
+  border: none;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th, 
+td {
+    border: 1px solid rgb(160 160 160 / 50%);
+    padding: 8px 10px;
+    text-align: center;
+}
+
+td:last-of-type {
+  text-align: center;
+}
+
+tbody > tr:nth-of-type(even) {
+  background-color: rgb(237 238 242);
+}
+
+tfoot th {
+  text-align: right;
+}
+
+tfoot td {
+  font-weight: bold;
+}
+
+</style>
+
+{% endblock %}

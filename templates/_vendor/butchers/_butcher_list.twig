@@ -1,0 +1,61 @@
+{# Define the table headers #}
+{% set _table_headers = [
+	{ handle: 'id', label: 'ID', sortable: false, width: 'w-8'},
+	{ handle: 'title',	label: 'Title',	sortable: false},
+	{ handle: 'active',	label: 'Active', sortable: false, width: 'w-16' },
+	{ handle: 'link', label: '', sortable: false, width: 'w-16' },
+] %}
+
+{% set sortBy = (sortBy ?? 'desc')|lower %}
+{% set orderBy = orderBy ?? _table_headers[0].handle %}
+{% set query = (query ?? false) ? ("title:*" ~ query ~ "*") : "" %}
+
+{% if currentUser.admin %}
+    {% set businesses = craft.entries().section('businesses').type('butcher').status(null).search(query).all() %}
+{% else %} {# otherwise only return butchers of this vendor #}
+    {% set businesses = craft.entries().section('businesses').type('butcher').status(null).relatedTo(currentUser.vendorId[0].id).search(query).all() %}
+{% endif %}
+
+{% set _table_rows = [] %}
+
+{% set _checkicon = inlineSvg('check-circle','h-6 md:w-full text-green-700') %}
+{% set _crossicon = inlineSvg('x-circle','h-6 md:w-full text-red-700') %}
+
+{# Define Data to send to table component #}
+{% for butcher in businesses %}
+	{# Here we define the html for the link, this contains an svg icon #}
+	{% set _link %}
+	<div class="flex justify-between">
+	<a class="btn-green mr-2" href="{{ siteUrl('v/butchers') ~ '/' ~ butcher.id }}">
+      View
+    </a>
+	<a class="btn-green" href="{{ siteUrl('v/butchers') ~ '/' ~ butcher.id ~ '/settings' }}">
+      Settings
+    </a>
+	</div>
+	{% endset %}
+
+	{# Create new data structure for this cutsheet #}
+	{% set _row = {
+		id: butcher.id, 
+		title: butcher.title, 
+		active: butcher.enabled ? _checkicon : _crossicon, 
+		link: _link,
+	} %}
+
+	{# Add this cutsheet data to list of cutsheets #}
+	{% set _table_rows = _table_rows|merge([_row]) %}
+{% endfor %}
+
+{% set tbl_header %}
+<a class="btn-green" href="{{siteUrl('v/butchers/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Add New Butcher</a>
+{% endset %}
+
+{% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+	_table_header_content: tbl_header,
+	_table_classes: 'min-h-full',
+	_table_sortby: sortBy,
+	_table_orderby: orderBy,
+} %}

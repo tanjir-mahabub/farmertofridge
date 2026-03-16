@@ -1,0 +1,19 @@
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = "Butchers" %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between grow pr-4 lg:px-4 lg:py-2 bg-red-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="bg-green-800 p-2 leading-none lg:hidden text-white">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">Butchers</h2>
+</div>		
+{% endblock %}
+
+{% block dashboard_content %}
+  <div class="flex flex-col absolute w-full h-full overflow-auto">
+    <div class="w-full h-full p-4">
+    {{ sprig(dirname(_self) ~ '_butcher_list.twig',{},{'class': 'w-full h-full'}) }}
+    </div>
+  </div>
+  
+{% endblock %}

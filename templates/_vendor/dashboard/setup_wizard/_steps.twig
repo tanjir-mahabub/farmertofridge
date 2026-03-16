@@ -1,0 +1,72 @@
+{% import '_vendor/dashboard/_dashboard_macros.twig' as DASH %}
+
+{% macro begin_button(url) %}
+    <a class="btn-green pr-2" href="{{ siteUrl(url) }}">Begin{{ inlineSvg('arrow-right', 'h-6 ml-2') }}</a>
+{% endmacro %}
+
+{% macro wait_button() %}
+  <a class="btn-light">Complete Previous Step</a>
+{% endmacro %}
+
+{% macro complete_button() %}
+  <a class="btn-green pr-2">Complete{{ inlineSvg('check', 'h-6 ml-2') }}</a>
+{% endmacro %}
+
+{% set v_farms = craft.entries().section('businesses').type('farm').status(null).vendorId(vendor.id ?? - 1).orderBy('id').all() %}
+
+{# check if we have any farms #}
+{% set step_1_complete = (v_farms|length) > 0 %}
+
+{# check if the most recently created farm is connected to a butcher #}
+{% set step_2_complete = step_1_complete ? v_farms|last.connectedBusinesses.type('butcher').count() > 0 : false %}
+
+{# check if we have at least one shipping method and shipping zone #}
+{% set step_3_complete = step_2_complete ? craft.entries().section('shippingMethods').status(null).vendorId(vendor.id ?? - 1).count() > 0 and craft.entries().section('shippingZones').status(null).vendorId(vendor.id ?? - 1).count() > 0 : false %}
+
+{# check if our first farm has any products #}
+{% set step_4_complete = step_3_complete ? true : false %}
+
+{# check if we can proceed to advanced features #}
+{% set step_5_complete = step_4_complete ? true : false %}
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  {{ DASH.cell_start() }}
+  {{ DASH.heading('Step 1') }}
+  <div class="flex justify-between items-center">
+    <span>Setup your Farm</span>
+    {{ step_1_complete ? _self.complete_button() : _self.begin_button('/v/wizard/goto?u=v/farms/new') }}
+  </div>
+  {{ DASH.cell_end() }}
+
+  {{ DASH.cell_start() }}
+  {{ DASH.heading('Step 2') }}
+  <div class="flex justify-between items-center">
+    <span>Connect to a Butcher</span>
+    {{ step_2_complete ? _self.complete_button() : step_1_complete ? _self.begin_button('/v/wizard/goto?u=v/farms/' ~ v_farms|first.id ~ '/connections') : _self.wait_button() }}
+  </div>
+  {{ DASH.cell_end() }}
+
+  {{ DASH.cell_start() }}
+  {{ DASH.heading('Step 3') }}
+  <div class="flex justify-between items-center">
+    <span>Setup Shipping</span>
+    {{ step_3_complete ? _self.complete_button() : false ? _self.begin_button('v/shipping') : _self.wait_button() }}
+  </div>
+  {{ DASH.cell_end() }}
+
+  {{ DASH.cell_start() }}
+  {{ DASH.heading('Step 4') }}
+  <div class="flex justify-between items-center">
+    <span>Add your first product</span>
+    {{ step_4_complete ? _self.complete_button() : step_3_complete ? _self.begin_button('v/farms/' ~ v_farms|first.id ~ '/products/new') : _self.wait_button() }}
+  </div>
+  {{ DASH.cell_end() }}
+
+  {{ DASH.cell_start() }}
+  {{ DASH.heading('Step 5') }}
+  <div class="flex justify-between items-center">
+    <span>Explore Advanced Features</span>
+    {{ step_5_complete ? _self.complete_button() : step_4_complete ? _self.begin_button('v/home') : _self.wait_button() }}
+  </div>
+  {{ DASH.cell_end() }}
+</div>

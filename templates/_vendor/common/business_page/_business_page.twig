@@ -1,0 +1,13 @@
+<div>
+{#{{dump('now'|date('U'))}}#}
+
+{% include dirname(_self) ~ '_business_page_header.twig' %}
+
+{% set businessPageBlockTypes = getfield('businessPageBlocks').blocktypes %}
+{% set businessPageBlocks = businessPageBlocks ?? business.businessPageBlocks %}
+
+{% for pageBlock in businessPageBlocks %}
+    {% include dirname(_self) ~ '_business_page_block.twig' %}
+{% endfor %}
+
+</div>

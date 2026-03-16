@@ -1,0 +1,17 @@
+<div class="flex flex-col absolute w-full h-full">
+	<div class="flex flex-col md:flex-row justify-between items-center bg-gray-700 md:px-4 h-12 pt-2">
+		<h2 class="text-lg md:text-xl font-bold mb-2 md:mb-0 text-gray-100">Butcher Connections</h2>
+
+	</div>
+
+	<div class="grow overflow-y-scroll">
+
+        {% include '_vendor/common/business_settings/_business_connections_manager.twig' with {
+            this_business: butcher,
+        } %}       
+
+
+    </div>
+</div>
+
+

@@ -1,0 +1,133 @@
+{# =======================
+   Dynamic Table Macros
+   ======================= #}
+
+{% macro begin(headers, table_classes, content) %}
+  <div
+    x-data="dynamic_table('{{ headers[0].handle }}')"
+    x-bind="binds"
+    class="flex flex-col bg-white rounded-lg overflow-hidden shadow {{ table_classes }}"
+  >
+    <input type="hidden" name="sortBy"  x-bind:value="sort_by ? 'desc' : 'asc'">
+    <input type="hidden" name="orderBy" x-bind:value="order_by">
+
+    <!-- Top bar -->
+    <div class="flex flex-col-reverse justify-between px-2 pt-4 pb-2 bg-white md:flex-row">
+      <div class="relative w-full max-w-sm">
+        {% include '_includes/components/autocomplete_input.twig' with {
+          fieldname: 'query',
+          placeholder: 'Search',
+          xmodel: 'tbl_query',
+          class: 'pr-8'
+        } %}
+        <div
+          class="flex absolute top-0 right-0 items-center px-2 h-full text-gray-500 cursor-pointer hover:text-black"
+          x-on:click="tbl_clear_qry()"
+        >
+          {{ inlineSvg('x-mark','h-6') }}
+        </div>
+      </div>
+
+      <div class="mb-4 md:mb-0 {{ content == '' ? 'hidden' : '' }}">
+        {{ content }}
+      </div>
+    </div>
+
+    <!-- Scroll container (vertical + horizontal) -->
+    <div
+      class="overflow-x-auto px-2 pt-0 pb-4 bg-gray-200 md:bg-white"
+      style="max-height:80vh; overflow-y:auto;"
+    >
+      <div
+        class="relative"
+        sprig
+        s-trigger="table_query from:window"
+        s-target="find tbody"
+        s-swap="innerHTML"
+      >
+        <table class="min-w-full text-sm font-light text-left table-auto">
+          <!-- Sticky header sits above rows -->
+          <thead class="hidden sticky top-0 z-20 bg-gray-300 border-b md:table-header-group">
+            <tr>
+              {% for _header in headers %}
+                <th
+                  x-data="{ id: '{{ _header.handle }}' }"
+                  scope="col"
+                  class="{{ _header.width ?? '' }} {% if _header.sortable %}hover:bg-slate-200{% endif %}"
+                  x-bind:class="order_by==id ? 'bg-gray-400' : ''"
+                >
+                  <div
+                    {% if _header.sortable %} x-on:click="tbl_order(id)" {% endif %}
+                    class="px-3 py-4 flex items-center leading-none uppercase select-none {{ _header.sortable ? 'cursor-pointer' }}"
+                  >
+                    {{ _header.label }}
+                    {% if _header.sortable %}
+                      <span x-show="sort_by || (order_by!=id)">{{ inlineSvg('chevron-down','h-6 ml-1') }}</span>
+                      <span x-show="!sort_by && (order_by==id)">{{ inlineSvg('chevron-up','h-6 ml-1') }}</span>
+                    {% endif %}
+                  </div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+
+          <tbody class="w-full">
+{% endmacro %}
+
+
+{% macro rows(headers, rows, table_orderby, table_sortby, empty_msg = 'No results found.') %}
+  {% if (rows ?? [])|length %}
+    {% set rows = rows|sort((a, b) => ((a[table_orderby]|lower <=> b[table_orderby]|lower) * (table_sortby == 'desc' ? 1 : -1))) %}
+    {% for row in rows %}
+      <tr class="flex overflow-hidden flex-col pt-2 mx-2 my-2 bg-gray-400 rounded-lg border-b divide-y divide-gray-400 shadow hover:bg-gray-100 md:divide-y-0 md:py-0 md:shadow-none md:table-row">
+        {% for header in headers %}
+          <td class="flex justify-between items-center px-4 py-1 bg-white md:py-2 md:table-cell">
+            {% if header.label != '' %}
+              <span class="mr-2 font-semibold whitespace-nowrap md:hidden">{{ header.label }}:</span>
+            {% endif %}
+            <span class="block text-right grow md:inline md:text-left">
+              {{ ((header.isHtml is defined) and header.isHtml ? row[header.handle]|raw : row[header.handle])|spaceless }}
+            </span>
+          </td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+  {% else %}
+    <tr>
+      <td colspan="100" class="px-6 py-2">
+        <div class="alert-red">
+          {{ inlineSvg('exclamation-triangle', 'mr-3 h-5') }}
+          {{ empty_msg }}
+        </div>
+      </td>
+    </tr>
+  {% endif %}
+{% endmacro %}
+
+
+{% macro end() %}
+          </tbody>
+        </table>
+
+        <!-- Loading overlay -->
+        <div
+          x-cloak
+          x-show="loading"
+          class="absolute inset-0 flex justify-center items-center bg-[rgba(0,0,0,0.5)] text-white z-30"
+        >
+          {% include '_includes/loader.twig' %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+
+{# ===== Sprig Include Support ===== #}
+{% if sprig.isInclude %}
+  {{ _self.begin(_table_headers, _table_classes ?? '', _table_header_content ?? '') }}
+{% endif %}
+  {{ _self.rows(_table_headers, _table_rows, _table_orderby, _table_sortby, _empty_msg ?? '') }}
+{% if sprig.isInclude %}
+  {{ _self.end() }}
+{% endif %}

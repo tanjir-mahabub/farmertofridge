@@ -1,0 +1,109 @@
+{% set volume_id = volume_id ?? '' %}
+{% set accepted_types = (accepted_types ?? "[]")|json_decode %}
+{% set offset = offset ?? 0 %}
+{% set query = query ?? '' %}
+{% set files = [] %}
+{% set selected_items = (selected_items ?? "[]")|json_decode %}
+
+{% if volume_id %}
+  {% set volume   = craft.app.volumes.getVolumeByHandle(volume_id) ?? false %}
+  {% if not volume or not currentUser.can('viewAssets:' ~ volume.uid) %}{% exit %}{% endif %}
+
+  {% set base = craft.assets()
+      .volume(volume.handle)        
+      .offset(offset)
+      .limit(16)
+      .orderBy('dateCreated desc') %}
+
+  {# only filter by kind if provided #}
+  {% if accepted_types is iterable and accepted_types|length %}
+    {% set base = base.kind(accepted_types) %}
+  {% endif %}
+
+  {# only restrict by vendor for non-admins #}
+  {% if not currentUser.admin %}
+    {% set base = base.relatedTo({
+      field: 'vendorId',
+      targetElement: [_vendorId, sharedvendor()]
+    }) %}
+  {% endif %}
+
+  {# only add search when query has content #}
+  {% if query|length %}
+    {% set base = base.search('title:' ~ query ~ '*') %}
+  {% endif %}
+
+  {% set filesQuery = base %}
+  {% set files = filesQuery.all() %}
+{% endif %}
+
+{% if sprig.isInclude %}
+
+    <div class="flex w-full h-full">
+        <input type="hidden" name="volume_id" x-model="current_volume.id">
+        <input type="hidden" name="accepted_types" x-bind:value="JSON.stringify(accepted_types)">
+        <input type="hidden" name="selected_items" x-bind:value="JSON.stringify(selected_items)">
+
+    <div class="p-2 sm:p-0 w-full sm:w-64 shrink-0 absolute h-full z-10 sm:relative sm:right-0 transition-all duration-300 ease-in-out" x-bind:class="show_volume_menu ? 'right-0' : 'right-full'">
+        <ul class="bg-gray-400 w-full h-full p-2 rounded-lg sm:rounded-none">
+        <button type="button" class="btn-light mb-4 sm:hidden" x-on:click="show_volume_menu = false">Back</button>
+        <template x-for="vol in volumes">
+            <li x-on:click="current_volume = vol; show_volume_menu = false;" x-init="htmx.process($el)" sprig s-trigger="click delay:100ms" s-target="#asset_item_list" s-swap="innerHTML" class="px-4 py-2 cursor-pointer my-2 rounded-lg" x-bind:class="(current_volume.id == vol.id) ? 'bg-green-500 text-white hover:bg-green-400' : 'bg-gray-200 hover:bg-gray-100'">
+                <span x-text="vol.name"></span>
+            </li>
+        </template>
+        </ul>
+    </div>
+
+    <div class="grow flex flex-col">
+        <div class="bg-gray-200 border-b border-gray-300 p-4 flex flex-col sm:flex-row sm:space-x-2">
+            <div class="grow mb-2 sm:mb-0 flex">
+                <button type="button" x-on:click="show_volumes" class="btn-light mr-2 !p-2 sm:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+                <div class="relative w-full">
+                <input id="asset_search" x-ref="asset_search" sprig s-trigger="assetsearch from:window delay:300ms, keyup changed delay:1000ms" s-target="#asset_item_list" s-swap="innerHTML" type="text" class=" pr-8" placeholder="Search" name="query">
+                <div class="absolute top-0 right-0 h-full flex items-center px-2 cursor-pointer text-gray-500 hover:text-black" x-on:click="$refs.asset_search.value = ''; $dispatch('assetsearch');">{{ inlineSvg("x-mark","h-6") }}</div>
+                </div>
+            </div>
+            <div class="flex space-x-2">
+            <button type="button" x-on:click="open_uploader" class="btn-green">Upload</button>
+            <button type="button" x-on:click="clear_selection" class="btn-light" x-text="'Clear ('+selected_items.length+')'"></button>
+            <button type="button" x-on:click="$dispatch('close-asset-selector',true)" class="btn-red">Save</button>
+            <button type="button" x-on:click="$dispatch('close-asset-selector',false)" class="btn-light !p-1"><span class="hidden sm:inline mr-2">Close</span>{{inlineSvg('x-mark','h-7')}}</button>
+            </div>
+        </div>
+        <div class="grow overflow-y-scroll p-4">
+        <ul id="asset_item_list" s-history="false" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(100px,1fr))] grid-rows-[100px] sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-rows-[150px]">
+{% endif %}
+
+{% for file in files %}
+    <li x-data="asset_item({{file.id}},'{{file.getUrl('thumb')}}','{{file.title}}')" x-bind="binds" data-id="{{file.id}}" class="asset_item relative border-2 rounded-sm flex flex-col justify-center hover:bg-green-100 p-2 cursor-pointer select-none" x-bind:class="selected_items.includes(id) ? 'border-blue-300' : 'border-gray-200'">
+        <button type="button" class="btn-red p-0.5 absolute top-0 right-0 m-1" x-on:click.stop="delete_asset()">{{inlineSvg('x-mark','h-5')}}</button>
+        <div class="overflow-hidden">
+        <img class="object-contain w-full h-full max-w-none" src="{{ file.getUrl() }}">
+        </div>
+        <div class="block mt-2 flex">
+        <input type="checkbox" class=" pointer-events-none" value="{{file.id}}" x-model="selected_items"/>
+        <span class="ml-1 inline-block text-ellipsis whitespace-nowrap overflow-hidden text-sm text-blue-500">{{ file.title }}</span>
+        </div>
+    </li>
+{% endfor %}
+
+{% if ((sprig.isInclude == false) and (filesQuery.count() > offset + files|length)) %}
+    <div class="flex justify-center py-3 col-span-full" id="asset_loadmore">
+        <button class="btn-light" s-val:offset="{{ offset + 16 }}" sprig s-trigger="click delay:100ms" s-target="#asset_loadmore" s-swap="outerHTML">Load more</button>
+    </div>
+{% else %}
+    <div class="flex justify-center py-3 col-span-full"></div>
+{% endif %}
+
+{% if sprig.isInclude %}
+        </ul>
+        </div>
+        
+    </div>
+
+    <div x-show="loading" class="absolute top-0 left-0 right-0 bottom-0 flex justify-center items-center bg-[rgba(0,0,0,0.5)] text-white z-10">
+        {% include '_includes/loader.twig' %}
+    </div>
+    </div>
+{% endif %}

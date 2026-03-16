@@ -1,0 +1,18 @@
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = 'Products' %}
+
+{% block dashboard_header %}
+<div class="flex flex-col md:flex-row items-end justify-between grow lg:px-4 bg-gray-800">
+  	<div class="w-full flex items-center justify-between pr-4 lg:py-2">
+		<button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="bg-green-800 p-2 leading-none lg:hidden text-white">{{inlineSvg('bars-3','h-6')}}</button>
+		<h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">Products</h2>
+	</div>
+</div>		
+{% endblock %}
+
+{% block dashboard_content %}
+
+{% include dirname(_self) ~ '_product_list.twig' %}
+
+{% endblock %}

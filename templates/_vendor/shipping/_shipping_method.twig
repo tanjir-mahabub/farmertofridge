@@ -1,0 +1,192 @@
+{% embed "_includes/components/modal.twig" with {'id': 'delete_method_modal', 'width': 'max-w-2xl'} %}
+  {% block content %}
+    <div class="p-6 text-center">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to delete this shipping method?</h3>
+        <button type="button" x-on:click="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+{% if methodId != "new" %}
+<form method="post" accept-charset="UTF-8" id="delete_method">
+	{{ csrfInput() }}
+	{{ actionInput('elements/delete') }}
+	{{ redirectInput(base_url) }}
+	{{ hiddenInput('elementId', method.id) }}
+</form>
+{% endif %}
+
+<div class="flex overflow-auto absolute flex-col w-full h-full">
+<form class="flex flex-col grow" method="post" accept-charset="UTF-8" x-data="method">
+
+	{{ csrfInput() }}
+	{{ actionInput('entries/save-entry') }}
+    {% if methodId == "new" %}
+        {{ redirectInput(base_url ~ '{id}?saved') }}
+    {% else %}
+        {{ redirectInput(base_url ~ method.id ~ '?saved') }}
+    {% endif %}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('shippingMethods').id) }}
+    {{ hiddenInput('entryId', method.id ?? '') }}
+    {{ hiddenInput('typeId', method.type.id) }}
+
+	{% if methodId == "new" %}
+	<input type="hidden" name="fields[vendorId][]" value={{vendor.id ?? null}}>
+	{% endif %}
+
+    <div class="flex sticky top-0 z-10 justify-between px-4 py-2 bg-white border-b border-gray-500">
+        <div>
+        <span class="p-2 text-sm font-semibold text-gray-600 bg-gray-200">ID: {{method.id ?? 'New'}}</span>
+		<button type="button" class="btn-red" {% if methodId != 'new' %}x-on:click="deletemethod()"{% else %}disabled="disabled"{% endif %}>Delete</button>
+        </div>
+		<button type="submit" class="btn-green">Save</button>
+	</div>
+
+	<div class="flex flex-col p-4 grow">
+
+
+            {% if craft.app.request.getQueryParam('saved') is not same as null %}
+                <div class="alert-blue !p-2 text-sm mb-4" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)">
+                    {{ inlineSvg('info', 'mr-3 h-5') }}
+                    <div>method Saved!</div>
+                </div>
+            {% endif %}
+
+            <div class="flex flex-col md:flex-row md:justify-between md:items-center">
+                <div class="mb-4 w-full max-w-sm">
+                    <span class="field-label">{{method.type.name}} Method - Title</span>
+                    <input type="text" class="" name="title" required value="{{method.title ?? 'New Shipping Method'}}">
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row md:justify-between md:items-center">
+                <div class="mb-4 w-full max-w-sm">
+                    <span class="field-label">{{method.type.name}} Method - Customer Facing Title</span>
+                    <input type="text" class="" name="fields[customerTitle]" required value="{{method.customerTitle ?? 'New Shipping Method'}}">
+                </div>
+            </div>
+  <div class="flex flex-col mb-2 md:flex-row md:justify-between md:items-center">
+          <div   class="flex-1 w-full"
+                x-data="{
+                    quill: null,
+                    content: `{{ method.methodCustomerInstructions ?? '' }}`,
+                    limit: 200,
+                    charCount: 0,
+                    initQuill() {
+                        this.quill = new Quill(this.$refs.quillEditor, {
+                            modules: {
+                                toolbar: [['bold', 'italic'], ['clean']]
+                            },
+                            theme: 'snow',
+                            placeholder: 'Enter customer instructions...'
+                        });
+
+                        if (this.content) {
+                            this.quill.root.innerHTML = this.content;
+                            this.charCount = this.quill.getText().trim().length;
+                        }
+
+                        this.quill.on('text-change', () => {
+                            this.enforceLimit();
+                            this.content = this.quill.root.innerHTML;
+                            this.charCount = this.quill.getText().trim().length;
+                        });
+                    },
+                    enforceLimit() {
+                        const text = this.quill.getText().trim();
+                        if (text.length <= this.limit) return;
+
+                        const delta = this.quill.getContents();
+                        let length = 0;
+                        let opsToKeep = [];
+
+                        for (const op of delta.ops) {
+                            if (length >= this.limit) break;
+                            if (typeof op.insert === 'string') {
+                                const remaining = this.limit - length;
+                                if (op.insert.length <= remaining) {
+                                    opsToKeep.push(op);
+                                    length += op.insert.length;
+                                } else {
+                                    opsToKeep.push({ ...op, insert: op.insert.substring(0, remaining) });
+                                    length = this.limit;
+                                }
+                            } else {
+                                opsToKeep.push(op);
+                            }
+                        }
+
+                        this.quill.setContents({ ops: opsToKeep });
+                        this.quill.setSelection(this.quill.getLength(), 0);
+                    }
+                }"
+                x-init="initQuill()"
+            >
+                <label class="field-label">Customer Instructions</label>
+                <div x-ref="quillEditor" class="min-h-[200px] bg-white border border-gray-300 rounded"></div>
+                <p class="mt-1 text-xs text-gray-400">
+                    You have <span x-text="limit - charCount"></span> characters remaining
+                </p>
+                <input type="hidden" name="fields[methodCustomerInstructions]" x-model="content">
+            </div>
+   </div>
+
+            {% if method.type.handle == 'deliveryMethod' %}
+                {% set zones = craft.entries().section('shippingZones').type('default').status(null).vendorId(method.vendorId.one().id ?? (vendor.id ?? -1)).all() %}
+                <div class="w-full">
+                {% include '_includes/components/matrix_input.twig' with {
+                    matrix_field: getfield('shippingMethodZones'),
+                    matrix_data: method.shippingMethodZones.all()|default(null),
+                    matrix_field_name: 'fields[shippingMethodZones]',
+                    matrix_item_twig: dirname(_self) ~ '_shipping_method_zone_block.twig',
+                    matrix_item_delete_text: "Are you sure you want to delete this zone?",
+                    zones: zones
+                } %}
+                </div>
+
+            {% elseif method.type.handle == 'pickupMethod' %}
+                {% set zones = craft.entries().section('shippingZones').type('pickupZone').status(null).vendorId(method.vendorId.one().id ?? (vendor.id ?? -1)).all() %}
+
+                <div class="w-full">
+                {% include '_includes/components/matrix_input.twig' with {
+                    matrix_field: getfield('shippingMethodPickups'),
+                    matrix_data: method.shippingMethodPickups.all()|default(null),
+                    matrix_field_name: 'fields[shippingMethodPickups]',
+                    matrix_item_twig: dirname(_self) ~ '_shipping_method_pickup_block.twig',
+                    matrix_item_delete_text: "Are you sure you want to delete this pickup location?",
+                    zones: zones
+                } %}
+                </div>
+
+            {% endif %}
+
+
+
+    </div>
+
+</form>
+</div>
+<style>
+#method_map {
+    height: 100%;
+    min-height: 300px;
+}
+</style>
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('method', () => ({ 
+        deletemethod() {
+			let _mdl = open_modal('delete_method_modal');
+			_mdl.confirm_callback = () => { 
+				document.getElementById('delete_method').submit()
+				close_modal('delete_method_modal');
+			};
+		},
+	}));
+});
+
+{% endjs %}

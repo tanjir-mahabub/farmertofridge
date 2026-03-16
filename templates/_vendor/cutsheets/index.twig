@@ -1,0 +1,9 @@
+<div class="flex overflow-scroll absolute flex-col p-4 w-full h-full">
+
+	<div class="flex justify-between items-center mb-3">
+		<h2 class="text-xl font-bold">Cutsheets</h2>
+		<a class="btn-green" href="{{siteUrl()}}v/butchers/{{butcher.id}}/cutsheets/new">{{inlineSvg('plus','h-5 mr-2')}}Add New Cutsheet</a>
+	</div>
+
+	{{ sprig(dirname(_self) ~ '_cutsheet_list.twig',{ _butcherId: butcher.id, base_url: base_url},{'class': ''}) }}
+</div>

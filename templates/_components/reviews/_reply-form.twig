@@ -1,0 +1,28 @@
+{#
+  Vendor Reply Form
+  Parameters:
+    - reviewId: int
+#}
+
+<form method="post" action="{{ siteUrl('reviews/reply') }}" class="space-y-3">
+  {{ csrfInput() }}
+  {{ redirectInput(craft.app.request.url) }}
+  <input type="hidden" name="reviewId" value="{{ reviewId }}">
+
+  <textarea name="body" rows="3"
+            placeholder="Write your response to this review..."
+            required
+            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500 text-sm"></textarea>
+
+  <div class="flex gap-2">
+    <button type="submit"
+            class="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
+      Post Reply
+    </button>
+    <button type="button"
+            x-on:click="showReplyForm = false"
+            class="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors">
+      Cancel
+    </button>
+  </div>
+</form>

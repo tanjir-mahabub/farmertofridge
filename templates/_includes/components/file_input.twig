@@ -1,0 +1,46 @@
+{% set fieldname = fieldname ?? '' %}
+{% set max_files = max_files ?? 1 %}
+{% set accepted_types = accepted_types ?? [] %}
+{% set allow_existing = allow_existing ?? false %}
+{% set volumes = volumes ?? [] %}
+{% set files = files ?? [] %}
+
+{% set volume_data = [] %}
+
+{% for vol in volumes %}
+
+    {% set volume = craft.app.volumes.getVolumeByHandle(vol) ?? false %}
+
+    {% if volume != false %}
+        {% set voldata = {
+            id: vol,
+            folder_id: craft.app.assets.getRootFolderByVolumeId(volume.id).id ?? '',
+            name: volume.name
+        }%}
+
+        {% set volume_data = volume_data|merge([voldata]) %}
+    {% endif %}
+{% endfor %}
+
+<div class="file_input flex flex-col md:flex-row bg-gray-100 p-3 rounded-lg overflow-hidden" x-data='file_input({{ get_images_json(files,"thumb")|raw }},{{max_files}},{{accepted_types|json_encode}},{{allow_existing}},{{volume_data|json_encode}})' x-bind="binds" x-effect="file_fieldname = {{fieldname}}">
+    <input type="hidden" x-bind:name="file_fieldname" value="">
+
+    <div class="md:w-40 mb-2 md:mb-0 md:mr-2 max-w-full bg-white rounded-lg px-4 py-2 md:p-4 flex md:flex-col justify-between md:justify-center items-center border-2 border-gray-400">
+        {{inlineSvg('folder-open','h-12 md:mb-2 text-gray-500')}}
+        <button class="btn-green justify-center" x-on:click="choose_existing" type="button">Choose</button>
+    </div>
+
+    <div class="grow file_input_list grid gap-2 grid-cols-[repeat(auto-fill,minmax(_9rem,_1fr))]">
+    <template x-for="ff in files" :key="ff.id">
+        <div x-cloak class="img_preview relative text-white rounded-lg overflow-hidden h-32 bg-grid border-2 border-gray-300 hover:border-blue-400 cursor-move md:max-w-[10rem]" x-bind:data-id="ff.id">
+            <template x-if="ff.id!=''">
+                <input type="hidden" x-bind:name="file_fieldname+'[]'" x-bind:value="ff.id">
+            </template>
+            <img class="object-cover w-full h-full max-w-none" x-bind:src="ff.url" />
+            <button type="button" x-on:click="remove_file(ff.id)" class="absolute top-1 right-1 leading-none">{{ inlineSvg('x-circle','w-7 h-7 bg-gray-800 hover:bg-red-600 rounded-full') }}</button>
+        </div>
+    </template>
+    </div>
+</div>
+
+

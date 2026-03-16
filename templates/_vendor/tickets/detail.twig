@@ -1,0 +1,309 @@
+{% extends '_vendor/tickets/tickets_layout.twig' %}
+{% set page_title = 'Ticket Detail' %}
+
+{% block dashboard_header %}
+<div class="flex items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Ticket Detail</h2>
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="history.back()" class="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/15">Back</button>
+  </div>
+</div>
+{% endblock %}
+
+{# IMPORTANT: override page_content (keeps layout + sidebar) #}
+{% block page_content %}
+
+
+<div
+    x-data="ticketDetail({ orderNumber: $el.dataset.orderNumber, isAdmin: true })"
+  data-order-number="{{ orderNumber ?? '' }}"
+  class="p-4 lg:p-6"
+>
+
+  {% if ticket %}
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+    {# ===================== Main: Messages ===================== #}
+    <div class="lg:col-span-2 space-y-6">
+      <!-- Ticket Header Card -->
+      <div class="rounded-2xl border border-gray-200 bg-white p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <div class="text-xs uppercase tracking-wide text-gray-500">Ticket</div>
+            <h1 class="mt-0.5 text-lg font-semibold text-gray-900 truncate">{{ ticket.title }}</h1>
+
+            <div class="mt-2 grid grid-cols-1 gap-2 text-sm text-gray-700 sm:grid-cols-2">
+              <div class="flex items-center gap-2">
+                <span class="opacity-60">ID:</span>
+                <span class="font-mono">#{{ ticket.id }}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="opacity-60">Created:</span>
+                <span>{{ ticket.postDate ? ticket.postDate|date('Y-m-d H:i') : '—' }}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="opacity-60">Order #:</span>
+                <span class="font-mono" x-text="orderNumber || '—'">{{ orderNumber ?? '—' }}</span>
+                <button
+                  x-show="orderNumber"
+                  @click="copyOrder()"
+                  class="ml-1 rounded-md border border-gray-200 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  Copy
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+            <span class="opacity-60">Status:</span>
+            <span
+              x-data
+              class="px-2 py-0.5 rounded-full text-xs font-medium"
+              :class="{
+                'bg-yellow-100 text-yellow-800': ($store.ticketStatus.value||'').toLowerCase() === 'open',
+                'bg-green-100 text-green-800': ($store.ticketStatus.value||'').toLowerCase() === 'resolved',
+                'bg-gray-100 text-gray-800': ($store.ticketStatus.value||'').toLowerCase() === 'closed',
+                'bg-red-100 text-red-800':    ($store.ticketStatus.value||'').toLowerCase() === 'escalated',
+                // Treat all “Waiting on …” as blue
+                'bg-blue-100 text-blue-800':  ($store.ticketStatus.value||'').toLowerCase().startsWith('waiting on')
+              }"
+              x-text="$store.ticketStatus.value || '—'"
+            ></span>
+          </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages Thread -->
+      <div class="rounded-2xl border border-gray-200 bg-white">
+        <div class="flex items-center justify-between border-b px-4 py-3">
+          <h3 class="text-base font-semibold text-gray-900">Messages</h3>
+          <div class="text-sm text-gray-600">{{ messages|length }} total</div>
+        </div>
+
+        <div class="p-4">
+          {% if messages|length %}
+          <ol class="space-y-4" x-ref="thread">
+            {% for m in messages %}
+              <li class="rounded-xl border p-3 {{ m.isAdmin ? 'border-green-700 bg-green-100' : 'border-gray-100 bg-gray-50' }}">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-medium truncate text-gray-900">{{ m.userName ?? '—' }}</div>
+                  </div>
+                  <div class="shrink-0 text-xs {{ m.isAdmin ? 'text-gray-900' : 'text-gray-500' }}">
+                    {{ m.created ? m.created|date('Y-m-d H:i') : '—' }}
+                  </div>
+                </div>
+                <div class="mt-2 text-sm text-gray-900 whitespace-pre-wrap">{{ m.text|e|nl2br }}</div>
+              </li>
+            {% endfor %}
+          </ol>
+          {% else %}
+            <ol class="space-y-4" x-ref="thread"></ol>
+            <div class="mb-4 rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-gray-600">
+              No messages on this ticket yet.
+            </div>
+          {% endif %}
+
+          {# Reply composer #}
+          <form @submit.prevent="sendMessage" class="mt-4 space-y-3">
+            <label class="block text-sm font-medium text-gray-700">Reply</label>
+            <textarea
+              x-model="message"
+              @keydown.ctrl.enter.prevent="sendMessage"
+              rows="3"
+              placeholder="Type your message… (Ctrl+Enter to send)"
+              class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500"
+            ></textarea>
+
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-gray-500">
+                Press <span class="font-semibold">Ctrl + Enter</span> to send
+              </div>
+              <button
+                type="submit"
+                :disabled="sending || !message.trim()"
+                class="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-sm font-medium text-green-900 hover:bg-green-100 disabled:opacity-60 disabled:pointer-events-none"
+              >
+                <svg x-show="sending" class="mr-2 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity=".2"/>
+                  <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="4"/>
+                </svg>
+                Send
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    {# ===================== Sidebar ===================== #}
+    <aside class="space-y-6">
+      {% set currentStatus = orderRows|length ? (orderRows[0].ticket_status ?? null) : null %}
+      {% set currentFarmId   = orderRows|length ? (orderRows[0].farm_id ?? null) : null %}
+      {% set currentOrderNum = orderNumber ?? (orderRows|length ? orderRows[0].order_number : null) %}
+
+      <div
+        class="rounded-2xl border border-gray-200 bg-white"
+        x-data="ticketStatusBox({
+          orderNumber: '{{ currentOrderNum ?? '' }}',
+          farmId: {{ currentFarmId is not null ? currentFarmId : 'null' }},
+          initialStatus: '{{ currentStatus ?? '' }}',
+          csrfHeaderName: 'X-CSRF-Token',
+          csrfToken: '{{ craft.app.request.csrfToken }}',
+          updateUrl: '{{ url("api/tickets/status") }}',
+        })"
+      >
+        <div class="border-b px-4 py-3">
+          <h3 class="text-base font-semibold text-gray-900">Status</h3>
+          <p class="mt-1 text-xs text-gray-500">Status of a job ticket or complaint – visible to Admin, Vendor & Support.</p>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <select
+            x-model="status"
+            @change.debounce.300ms="saveStatus"
+            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-green-500"
+          >
+            <option value="">— Select —</option>
+            <template x-for="opt in options" :key="opt">
+              <option :value="opt" x-text="opt"></option>
+            </template>
+          </select>
+
+          <div class="text-xs text-gray-500">
+            <template x-if="saving"><span>Saving…</span></template>
+            <template x-if="!saving && lastSaved"><span>Saved <span x-text="lastSaved"></span></span></template>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white">
+        <div class="flex items-center justify-between border-b px-4 py-3">
+          <h3 class="text-base font-semibold text-gray-900">Matching Orders</h3>
+          <div class="text-sm text-gray-600">{{ orderRows|length }}</div>
+        </div>
+        <div class="overflow-x-auto">
+          {% if orderRows|length %}
+            <table class="min-w-[620px] w-full text-left text-sm">
+              <thead class="bg-gray-50 text-gray-700">
+                <tr>
+                  <th class="px-3 py-2">Order #</th>
+                  <th class="px-3 py-2">Order Date</th>
+                  <th class="px-3 py-2">Ship Day</th>
+                  <th class="px-3 py-2">Ship Slot</th>
+                  <th class="px-3 py-2">Farm ID</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                {% for r in orderRows %}
+                  <tr class="hover:bg-gray-50">
+                    <td class="px-3 py-2 font-mono">{{ r.order_number }}</td>
+                    <td class="px-3 py-2">{{ r.order_date ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ r.shipDay ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ r.shipTimeSlot ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ r.farm_id ?? '—' }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="p-6 text-sm text-gray-600">No matching rows found for this order.</div>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  {% else %}
+    <div class="rounded-2xl border border-gray-200 bg-white p-10 text-center text-gray-600">
+      Ticket not found.
+    </div>
+  {% endif %}
+</div>
+<script>
+  document.addEventListener('alpine:init', () => {
+    // Twig -> JS safely
+    const initial = {{ (currentStatus ?? '')|json_encode|raw }};
+    Alpine.store('ticketStatus', { value: initial || '' });
+  });
+</script>
+
+{# Alpine scripts unchanged ... #}
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('ticketDetail',  ({ orderNumber, isAdmin = false }) => ({
+      isAdmin,              
+      orderNumber,
+      message: '',
+      sending: false,
+      sendUrl: '{{ url("api/tickets/message") }}',
+      ticketId: {{ ticket ? ticket.id : 'null' }},
+      csrfHeaderName: 'X-CSRF-Token',
+      csrfToken: '{{ craft.app.request.csrfToken }}',
+      async copyOrder() { try { await navigator.clipboard.writeText(this.orderNumber); this.toast('Order number copied'); } catch { this.toast('Copy failed'); } },
+      async sendMessage() {
+        if (this.sending || !this.message.trim() || !this.ticketId) return;
+        this.sending = true;
+        try {
+          const res = await fetch(this.sendUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',[this.csrfHeaderName]: this.csrfToken },
+            body: JSON.stringify({ ticketId: this.ticketId, message: this.message.trim(),  isadmin: this.isAdmin  }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
+          this.appendMessageToThread({ userName: '{{ "You" }}' + (this.isAdmin ? ' (Admin)' : ''), created: new Date().toISOString().slice(0,16).replace('T',' '), text: this.message });
+          this.message = ''; this.toast('Message sent');
+        } catch (e) { console.error(e); this.toast(e.message || 'Could not send the message'); }
+        finally { this.sending = false; }
+      },
+      appendMessageToThread({ userName, created, text }) {
+        const li = document.createElement('li');
+        li.className = 'rounded-xl border border-gray-100 bg-green-50 p-3';
+        const top = document.createElement('div'); top.className = 'flex items-center justify-between gap-3';
+        const left = document.createElement('div'); left.className = 'min-w-0';
+        const nameDiv = document.createElement('div'); nameDiv.className = 'text-sm font-medium text-gray-900 truncate'; nameDiv.textContent = userName;
+        left.appendChild(nameDiv); top.appendChild(left);
+        const dateDiv = document.createElement('div'); dateDiv.className = 'shrink-0 text-xs text-gray-500'; dateDiv.textContent = created; top.appendChild(dateDiv);
+        li.appendChild(top);
+        const body = document.createElement('div'); body.className = 'mt-2 text-sm text-gray-900 whitespace-pre-wrap'; body.textContent = text; li.appendChild(body);
+        this.$refs.thread?.appendChild(li);
+        this.$nextTick(() => this.$refs.thread?.lastElementChild?.scrollIntoView({ behavior: 'smooth' }));
+      },
+      toast(msg){ const el=document.createElement('div'); el.textContent=msg; el.className='fixed bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-black/80 px-3 py-1.5 text-xs text-white'; document.body.appendChild(el); setTimeout(()=>el.remove(),1400); }
+    }));
+  });
+</script>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('ticketStatusBox', ({ orderNumber, farmId, initialStatus, csrfHeaderName, csrfToken, updateUrl }) => ({
+      options: ['Open','Closed','Resolved','Escalated','Waiting on Customer','Waiting on Farmer','Waiting on Butcher','Waiting on Delivery','Refunded'],
+      status: initialStatus || 'Open',
+      saving: false,
+      lastSaved: '',
+      async saveStatus() {
+        if (!orderNumber) return;
+        if (!this.options.includes(this.status)) return;
+        this.saving = true;
+        try {
+          const res = await fetch(updateUrl, {
+            method: 'POST',
+            headers: { 'Accept':'application/json','Content-Type':'application/json',[csrfHeaderName]: csrfToken,'X-Requested-With':'XMLHttpRequest' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ order_number: orderNumber, farm_id: farmId, status: this.status }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
+          this.lastSaved = new Date().toLocaleTimeString();
+        } catch (e) { console.error(e); alert(e.message || 'Could not update status'); }
+        finally { this.saving = false; }
+      },
+    }));
+  });
+</script>
+{% endblock %}

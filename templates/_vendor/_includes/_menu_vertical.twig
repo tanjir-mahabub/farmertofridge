@@ -1,0 +1,81 @@
+{# --- Path normalization --- #}
+{% set requestPath = '/' ~ craft.app.request.getPathInfo()|trim('/') %}
+
+{% set bg_color = bg_color ?? "bg-gray-700" %}
+{% set bg_active_color = bg_active_color ?? "bg-green-700" %}
+{% set bg_hover_color = bg_hover_color ?? "bg-green-600" %}
+
+{% set lnk_cls = " block py-3 px-3 text-gray-100 flex items-center" %}
+{% set lnk_cls_active = " block py-3 px-3 text-white flex items-center" %}
+{% set icon_shrink = icon_shrink ?? false %}
+
+{# segments / last segment #}
+{% set segments = craft.app.request.getSegments() %}
+{% set lastSeg  = segments ? segments|last|trim('/') : '' %}
+
+<ul class="font-medium flex flex-col p-4 space-y-2">
+  {% for link in links %}
+    {% set linkUrl   = (link.url|default(''))|trim('/') %}
+    {% set linkPath  = '/' ~ linkUrl %}
+    {% set linkSlug  = linkUrl ? (linkUrl|split('/')|last) : '' %}
+
+    {# --- compute child active --- #}
+    {% set isChildActive = false %}
+    {% if link.children ?? false %}
+      {% for child in link.children %}
+        {% set childUrl      = (child.url|default(''))|trim('/') %}
+        {% set fullChildUrl  = (linkUrl ? (linkUrl ~ '/' ~ childUrl) : childUrl)|trim('/') %}
+        {% set fullChildPath = '/' ~ fullChildUrl %}
+        {% if fullChildPath == requestPath %}
+          {% set isChildActive = true %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+
+    {# Force Tickets active on /.../tickets and /.../ticket-details #}
+    {% set forceTicketActive = (linkSlug == 'tickets' and lastSeg in ['tickets','ticket-details']) %}
+
+    {# Parent active ONLY if it matches itself OR forced (not due to child) #}
+    {% set isLinkActive = ((linkPath == requestPath) or forceTicketActive) and (not isChildActive) %}
+
+    <li class="group {{ isLinkActive ? bg_active_color : bg_color }}"
+        x-data="{expanded: {{ (isChildActive or isLinkActive) ? 'true' : 'false' }} }">
+
+      <div class="hover:{{ bg_hover_color }} flex overflow-hidden transition-all duration-500 {{ icon_shrink ? 'lg:max-w-[3rem] group-hover/sidebar:lg:max-w-3xl' }}">
+        <a {% if link.url is defined and link.url is not empty %}href="{{ url(linkUrl) }}"{% endif %}
+           class="{{ isLinkActive ? lnk_cls_active : lnk_cls }} cursor-pointer grow">
+          {% if link.icon is defined %}{{ inlineSvg(link.icon,'w-6') }}{% endif %}
+          <span class="inline-block"><span class="ml-3">{{- link.title -}}</span></span>
+        </a>
+
+        {% if (link.children ?? false) %}
+          <button type="button" class="w-12 h-12 bg-[rgba(0,0,0,0.5)] text-white" x-on:click="expanded=!expanded">
+            <span x-cloak x-show="!expanded">{{ inlineSvg('chevron-down','h-7') }}</span>
+            <span x-cloak x-show="expanded">{{ inlineSvg('chevron-up','h-7') }}</span>
+          </button>
+        {% endif %}
+      </div>
+
+      {% if (link.children ?? false) %}
+        <ul x-cloak x-show="expanded" x-collapse class="bg-[rgba(0,0,0,0.5)] p-2 pl-6 space-y-2 text-sm">
+          {% for child in link.children %}
+            {% set childUrl      = (child.url|default(''))|trim('/') %}
+            {% set fullChildUrl  = (linkUrl ? (linkUrl ~ '/' ~ childUrl) : childUrl)|trim('/') %}
+            {% set fullChildPath = '/' ~ fullChildUrl %}
+
+            {# Highlight Shipping child by last segment #}
+            {% set isPositionalActive = (lastSeg == 'deliveries' and loop.index == 1)
+                                        or (lastSeg == 'line-haul-and-delivery' and loop.index == 2) %}
+
+            <li class="hover:{{ bg_hover_color }} {{ isPositionalActive ? 'bg-green-700' : '' }}">
+              <a href="{{ url(fullChildUrl) }}"
+                 class="{{ (fullChildPath == requestPath) ? lnk_cls_active : lnk_cls }}">
+                {{- child.title -}}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

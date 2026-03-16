@@ -1,0 +1,5 @@
+{% set time = (time is defined) ? time|time('short') : '' %}
+<div class="relative">
+	<input type="text" class="!w-32 !py-1.5" data-timepicker name="{{fieldname}}" value="{{time}}">
+	<span class="absolute right-0 top-0 bottom-0 flex items-center pr-2 pointer-events-none">{{inlineSvg('clock','h-5')}}</span>
+</div>

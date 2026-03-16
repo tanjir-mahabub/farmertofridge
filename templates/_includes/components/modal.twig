@@ -1,0 +1,8 @@
+
+<div x-cloak id="{{id}}" tabindex="-1" x-data="modal" x-bind:class="is_open ? '' : 'hidden'" class="modal fixed top-0 left-0 right-0 flex justify-center items-center w-full overflow-hidden md:inset-0 h-full max-h-full bg-gray-900 bg-opacity-50">
+    <div class="relative overflow-hidden bg-white rounded-lg shadow w-full max-h-full {{width}}">
+        {% block content %}
+            
+        {% endblock %}
+    </div>
+</div>

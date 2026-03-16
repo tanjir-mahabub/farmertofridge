@@ -1,0 +1,15 @@
+{% extends "_campaign/_layout.twig" %}
+
+{% block email_content %}
+
+{# Set default contact when none is given, for testing email in preview #}
+
+{% if contact.id == null %}
+    {% set contact = craft.campaign.contacts.email('farmertofridge.g2mff@passmail.net').one() %}
+{% endif %}
+
+<mj-text align="center" font-size="28px" font-weight="700" padding-bottom="20px">{{ campaign.title }}</mj-text>
+
+{{include(template_from_string(campaign.campaignContent|raw))}}
+
+{% endblock %}

@@ -1,0 +1,151 @@
+{% requireLogin %}
+
+{# Check that user is either a vendor or admin #}
+{% if not isVendor() and not currentUser.admin %}
+	{% redirect "login/redirect" %}
+{% endif %}
+
+{% set current_url = craft.app.request.url|split('?')[0]|trim('/') %}
+
+{# set 'vendor' variable for all vendor twigs #}
+{% set vendor = getVendor() %}
+
+{% set page_title = page_title ?? null %}
+
+{# set wizard mode #}
+{% set wizard_mode = craft.app.getSession().get("wizard") ?? false %}
+
+{# if in wizard mode, check page is valid #}
+{% if wizard_mode %}
+	{% include '_vendor/dashboard/setup_wizard/_page_check.twig' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}" data-theme="light">
+	<head>
+		{% include '_includes/_head.twig' %}
+		<style>[x-cloak]{display:none !important}</style>
+		<!-- Include SweetAlert CSS -->
+		<link
+		href="https://cdn.jsdelivr.net/npm/sweetalert2@11.17.2/dist/sweetalert2.min.css" rel="stylesheet">
+
+		<!-- Include SweetAlert JS -->
+		<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.17.2/dist/sweetalert2.all.min.js"></script>
+	</head>
+	<body class="flex flex-col min-h-screen ltr vendor-admin">
+		<div x-data class="flex overflow-hidden relative w-screen h-screen">
+			{% if (currentUser.admin or (vendor != false)) %}
+				{% embed '_vendor/_includes/_sidebar.twig' with {sidebar_id: 'dashboard_sidebar', always_hidden: wizard_mode} %}
+					{% block sidebar_content %}
+						<div class="bg-green-800 min-h-full max-w-[300px]">
+							<div class="bg-green-900 p-4 text-white relative h-[72px] overflow-hidden max-w-full flex items-center">
+								<a href="{{ siteUrl() }}v/" class="absolute w-full min-w-[100px] max-w-[calc(100%-2rem)] lg:max-w-[100px] group-hover/sidebar:lg:max-w-[calc(100%-2rem)] transition-all duration-500">
+									{% include "_includes/f2f_logo_horizontal.svg" %}
+								</a>
+							</div>
+
+							{% if currentUser.admin %}
+								{% set businesses = craft.entries().section('businesses').status(null).orderBy('title ASC') %}
+							{% else %}
+								{% set businesses = craft.entries().section('businesses').vendorId(vendor.id ?? -1).status(null).orderBy('title ASC') %}
+							{% endif %}
+
+							{% set links = [
+    {
+        title: 'Home',
+        url: 'v/home',
+        icon: 'home'
+    },
+    {
+        title: 'Orders',
+        url: 'v/orders',
+        icon: 'order',
+		
+    },
+
+    {
+        title: 'Farms',
+        url: 'v/farms',
+        icon: 'farm',
+        children: businesses.type('farm').all()|map(b => {
+            title: b.title,
+            url: b.id,
+        }),
+    },
+    {
+        title: 'Butchers',
+        url: 'v/butchers',
+        icon: 'butcher',
+        children: businesses.type('butcher').all()|map(b => {
+            title: b.title,
+            url: b.id,
+        }),
+    },
+    {
+        title: 'Shipping',
+        url: 'v/shipping',
+        icon: 'truck'
+    },
+	
+    {
+        title: 'Settings',
+        url: 'v/settings',
+        icon: 'cog-6-tooth'
+    },
+    {
+        title: 'Logout',
+        url: 'logout',
+        icon: 'arrow-right-on-rectangle'
+    }
+] %}
+
+							{# Debug output - check exact value #}
+
+
+							{# Normalize comparison #}
+							{% set allowedEmails = ['orders@twocreeksbeef.com.au', 'moo@halfacow.farm'] %}
+							{% set currentEmail = currentUser.email|trim|lower %}
+
+
+						{% include '_vendor/_includes/_menu_vertical.twig' with { 
+					links: links, 
+					icon_shrink: true,
+					bg_color: 'bg-green-700',
+					bg_active_color: 'bg-gray-700',
+				} %}
+
+					</div>
+				{% endblock %}
+			{% endembed %}
+			{% endif %}
+				<div id="dashboard_main" class="flex flex-col w-full h-full grow"> <div id="dashboard_main_header" class="flex w-full">
+					<button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="hidden p-2 leading-none text-white bg-green-800">{{inlineSvg('bars-3','h-6')}}</button>
+					{% block dashboard_header %}{% endblock %}
+				</div>
+				<div id="dashboard_content" class="overflow-auto bg-gray-100 bgrelative grow"> {% block dashboard_content %}{% endblock %}
+					</div>
+				</div>
+				{% if wizard_mode %}
+					<div id="wizard_helper" class="absolute right-1 bottom-1 z-10 p-2 bg-white rounded-lg border border-gray-300 shadow-lg">
+						<a class="btn-light" href="{{siteUrl('v/wizard/skip')}}">Skip Wizard (not recommended)</a>
+					</div>
+				{% endif %}
+			</div>
+
+			{% include '_includes/_scripts.twig' %}
+
+		</body>
+	</html>
+    {# {
+        title: 'Products',
+        url: 'v/products',
+        icon: 'shopping-bag'
+    }, #}
+
+	{# children: [
+			{
+				title: 'Invoice',
+				url: 'v/invoice',
+				icon: 'document-text'
+			}
+		] #}

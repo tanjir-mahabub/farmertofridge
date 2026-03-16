@@ -1,0 +1,1245 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Our Partners" %}
+
+{% block body_content %}
+
+<style>
+
+/* Alpine.js cloak to prevent flash of unstyled content */
+[x-cloak] { display: none !important; }
+
+/* Modern overlay with backdrop blur - these styles will be moved to components.css */
+.overlay {
+  height: 100%;
+  width: 100%;
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  transition: all 0.3s ease;
+}
+
+.overlay h1, .overlay h2, .overlay h3 {
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.overlay .hm {
+  display: block;
+}
+
+/* Suggestion cards */
+.location-suggestion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #374151;
+  background-color: rgba(17, 24, 39, 0.7);
+  color: #f9fafb;
+  transition: all 0.2s ease;
+}
+
+.location-suggestion:hover {
+  border-color: #10b981;
+  background-color: rgba(17, 24, 39, 0.9);
+  transform: translateY(-1px);
+}
+
+.location-suggestion .match {
+  color: #34d399;
+  font-weight: 600;
+}
+
+/* The modal content */
+.overlay-content {
+  position: relative;
+  width: 90%;
+  max-width: 550px;
+  text-align: left;
+  margin: 0 auto;
+  color: #ffffff;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: rgba(24, 24, 24, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  padding: 28px;
+  animation: modalFadeIn 0.4s ease-out;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; transform: translateY(-60%); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+
+@media (max-width: 640px) {
+  .overlay-content {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    transform: none;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+}
+
+/* Product grid improvements */
+.product-card {
+  transition: all 0.3s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.product-image {
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+
+/* Location suggestions scrollable area */
+#location-suggestions {
+  transition: all 0.3s ease;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 16px;
+}
+
+@media (max-width: 768px) {
+  #location-suggestions {
+    padding-right: 30px;
+  }
+}
+
+#location-suggestions::-webkit-scrollbar {
+  width: 6px;
+}
+
+#location-suggestions::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+#location-suggestions::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.5);
+  border-radius: 10px;
+}
+
+#location-suggestions::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.8);
+}
+</style>
+{# {{ dump(craft.app.request.queryParams) }} #}
+  {% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+
+
+
+
+<!-- Modal for location -->
+<!-- Leaflet CSS for map picker -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+<div id="overlayId" class="overlay" x-data="{
+   loading: false,
+  selectedSuburb: '',
+  error: '',
+  showMap: false,
+  mapLoading: false,
+  init() {
+
+  const userDefaultLocation = window.craftUserDefaultLocation; 
+
+  if (userDefaultLocation) {
+    this.selectedSuburb = userDefaultLocation;
+    const input = document.getElementById('location-input');
+    if (input) {
+      input.value = userDefaultLocation;
+    }
+    return; 
+  }
+
+  
+  const savedLocation = getSavedLocation();
+  if (savedLocation && savedLocation.display) {
+    this.selectedSuburb = savedLocation.display;
+    const input = document.getElementById('location-input');
+    if (input) {
+      input.value = savedLocation.display;
+    }
+  }
+},
+  submitLocation() {
+    const currentValue = (this.selectedSuburb || '').trim();
+    if (!currentValue || !currentValue.includes(',')) {
+      this.error = 'Please select a location from the suggestions.';
+      return;
+    }
+    const [suburb, postcode] = currentValue.split(',').map(p => p.trim());
+    if (!suburb || !postcode) {
+      this.error = 'Please select a location from the suggestions.';
+      return;
+    }
+    applyLocationValue(suburb, postcode, this);
+  }
+}">
+  <div class="overlay-content">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-white">Choose your delivery location</h1>
+      {# <button type="button" class="text-2xl font-bold text-white transition-colors hover:text-green-300" onclick="closeThing()" aria-label="Close">
+        {{inlineSvg('x-mark','h-6 w-6')}}
+      </button> #}
+    </div>
+    
+    <div class="p-5 mb-8 bg-gray-800 bg-opacity-50 rounded-lg border border-gray-700">
+      <div class="flex items-start">
+        {{inlineSvg('information-circle','h-6 w-6 mr-2 text-blue-400 flex-shrink-0 mt-0.5')}}
+        <p class="text-sm text-blue-200">
+          Enter your suburb and postcode to see farms that have products available for delivery to your area. Only farms with available products will be shown. For example: "Maylands, 6051"
+        </p>
+      </div>
+    </div>
+
+
+    <form @submit.prevent="submitLocation" class="space-y-5">
+      <div>
+        <label for="location-input" class="block mb-2 text-sm font-medium text-gray-300">Suburb and Postcode</label>
+
+        <div class="relative">
+          {% include '_includes/components/autocomplete_input.twig' with {
+            fieldname: 'location-input',
+            id: 'location-input',
+            placeholder: 'e.g. Maylands, 6051',
+            class: 'bg-gray-800 border border-gray-600 text-white rounded-lg p-4 w-full pr-12 focus:ring-green-500 focus:border-green-500 placeholder-gray-500',
+            showIcon: false
+          } %}
+
+          <!-- Loader animation -->
+          <div x-show="loading" class="absolute right-3 top-1/2 -translate-y-1/2">
+            <svg class="w-6 h-6 text-green-500 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </div>
+        </div>
+
+        {# <a href="#"
+          @click.prevent="showMap = !showMap; if(showMap) { document.getElementById('location-suggestions').style.display = 'none'; document.getElementById('location-error-message').style.display = 'none'; document.getElementById('location-instructions').style.display = 'none'; $nextTick(() => { if (window.locationMap) window.locationMap.invalidateSize(); else if (window.initLocationMap) window.initLocationMap(); }); } else { document.getElementById('location-suggestions').style.display = ''; document.getElementById('location-error-message').style.display = ''; document.getElementById('location-instructions').style.display = ''; }"
+          class="inline-flex items-center mt-4 text-sm text-green-400 transition-colors hover:text-green-300 cursor-pointer">
+          <svg class="mr-1 w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498 4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 0 0-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0Z" />
+          </svg>
+          <span x-text="showMap ? 'Hide map' : 'Set location on map'"></span>
+        </a> #}
+        
+        <p id="location-error-message" x-show="error" x-text="error" class="mt-2 text-sm text-red-400"></p>
+        <div id="location-suggestions" class="mt-3 space-y-2"></div>
+        <p id="location-no-results" class="hidden mt-2 text-sm text-gray-400">No results, please check spelling and try again.</p>
+        <p id="location-instructions" class="mt-2 text-xs text-gray-400">Tip: click a suggestion to set your location.</p>
+      </div>
+    </form>
+
+    {% if currentUser %}
+      {% set userAddresses = currentUser.addresses %}
+      {% if userAddresses|length > 0 %}
+        {# Get default address IDs from database #}
+        {% set defaultAddressIds = [] %}
+        {% set defaultRows = craft.app.db.createCommand(
+          'SELECT id FROM addresses WHERE ownerId = :uid AND isDefault = 1',
+          {':uid': currentUser.id}
+        ).queryAll() %}
+        {% for row in defaultRows %}
+          {% set defaultAddressIds = defaultAddressIds|merge([row.id]) %}
+        {% endfor %}
+
+        <!-- Saved Addresses Section -->
+        <div class="mt-6">
+          <h3 class="mb-3 text-sm font-medium text-gray-300">Or select from your saved addresses</h3>
+          <div class="grid  mt-2 grid-cols-1 gap-3 sm:grid-cols-2">
+            {% for address in userAddresses %}
+              {% set locationString = (address.locality ?? '') ~ ', ' ~ (address.postalCode ?? '') %}
+              {% set isDefault = address.id in defaultAddressIds %}
+              <button type="button"
+                @click="
+                  selectedSuburb = '{{ locationString|e('js') }}';
+                  document.getElementById('location-input').value = '{{ locationString|e('js') }}';
+                  loading = true;
+                  $nextTick(() => submitLocation());
+                "
+                class="p-4 text-left bg-gray-800 hover:bg-gray-700 rounded-lg border {{ isDefault ? 'border-green-500' : 'border-gray-600' }} hover:border-green-500 transition-all group relative">
+                {% if isDefault %}
+                  <span class="absolute top-2 right-2 px-2 py-0.5 text-xs font-medium text-green-400 bg-green-900 bg-opacity-50 rounded-full border border-green-600">
+                    Default
+                  </span>
+                {% endif %}
+                <div class="flex items-start">
+                  <div class="flex-shrink-0 mt-0.5">
+                    <svg class="w-5 h-5 {{ isDefault ? 'text-green-400' : 'text-gray-400' }} group-hover:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                    </svg>
+                  </div>
+                  <div class="ml-3 pr-4">
+                    {% if address.title %}
+                      <p class="text-sm font-medium text-white">{{ address.title }}</p>
+                    {% endif %}
+                    <p class="text-sm text-gray-300">
+                      {{ address.addressLine1 }}
+                      {% if address.addressLine2 %}, {{ address.addressLine2 }}{% endif %}
+                    </p>
+                    <p class="text-sm text-gray-400">
+                      {{ address.locality ?? '' }}{% if address.administrativeArea %}, {{ address.administrativeArea }}{% endif %} {{ address.postalCode ?? '' }}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <!-- Map Section (shown when button clicked) -->
+    <div x-show="showMap" x-cloak class="mt-5">
+      <div class="p-3 mb-3 text-sm text-blue-200 bg-gray-800 bg-opacity-50 rounded-lg border border-gray-700">
+        Click or tap on the map to select your delivery location
+      </div>
+
+      <!-- Map Container -->
+      <div id="location-map" class="mb-4 w-full h-64 rounded-lg border border-gray-600 sm:h-72" style="z-index: 1;"></div>
+
+      <!-- Selected Location Display -->
+      <div id="map-selected-location" class="hidden p-4 mb-4 bg-green-900 bg-opacity-50 rounded-lg border border-green-700">
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-xs text-green-300">Selected Location:</p>
+            <p id="map-location-text" class="font-medium text-white"></p>
+          </div>
+          <button type="button" id="map-confirm-btn" class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg transition-colors hover:bg-green-700">
+            Confirm Location
+          </button>
+        </div>
+      </div>
+
+      <p x-show="mapLoading" class="text-sm text-center text-gray-400">
+        <svg class="inline mr-2 w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        Finding location...
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS for map picker -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// Map picker initialization
+(function() {
+  let map = null;
+  let marker = null;
+  let mapInitialized = false;
+
+  function initMap() {
+    if (mapInitialized) return;
+    const mapContainer = document.getElementById('location-map');
+    if (!mapContainer || mapContainer.offsetParent === null) return; // Not visible yet
+
+    // Center on Australia
+    map = L.map('location-map', {
+      worldCopyJump: true,
+      minZoom: 3
+    }).setView([-25.2744, 133.7751], 4);
+    window.locationMap = map;
+
+    // Add OpenStreetMap tiles (free)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Try to get user's approximate location for better initial view
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          map.setView([position.coords.latitude, position.coords.longitude], 12);
+        },
+        () => {
+          // If denied, center on Perth as default
+          map.setView([-31.9505, 115.8605], 10);
+        },
+        { timeout: 5000, maximumAge: 300000 }
+      );
+    } else {
+      // Default to Perth
+      map.setView([-31.9505, 115.8605], 10);
+    }
+
+    // Click handler for map
+    map.on('click', async function(e) {
+      // Get raw coordinates and normalize them
+      let lat = e.latlng.lat;
+      let lng = e.latlng.lng;
+
+      // Normalize longitude to -180 to 180 range (fixes world wrap issue)
+      lng = ((lng + 180) % 360 + 360) % 360 - 180;
+
+      // Update or create marker with normalized coordinates
+      const markerLatLng = L.latLng(lat, lng);
+      if (marker) {
+        marker.setLatLng(markerLatLng);
+      } else {
+        marker = L.marker(markerLatLng, {
+          icon: L.divIcon({
+            className: 'custom-marker',
+            html: '<div style="background-color: #10b981; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          })
+        }).addTo(map);
+      }
+
+      // Show loading state
+      const overlay = document.getElementById('overlayId');
+      const scope = window.Alpine ? Alpine.$data(overlay) : null;
+      if (scope) {
+        scope.mapLoading = true;
+        scope.error = '';
+      }
+
+      try {
+        // Reverse geocode using Nominatim (free)
+        const geocodeUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        const response = await fetch(geocodeUrl, {
+          headers: { 'Accept-Language': 'en' }
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+          throw new Error(data.error);
+        }
+
+        const addr = data.address || {};
+
+        const suburb = addr.suburb || addr.neighbourhood || addr.town || addr.city || addr.village || addr.hamlet || '';
+        const postcode = addr.postcode || '';
+
+        if (!suburb || !postcode) {
+          if (scope) scope.error = 'Could not determine suburb/postcode for this location. Please try clicking on a more specific area.';
+          document.getElementById('map-selected-location').classList.add('hidden');
+          return;
+        }
+
+        const locationString = `${suburb}, ${postcode}`;
+
+        // Show selected location
+        document.getElementById('map-location-text').textContent = locationString;
+        document.getElementById('map-selected-location').classList.remove('hidden');
+
+        // Store for confirmation
+        window.pendingMapLocation = { suburb, postcode, display: locationString };
+
+      } catch (err) {
+        if (scope) scope.error = 'Unable to determine location. Please try again.';
+      } finally {
+        if (scope) scope.mapLoading = false;
+      }
+    });
+
+    mapInitialized = true;
+  }
+
+  // Confirm button handler
+  document.addEventListener('click', function(e) {
+    if (e.target.id === 'map-confirm-btn' || e.target.closest('#map-confirm-btn')) {
+      if (window.pendingMapLocation) {
+        const loc = window.pendingMapLocation;
+        lastSelectedSuggestion = loc.display;
+        applyLocationValue(loc.suburb, loc.postcode, getOverlayScope());
+      }
+    }
+  });
+
+  // Initialize map when modal opens
+  // Expose initMap to window so button can call it
+  window.initLocationMap = function() {
+    setTimeout(initMap, 100);
+  };
+
+  // Also init on DOMContentLoaded if modal is already visible
+  document.addEventListener('DOMContentLoaded', function() {
+    const overlay = document.getElementById('overlayId');
+    if (overlay && overlay.style.display === 'block') {
+      setTimeout(initMap, 100);
+    }
+  });
+})();
+</script>
+
+{% if currentUser %}
+  {% set defaultAddress = craft.app.db.createCommand(
+      'SELECT * FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE user_id = :uid AND isDefault = 1 LIMIT 1',
+      {':uid': currentUser.id}
+  ).queryOne() 
+
+  %}
+{# {{dump(defaultAddress)}} #}
+  {% if defaultAddress and defaultAddress.locality and defaultAddress.postalCode %}
+    <script>
+      window.craftUserDefaultLocation = "{{ defaultAddress.locality }}, {{ defaultAddress.postalCode }}";
+
+    </script>
+  {% endif %}
+{% endif %}
+
+
+
+
+
+<!-- Hero Section -->
+<div class="overflow-hidden relative w-full bg-gradient-to-r from-green-800 to-green-600">
+  <div class="overflow-hidden absolute inset-0">
+    <img src="{{ siteUrl('assets/images/products-hero-bg.jpg') }}" alt="Farm and business partners" class="object-cover w-full h-full opacity-20">
+    <div class="absolute inset-0 bg-gradient-to-r from-green-900/90 to-green-700/70"></div>
+  </div>
+  
+  <div class="relative px-4 py-12 mx-auto max-w-7xl sm:px-6 sm:py-16 lg:py-24 lg:px-8">
+    <div class="max-w-3xl">
+      <h1 class="mb-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
+        Our Farmers
+      </h1>
+      <p class="mt-4 max-w-2xl text-xl text-green-50">
+        Meet the dedicated farmers, butchers, processors and other partners who make our farm-to-table ecosystem possible. Discover their stories and commitment to quality.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Partners Section -->
+<div class="px-4 py-16 mx-auto max-w-7xl sm:px-6 lg:px-8">
+  <!-- Filter Section -->
+  <div class="flex flex-col gap-4 justify-between items-start mb-12 sm:flex-row sm:items-center">
+ 
+    
+    {# <div class="flex flex-wrap gap-2">
+      {% set typeFilter = craft.app.request.getQueryParam('type')|default('') %}
+      
+      <a href="{{ siteUrl('businesses') }}" class="px-4 py-2 {% if typeFilter == '' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == '' %}bg-green-800{% else %}bg-green-50{% endif %} transition">All</a>
+      <a href="{{ siteUrl('businesses') }}?type=farm" class="px-4 py-2 {% if typeFilter == 'farm' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'farm' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Farms</a>
+      <a href="{{ siteUrl('businesses') }}?type=butcher" class="px-4 py-2 {% if typeFilter == 'butcher' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'butcher' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Butchers</a>
+      <a href="{{ siteUrl('businesses') }}?type=abattoir" class="px-4 py-2 {% if typeFilter == 'abattoir' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'abattoir' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Abattoirs</a>
+      <a href="{{ siteUrl('businesses') }}?type=processor" class="px-4 py-2 {% if typeFilter == 'processor' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'processor' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Processors</a>
+    </div> #}
+  </div>
+
+  <!-- Business Cards -->
+<!-- Business Cards -->
+<div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+  {% set typeFilter = craft.app.request.getQueryParam('type') %}
+  
+  {% if typeFilter %}
+    {% set businesses = craft.entries()
+      .section('businesses')
+      .type(typeFilter)
+      .orderBy('title asc')
+      .all() %}
+  {% else %}
+    {% set businesses = craft.entries()
+      .section('businesses')
+      .orderBy('title asc')
+      .all() %}
+  {% endif %}
+
+  {% set hasLocationFilter = location|length >= 2 %}
+  {% set filteredBusinesses = [] %}
+  {% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+  {% set suburb = location[0] ?? '' %}
+  {% set postcode = location[1] ?? '' %}
+  
+  {# Optimization: Get all deliverable products in ONE query instead of N queries #}
+  {% if hasLocationFilter %}
+    {# Get all products that can be delivered to the location #}
+    {% set deliverableProducts = productsQuery({
+      suburb: suburb,
+      postcode: postcode,
+      productOwner: 'farm',
+      requireStock: true
+    }).all() %}
+    
+    {# Extract unique farm IDs from products - use a simple array #}
+    {% set farmIdsWithProducts = [] %}
+    {% for product in deliverableProducts %}
+      {% set farm = product.farmId.one() %}
+      {% if farm %}
+        {% set farmId = farm.id %}
+        {% set alreadyAdded = false %}
+        {% for existingId in farmIdsWithProducts %}
+          {% if existingId == farmId %}
+            {% set alreadyAdded = true %}
+          {% endif %}
+        {% endfor %}
+        {% if not alreadyAdded %}
+          {% set farmIdsWithProducts = farmIdsWithProducts|merge([farmId]) %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+    
+    {# Filter businesses to only those with deliverable products #}
+    {% for business in businesses %}
+      {% set businessHasProducts = false %}
+      {% for farmId in farmIdsWithProducts %}
+        {% if farmId == business.id %}
+          {% set businessHasProducts = true %}
+        {% endif %}
+      {% endfor %}
+      {% if businessHasProducts %}
+        {% set filteredBusinesses = filteredBusinesses|merge([business]) %}
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    {# No location filter - show all businesses #}
+    {% set filteredBusinesses = businesses %}
+  {% endif %}
+  {% set locationDisplay = hasLocationFilter ? (location[0]|title ~ ', ' ~ location[1]) : null %}
+
+  {% if hasLocationFilter and filteredBusinesses|length > 0 %}
+  <div class="col-span-1 md:col-span-2 lg:col-span-3">
+    <div class="flex justify-between items-center p-4 text-green-900 bg-green-50 rounded-md border">
+      <div class="flex gap-2 items-center">
+        {{ inlineSvg('map-pin','h-5 w-5 text-green-700') }}
+        <span>Delivering to <strong>{{ locationDisplay }}</strong></span>
+      </div>
+      <a href="{{ siteUrl('farms') }}?type=farm"
+         class="px-3 py-2 text-sm font-medium text-white bg-green-600 rounded-md hover:bg-green-700">
+        Change location
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+  {# Pre-fetch ratings for all businesses in one query #}
+  {% set ratingRows = craft.app.db.createCommand(
+    "SELECT farmId, AVG(ratingOverall) as avg, COUNT(*) as total, AVG(ratingQuality) as avgQuality, AVG(ratingShipping) as avgShipping FROM farm_reviews WHERE status = 'approved' AND isPublic = 1 GROUP BY farmId"
+  ).queryAll() %}
+  {% set ratingsMap = {} %}
+  {% for row in ratingRows %}
+    {% set ratingsMap = ratingsMap|merge({ ('f' ~ row['farmId']): { avg: row['avg'], total: row['total'], quality: row['avgQuality'], shipping: row['avgShipping'] } }) %}
+  {% endfor %}
+
+  {% if filteredBusinesses|length > 0 %}
+    {% for business in filteredBusinesses %}
+      {% set typeHandle = business.type.handle %}
+      {% set typeBg = typeHandle == 'butcher' ? 'bg-red-600' : (typeHandle == 'abattoir' ? 'bg-orange-600' : 'bg-green-600') %}
+
+      <a href="{{ business.url }}" class="group flex flex-col overflow-hidden bg-white rounded-lg shadow transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
+        {# Image / Logo #}
+        <div class="relative h-48 bg-gray-100 flex-shrink-0">
+          {% if business.businessLogo is not empty and business.businessLogo.one() %}
+            <img
+              src="{{ business.businessLogo.one().getUrl('medium') }}"
+              alt="{{ business.title }}"
+              class="object-cover w-full h-full"
+            >
+          {% else %}
+            <div class="flex flex-col justify-center items-center h-full gap-2 text-gray-300">
+              {{ inlineSvg('photograph', 'h-12 w-12') }}
+            </div>
+          {% endif %}
+          {# Type badge #}
+          <span class="absolute top-3 left-3 px-2.5 py-1 text-xs font-semibold rounded-full text-white capitalize {{ typeBg }}">
+            {{ typeHandle }}
+          </span>
+        </div>
+
+        {# Card body #}
+        <div class="flex flex-col flex-1 p-5">
+          <h3 class="text-lg font-bold text-gray-900 leading-snug mb-1 group-hover:text-green-700 transition-colors">{{ business.title }}</h3>
+
+          {% if business.location and (business.location.city or business.location.state) %}
+            <p class="flex items-center text-sm text-gray-500 mb-3">
+              {{ inlineSvg('map-pin', 'h-3.5 w-3.5 mr-1 flex-shrink-0 text-gray-400') }}
+              {{ business.location.city ?? '' }}{% if business.location.state %}, {{ business.location.state }}{% endif %}
+            </p>
+          {% endif %}
+
+          {# Animal type badges from single farm page #}
+          {% set produceLabels = { cow: 'Beef', sheep: 'Lamb', pig: 'Pork', goat: 'Goat', chicken: 'Chicken' } %}
+          {% set animalOptions = business.animalCategoriesMulti ?? [] %}
+          {% if animalOptions|length %}
+            <div class="flex flex-wrap gap-1.5 mb-3">
+              {% for option in animalOptions %}
+                {% if produceLabels[option.value] is defined %}
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-medium border border-green-200">
+                    <img src="{{ siteUrl }}webassets/{{ produceLabels[option.value]|lower }}.svg" alt="" class="w-3.5 h-3.5">
+                    {{ produceLabels[option.value] }}
+                  </span>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {# Quality & Shipping sub-ratings #}
+          {% set bizRatingEarly = ratingsMap['f' ~ business.id] ?? null %}
+          {% if bizRatingEarly and bizRatingEarly.total > 0 and (bizRatingEarly.quality or bizRatingEarly.shipping) %}
+            <div class="flex gap-3 mb-3">
+              {% if bizRatingEarly.quality %}
+                <div class="flex items-center gap-1.5 text-xs text-gray-500">
+                  <svg class="h-3.5 w-3.5 text-amber-400 fill-amber-400 flex-shrink-0" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <span class="font-medium text-gray-700">{{ bizRatingEarly.quality|round(1) }}</span>
+                  <span class="text-gray-400">Quality</span>
+                </div>
+              {% endif %}
+              {% if bizRatingEarly.shipping %}
+                <div class="flex items-center gap-1.5 text-xs text-gray-500">
+                  <svg class="h-3.5 w-3.5 text-blue-400 fill-blue-400 flex-shrink-0" viewBox="0 0 20 20"><path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/><path d="M3 4a1 1 0 00-1 1v1h14V5a1 1 0 00-1-1H3zM2 7v6a1 1 0 001 1h.536A2.502 2.502 0 018 13a2.5 2.5 0 012 1h2a2.5 2.5 0 012-1 2.502 2.502 0 012.464 1H17a1 1 0 001-1V7H2z"/></svg>
+                  <span class="font-medium text-gray-700">{{ bizRatingEarly.shipping|round(1) }}</span>
+                  <span class="text-gray-400">Shipping</span>
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          {% if business.shortDescription %}
+            <p class="text-sm text-gray-600 leading-relaxed flex-1">{{ business.shortDescription|striptags|slice(0, 110) }}{% if business.shortDescription|striptags|length > 110 %}…{% endif %}</p>
+          {% endif %}
+
+          {# Rating + product count footer #}
+          {% set bizRating = bizRatingEarly %}
+          {% set productCount = productsQuery({farmId: business.id, productOwner: 'farm'}).count() %}
+
+          <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm font-semibold text-green-700 group-hover:underline whitespace-nowrap">View products</span>
+              {{ inlineSvg('arrow-right', 'h-4 w-4 text-green-600 group-hover:translate-x-1 transition-transform flex-shrink-0') }}
+            </div>
+            <div class="flex items-center gap-3 flex-shrink-0">
+              {# Product count #}
+              {% if productCount > 0 %}
+                <span class="inline-flex items-center gap-1 text-xs text-gray-500">
+                  {{ inlineSvg('shopping-bag', 'h-3.5 w-3.5 text-gray-400') }}
+                  {{ productCount }} product{{ productCount != 1 ? 's' }}
+                </span>
+              {% endif %}
+              {# Star rating #}
+              {% if bizRating and bizRating.total > 0 %}
+                {% set avgRounded = bizRating.avg|round(1) %}
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+                  <svg class="h-3.5 w-3.5 fill-amber-400" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  {{ avgRounded }} <span class="text-gray-400 font-normal">({{ bizRating.total }})</span>
+                </span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </a>
+    {% endfor %}
+  {% else %}
+    <div class="col-span-1 md:col-span-2 lg:col-span-3">
+      <div class="p-8 text-center bg-white rounded-md border">
+        <div class="mb-4 text-gray-400">
+          {{ inlineSvg('information-circle', 'h-16 w-16 mx-auto') }}
+        </div>
+        <h3 class="mb-2 text-xl font-semibold text-gray-800">
+          {% if hasLocationFilter %}
+         No farms with available products for your location
+          {% else %}
+            No Farmers found
+          {% endif %}
+        </h3>
+        <p class="mb-6 text-gray-600">
+          {% if hasLocationFilter %}
+           We only show farms that have products available for delivery to {{ suburb|title }}, {{ postcode }}. Try searching for a different location.
+          {% else %}
+            We couldn't find any farmers matching your filter criteria.
+          {% endif %}
+        </p>
+        <div class="space-y-3">
+          <button type="button" onclick="resetAndChooseLocation()" class="inline-flex items-center btn-green">
+            {{ inlineSvg('map-pin', 'h-4 w-4 mr-2') }}
+            Change Location
+          </button>
+       
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+
+
+
+
+
+<script>
+  // Utility functions for location handling
+function getSavedLocation() {
+  const locationString = localStorage.getItem('ftf_location_farmer');
+  let effectiveLocation = locationString;
+  // Fallback: sync from shop page's ftf_location cookie
+  if (!effectiveLocation) {
+    const raw = document.cookie.split('; ').find(r => r.startsWith('ftf_location='));
+    if (raw) {
+      const cookieVal = decodeURIComponent(raw.split('=')[1]);
+      if (cookieVal && cookieVal !== 'cleared' && cookieVal !== 'skipped' && cookieVal.includes(',')) {
+        const [cs, cp] = cookieVal.split(',').map(s => s.trim());
+        if (cs && cp) {
+          effectiveLocation = JSON.stringify({ suburb: cs, postcode: cp, display: `${cs}, ${cp}`, timestamp: Date.now() });
+          localStorage.setItem('ftf_location_farmer', effectiveLocation);
+        }
+      }
+    }
+  }
+  if (!effectiveLocation) {
+    const deliveryLocation = localStorage.getItem('deliveryLocation');
+    if (deliveryLocation) {
+      try {
+        const d = JSON.parse(deliveryLocation);
+        if (d && (d.suburb || d.postcode)) {
+          effectiveLocation = JSON.stringify({
+            suburb: d.suburb || '',
+            postcode: d.postcode || '',
+            display: d.display || `${d.suburb || ''}, ${d.postcode || ''}`.trim(),
+          });
+          localStorage.setItem('ftf_location_farmer', effectiveLocation);
+        }
+      } catch (e) {
+        console.warn('Error parsing deliveryLocation:', e);
+      }
+    }
+  }
+  if (!effectiveLocation) return null;
+  
+  // Handle both string and object formats
+  try {
+    // Try to parse as JSON first (if stored as an object)
+    const locationData = typeof effectiveLocation === 'string' && effectiveLocation.trim().startsWith('{') 
+      ? JSON.parse(effectiveLocation) 
+      : effectiveLocation;
+
+    // If it's a string (e.g., "avon, 5501")
+    if (typeof locationData === 'string') {
+      const [suburb, postcode] = locationData.split(',').map(part => part.trim());
+      return {
+        suburb: suburb || '',
+        postcode: postcode || '',
+        display: locationData // Optional: You can also use `${suburb}, ${postcode}`
+      };
+    }
+
+    // If it was stored as an object originally
+    return {
+      suburb: locationData.suburb || '',
+      postcode: locationData.postcode || '',
+      display: locationData.display || `${locationData.suburb}, ${locationData.postcode}`
+    };
+  } catch (e) {
+    console.error('Error parsing saved location:', e);
+    return null;
+  }
+}
+
+
+  function saveLocation(suburb, postcode) {
+    const locationData = {
+      suburb: suburb.trim(),
+      postcode: postcode.trim(),
+      display: `${suburb.trim()}, ${postcode.trim()}`,
+      timestamp: new Date().getTime()
+    };
+    localStorage.setItem('ftf_location_farmer', JSON.stringify(locationData));
+    // Also sync to shop page cookie so both pages share the same location
+    const cookieVal = encodeURIComponent(`${suburb.trim()},${postcode.trim()}`);
+    document.cookie = `ftf_location=${cookieVal}; path=/; max-age=2592000; SameSite=Lax`;
+    console.log('Location saved:', locationData); // Debug log
+    return locationData;
+  }
+
+  function clearLocation() {
+    localStorage.removeItem('ftf_location_farmer');
+    console.log('Location cleared'); // Debug log
+    window.location.href = '{{ url('shop') }}';
+  }
+
+  function resetAndChooseLocation() {
+    // Clear the saved location from localStorage
+    localStorage.removeItem('ftf_location_farmer');
+    console.log('Location reset'); // Debug log
+
+    // Remove location parameter from URL without redirecting
+    const url = new URL(window.location.href);
+    url.searchParams.delete('l');
+    window.history.replaceState({}, '', url.toString());
+
+    // Open the location selection modal
+    openThing();
+  }
+
+  // Overlay functions
+ function openThing() {
+  const overlay = document.getElementById("overlayId");
+  if (overlay) {
+    overlay.style.display = "block";
+    
+    const savedLocation = getSavedLocation();
+    const input = document.getElementById('location-input');
+    
+    if (savedLocation && input) {
+      input.value = savedLocation.display;
+    }
+    
+    if (window.Alpine) {
+      const scope = Alpine.$data(overlay);
+      if (scope) {
+        scope.selectedSuburb = savedLocation ? savedLocation.display : '';
+      }
+    }
+    
+    // Reinitialize suggestions when modal opens
+    initLocationSuggestions();
+  }
+}
+
+  function closeThing() {
+    const overlay = document.getElementById("overlayId");
+    if (overlay) {
+      overlay.style.display = "none";
+    }
+  }
+  
+
+  // Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', function () {
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlLocation = urlParams.get('l');
+  const savedLocation = getSavedLocation(); // from your existing storage utils
+  const craftUserDefaultLocation = window.craftUserDefaultLocation; // Twig-injected value like "Pamayu, 0862"
+
+  console.log('Initial load - URL location:', urlLocation, 'Saved location:', savedLocation);
+  console.log('Craft user default location:', craftUserDefaultLocation);
+
+  // Always initialize suggestions
+  initLocationSuggestions();
+
+  // 1. Saved location exists but no URL param? Redirect with saved location.
+  if (savedLocation && !urlLocation) {
+    if (savedLocation.suburb && savedLocation.postcode) {
+      console.log('Redirecting to saved location:', savedLocation.display);
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('l', `${savedLocation.suburb},${savedLocation.postcode}`);
+      if (window.location.href !== newUrl.toString()) {
+        window.location.href = newUrl.toString();
+        return;
+      }
+    } else {
+      console.warn('Saved location is invalid, clearing it');
+      clearLocation();
+    }
+  }
+
+  // 2. URL param exists? Parse and save if valid
+  if (urlLocation) {
+    const parts = urlLocation.split(',').map(s => s.trim());
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      const [suburb, postcode] = parts;
+      const display = `${suburb}, ${postcode}`;
+      if (!savedLocation || savedLocation.display !== display) {
+        console.log('Updating localStorage with URL location');
+        saveLocation(suburb, postcode);
+      }
+    } else {
+      console.warn('Invalid location format in URL, cleaning it');
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('l');
+      window.history.replaceState({}, '', cleanUrl.toString());
+    }
+    return;
+  }
+
+  // 3. If no valid saved location or URL, check Craft default address
+  if (!savedLocation && !urlLocation && craftUserDefaultLocation) {
+    const parts = craftUserDefaultLocation.split(',').map(s => s.trim());
+    if (parts.length === 2) {
+      const [suburb, postcode] = parts;
+      console.log('Setting location from Craft default address');
+      saveLocation(suburb, postcode);
+
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('l', `${suburb},${postcode}`);
+      window.location.href = newUrl.toString();
+      return;
+    }
+  }
+
+  // 4. Nothing valid found? Open location selector modal
+  if (!savedLocation && !urlLocation && !craftUserDefaultLocation) {
+    console.log('No valid location found, opening location modal');
+    setTimeout(openThing, 500);
+  }
+});
+
+  // Google Places autocomplete
+let lastSelectedSuggestion = '';
+let autocompleteService = null;
+let placesService = null;
+let sessionToken = null;
+let searchDebounceTimer = null;
+
+function initGoogleServices() {
+  if (autocompleteService) return;
+  if (window.google && window.google.maps && window.google.maps.places) {
+    autocompleteService = new google.maps.places.AutocompleteService();
+    const dummyDiv = document.createElement('div');
+    placesService = new google.maps.places.PlacesService(dummyDiv);
+    sessionToken = new google.maps.places.AutocompleteSessionToken();
+  }
+}
+
+function getOverlayScope() {
+  const modal = document.getElementById('overlayId');
+  return window.Alpine ? (Alpine.$data ? Alpine.$data(modal) : modal?.__x?.$data) : null;
+}
+
+function applyLocationValue(suburb, postcode, scopeOverride) {
+  const scope = scopeOverride || getOverlayScope();
+  if (!suburb || !postcode) {
+    if (scope) scope.error = 'Could not determine suburb and postcode from selection.';
+    return;
+  }
+
+  if (scope) {
+    scope.error = '';
+    scope.loading = true;
+    scope.selectedSuburb = `${suburb}, ${postcode}`;
+  }
+
+  saveLocation(suburb, postcode);
+  const currentUrl = new URL(window.location.href);
+  currentUrl.searchParams.set('type', 'farm');
+  currentUrl.searchParams.set('l', `${suburb},${postcode}`);
+  window.location.href = currentUrl.toString();
+}
+
+function renderSuggestions(predictions, query) {
+  const container = document.getElementById('location-suggestions');
+  const noResults = document.getElementById('location-no-results');
+  if (!container || !noResults) return;
+
+  container.innerHTML = '';
+  if (!predictions || !predictions.length) {
+    if (query && query.length >= 2) {
+      noResults.classList.remove('hidden');
+    }
+    return;
+  }
+
+  noResults.classList.add('hidden');
+  predictions.forEach((prediction, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'location-suggestion';
+
+    const mainText = prediction.structured_formatting
+      ? prediction.structured_formatting.main_text
+      : prediction.description;
+    const secondaryText = prediction.structured_formatting
+      ? prediction.structured_formatting.secondary_text || ''
+      : '';
+    button.innerHTML = `<span class="match">${mainText}</span>` +
+      (secondaryText ? ` <span class="text-gray-400 text-sm">${secondaryText}</span>` : '');
+
+    button.addEventListener('click', () => {
+      selectGoogleSuggestion(prediction);
+    });
+    container.appendChild(button);
+  });
+}
+
+function selectGoogleSuggestion(prediction) {
+  if (!placesService) {
+    initGoogleServices();
+    if (!placesService) return;
+  }
+
+  const scope = getOverlayScope();
+  if (scope) scope.loading = true;
+
+  placesService.getDetails({
+    placeId: prediction.place_id,
+    fields: ['address_components'],
+    sessionToken: sessionToken
+  }, (place, status) => {
+    if (scope) scope.loading = false;
+
+    if (status === google.maps.places.PlacesServiceStatus.OK && place) {
+      let suburb = '';
+      let postcode = '';
+
+      for (const component of place.address_components) {
+        if (component.types.includes('locality')) {
+          suburb = component.long_name;
+        } else if (component.types.includes('postal_code')) {
+          postcode = component.long_name;
+        }
+      }
+
+      if (!suburb) {
+        for (const component of place.address_components) {
+          if (component.types.includes('sublocality_level_1') || component.types.includes('sublocality')) {
+            suburb = component.long_name;
+            break;
+          }
+        }
+      }
+
+      if (suburb && postcode) {
+        lastSelectedSuggestion = `${suburb}, ${postcode}`;
+        applyLocationValue(suburb, postcode);
+      } else {
+        if (scope) scope.error = 'Could not determine suburb/postcode. Please try a different search.';
+      }
+
+      sessionToken = new google.maps.places.AutocompleteSessionToken();
+    } else {
+      if (scope) scope.error = 'Could not get location details. Please try again.';
+    }
+  });
+}
+
+function searchGooglePlaces(query) {
+  const container = document.getElementById('location-suggestions');
+  const noResults = document.getElementById('location-no-results');
+  if (!container || !noResults) return;
+
+  const term = (query || '').trim();
+  if (term.length < 2) {
+    container.innerHTML = '';
+    noResults.classList.add('hidden');
+    return;
+  }
+
+  if (!autocompleteService) {
+    initGoogleServices();
+    if (!autocompleteService) return;
+  }
+
+  autocompleteService.getPlacePredictions({
+    input: term,
+    componentRestrictions: { country: 'au' },
+    types: ['(regions)'],
+    sessionToken: sessionToken
+  }, (predictions, status) => {
+    if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+      renderSuggestions(predictions, term);
+    } else {
+      renderSuggestions([], term);
+    }
+  });
+}
+
+function initLocationSuggestions() {
+  const suburbInput = document.getElementById('location-input');
+  if (!suburbInput) return;
+
+  if (suburbInput.dataset.suggestionsInit === '1') return;
+  suburbInput.dataset.suggestionsInit = '1';
+
+  initGoogleServices();
+
+  suburbInput.addEventListener('input', (e) => {
+    const modal = document.getElementById('overlayId');
+    const scope = window.Alpine ? (Alpine.$data ? Alpine.$data(modal) : modal?.__x?.$data) : null;
+    if (scope) {
+      scope.selectedSuburb = e.target.value;
+      // Auto-hide map and show suggestions when user types
+      if (e.target.value.trim() && scope.showMap) {
+        scope.showMap = false;
+        document.getElementById('location-suggestions').style.display = '';
+        document.getElementById('location-error-message').style.display = '';
+        document.getElementById('location-instructions').style.display = '';
+      }
+    }
+
+    lastSelectedSuggestion = '';
+
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      searchGooglePlaces(e.target.value);
+    }, 300);
+  });
+
+  suburbInput.addEventListener('focus', (e) => {
+    if (e.target.value.trim().length >= 2) {
+      searchGooglePlaces(e.target.value);
+    }
+  });
+
+  suburbInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const scope = getOverlayScope();
+    if (scope) scope.error = 'Please select a location from the suggestions.';
+  });
+}
+
+  // Alpine.js component for the overlay
+document.addEventListener('alpine:init', () => {
+  Alpine.data('locationOverlay', () => ({
+    loading: false,
+    selectedSuburb: '',
+    error: '',
+
+    init() {
+      const savedLocation = getSavedLocation();
+      if (savedLocation) {
+        this.selectedSuburb = savedLocation.display;
+        const input = document.getElementById('location-input');
+        if (input) {
+          input.value = savedLocation.display;
+        }
+      }
+    },
+
+    submitLocation() {
+      const currentValue = (this.selectedSuburb || '').trim();
+      if (!currentValue || !currentValue.includes(',')) {
+        this.error = 'Please select a location from the suggestions.';
+        return;
+      }
+      const [suburb, postcode] = currentValue.split(',').map(p => p.trim());
+      if (!suburb || !postcode) {
+        this.error = 'Please select a location from the suggestions.';
+        return;
+      }
+      applyLocationValue(suburb, postcode, this);
+    }
+  }));
+});
+</script>
+
+
+
+
+{% endblock %} 
+

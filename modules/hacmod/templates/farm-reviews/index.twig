@@ -1,0 +1,89 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Farm Reviews' %}
+
+{% block content %}
+  {# Filters #}
+  <form method="get" class="flex items-end gap-4 mb-6">
+    <div class="field">
+      <div class="heading"><label>Farm</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="farmId">
+            <option value="">All Farms</option>
+            {% for f in allFarms %}
+              <option value="{{ f.id }}" {{ filterFarm == f.id ? 'selected' }}>{{ f.title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <div class="heading"><label>Status</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="status">
+            <option value="">All Statuses</option>
+            <option value="approved" {{ filterStatus == 'approved' ? 'selected' }}>Approved</option>
+            <option value="pending" {{ filterStatus == 'pending' ? 'selected' }}>Pending</option>
+            <option value="rejected" {{ filterStatus == 'rejected' ? 'selected' }}>Rejected</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <div class="input">
+        <button type="submit" class="btn submit">Filter</button>
+      </div>
+    </div>
+  </form>
+
+  {% if reviews|length > 0 %}
+    <table class="data fullwidth">
+      <thead>
+        <tr>
+          <th>Farm</th>
+          <th>Customer</th>
+          <th>Rating</th>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for review in reviews %}
+          <tr>
+            <td>{{ farms[review.farmId] ?? 'Farm #' ~ review.farmId }}</td>
+            <td>{{ customers[review.customerId] ?? 'Customer #' ~ review.customerId }}</td>
+            <td>
+              {% for i in 1..5 %}
+                {% if i <= review.ratingOverall %}
+                  <span style="color: #f59e0b;">&#9733;</span>
+                {% else %}
+                  <span style="color: #d1d5db;">&#9733;</span>
+                {% endif %}
+              {% endfor %}
+            </td>
+            <td>{{ review.title ?? '-' }}</td>
+            <td>
+              {% if review.status == 'approved' %}
+                <span class="status green"></span> Approved
+              {% elseif review.status == 'pending' %}
+                <span class="status orange"></span> Pending
+              {% elseif review.status == 'rejected' %}
+                <span class="status red"></span> Rejected
+              {% else %}
+                <span class="status"></span> {{ review.status ?? 'Unknown' }}
+              {% endif %}
+            </td>
+            <td>{{ review.dateCreated|date('M j, Y') }}</td>
+            <td class="thin"><a href="{{ cpUrl('farm-reviews/edit/' ~ review.id) }}" class="btn small">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No reviews found.</p>
+  {% endif %}
+{% endblock %}

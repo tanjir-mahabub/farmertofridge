@@ -1,0 +1,403 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Delivered Runs" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Delivered Runs</h1>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+{# {% set leftTableData = [
+    { id: 12345, status: 'Pending Payment', run: 'First Order Run', date: '10/24/2024', farm: 'Nate Farm', orders: '#3456', weight: '10 kgs.' },
+] %} #}
+
+<div class="p-10">
+    <h2 class="my-4 text-4xl font-bold text-start">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-green-700')}}Delivered Runs</h2>
+      
+    <div class="flex">
+        <div class="text-start"><a class="w-full mx-auto btn-green" href="{{siteUrl('v/orders/my-run')}}">{{inlineSvg('chevron-left','h-6')}}Back to All Runs</a></div>
+    </div>
+
+    <div class="table gap-3">
+        <div class="left-table">
+        
+          <div class="flex flex-row items-center my-3">     
+          
+          {# {% block content %}                              #}
+            {# <table class="table"> #}
+            <table class="table sortTable" id="table_runs" style="height: auto;min-height:300px; overflow-y: scroll;table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;">
+              <thead class="bg-yellow-400">
+                <tr class="table-rows">
+                  <th scope="col">Farm / Butcher</th>
+                  <th scope="col">Run Name</th>
+                  <th scope="col">Run Status</th> 
+                  <th scope="col">Total Orders</th>
+                  <th scope="col">Weight/Quantity</th>
+                  <th scope="col">Last Send</th>
+                  <th scope="col" style="width: 120px;">Print Packing</th>
+                  <th scope="col" style="width: 100px;">Export Run Data</th>
+                  <th scope="col">Click to View Run</th>
+                  {# <th>
+                    <div class="text-center"><a class="w-full btn-red" href="#" id="sendArchiveButton">Archive Hide</a></div>
+                  </th> #}
+                  <th scope="col">Setting</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% set getOrderRuns = craft.app.craftController.getDelivered(currentUser.vendorId[0].id)  %}
+                  {% for orderrun in getOrderRuns %}
+
+                    {# {% for row in leftTableData %} #}
+                      <tr class="clickable-row cursor">    
+                          <td class="rows-content">{{ orderrun.farmbutcher }}</td>
+                          <td class="cursor run-name">{{ orderrun.facingname }}</td>
+                          <td class="text-emerald-700 font-semibold rows">Delivered</td>
+                          <td class="rows-content">${{ orderrun.totalorders }}</td>
+                          <td class="rows-content">{{ orderrun.weightqty }}</td>
+                          <td class="rows-content">{{ orderrun.delivered_date|date('M d, Y h:i A') }}</td>
+                           <td style="width: 120px;">
+                            <button class="w-full mx-auto btn-green" onclick="exportCSVRunDataPacking({{ vendor.wc_vendor_id }},{{ orderrun.runid }}, '{{ orderrun.facingname }}')">Export Packing</button>
+                          </td>
+                          <td style="width:100px;">
+                            <button class="w-full mx-auto btn-green" onclick="exportCSVRunData({{ vendor.wc_vendor_id }},{{ orderrun.runid }}, '{{ orderrun.facingname }}')">Export Data</button>
+                          </td>
+                          <td>
+                            <div class=""><a class="w-full mx-auto btn-green" onclick="viewrun('{{ orderrun.runid }}');">View Run</a></div>
+                            <div id="processloading{{ orderrun.runid }}" class="ploading w-full gap-4 mt-1" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Process Loading, please wait...</span></div>
+                          </td>
+                         <td class="relative text-left">
+                            <span class="text-gray-500 text-sm">Already Delivered</span>
+                          </td>
+                      </tr>
+                    {% endfor %}
+              </tbody>
+            </table>
+
+            {# {% endblock %} #}
+            
+          </div>
+                            
+          <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+            <input type="hidden" id='token' value="{{ craft.app.craftController.makeHash(now|date("Y-m-d h:i:s")) }}">
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+
+<script>
+  // CSRF (only set if not already present on the page)
+  if (!window.csrfTokenName) {
+    window.csrfTokenName  = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+  }
+
+  function markRunDelivered(runId, runName) {
+    Swal.fire({
+      title: 'Mark as Delivered?',
+      html: `This will mark <b>${runName}</b> and all its orders as <b>Delivered</b>.<br><br><span class="text-gray-600">No emails will be sent.</span>`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, mark delivered',
+      cancelButtonText: 'Cancel',
+      allowOutsideClick: false
+    }).then((res) => {
+      if (!res.isConfirmed) return;
+
+      Swal.fire({
+        title: 'Updating…',
+        text: 'Applying delivered status.',
+        icon: 'info',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        willOpen: () => {
+          Swal.showLoading();
+
+          const data = { runid: runId };
+          data[window.csrfTokenName] = window.csrfTokenValue;
+
+          $.ajax({
+            url: "{{ siteUrl('v/orders/mark-run-delivered') }}",
+            method: "POST",
+            data,
+            success: function (resp) {
+              const ok = (resp && resp.ok === true) || resp === 'done';
+              if (ok) {
+                const cell = document.getElementById(`run-status-${runId}`);
+                if (cell) {
+                  cell.textContent = 'Delivered';
+                  cell.classList.remove('text-blue-700');
+                  cell.classList.add('text-emerald-700', 'font-semibold');
+                }
+                Swal.fire({ title: 'Done', text: 'Run marked as Delivered.', icon: 'success' });
+              } else {
+                Swal.fire({ title: 'Failed', text: 'Could not update the run.', icon: 'error' });
+              }
+            },
+            error: function () {
+              Swal.fire({ title: 'Failed', text: 'A network/server error occurred.', icon: 'error' });
+            }
+          });
+        }
+      });
+    });
+  }
+</script>
+
+<script>
+$('.sortTable').DataTable({
+    paging: false
+});
+</script>
+<script>
+  function viewrun(id){
+      $("#processloading"+id).show();
+      var token =  $("#token").val();
+      var path =  'sendemail';
+      window.location.href = "{{ siteUrl('v/orders/viewrun') }}?token=" + encodeURIComponent(token) +     
+                                      "&redirect=" + encodeURIComponent(path) +                   
+                                      "&runid=" + encodeURIComponent(id);
+  }
+
+  
+  function exportCSVRunData(vID, runId, runName) {
+    Swal.fire({
+      title: 'Export Confirmation',
+      text: `Are you sure you want to export CSV data for this run, ${runName}?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'Print',
+      denyButtonText: 'Manifest',
+      customClass: {
+        actions: 'btn',
+        confirmButton: 'btn-green',
+        denyButton: 'btn-red',
+        cancelButton: 'btn-dark',
+      },
+      }).then((result) => {
+        if (result.isConfirmed) {
+
+            window.location.href = `{{siteUrl}}v/orders/exportcsv?vid=${vID}&rid=${runId}&filename=${runName}&type=delivery`;
+            Swal.fire('Export Delivery Successfully - Downloading !', '', 'success')
+
+        } else if (result.isDenied) {
+        
+            window.location.href = `{{siteUrl}}v/orders/exportcsv?vid=${vID}&rid=${runId}&filename=${runName}&type=packing`;
+            Swal.fire('Export Packing Successfully - Downloading !', '', 'success')
+
+        }
+    })
+  }
+
+function exportCSVRunDataPacking(vID, runId, runName) {
+
+     Swal.fire({
+      title: 'Export Confirmation',
+      text: `Are you sure you want to export CSV data for this run for Print Packing, ${runName}?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'Print Packing List',
+      denyButtonText: 'Print Packing Sheet',
+      customClass: {
+        actions: 'btn',
+        confirmButton: 'btn-green',
+        denyButton: 'btn-green',
+        cancelButton: 'btn-dark',
+      },
+        }).then((result) => {
+         if (result.isConfirmed) {
+            
+            {# Swal.fire('Export Print Packing Successfully - Downloading!', '', 'success') #}
+
+              Swal.fire({
+                title: 'Are you sure?',
+                type: 'success',
+                title: 'Export Print Packing Successfully',
+                text: "Redirect to Download PDF File",
+                confirmButtonText: 'Ok',
+                showConfirmButton: true,
+                customClass: {
+                    actions: 'btn',
+                    confirmButton: 'btn-green',
+                  }
+              }).then((result) => {
+                if (result.value) {
+
+                  var vID1 = btoa(vID);
+                  var runId1 = btoa(runId);
+                  var runName1 = btoa(runName);
+
+                  window.open(`{{siteUrl}}v/orders/exportcsvpacking?rid=${runId1}&file=${runName1}&vid=${vID1}`, '_blank');
+                }
+              })
+
+          } else if (result.isDenied) {
+        
+            Swal.fire({
+                type: 'success',
+                title: 'Export Printing Packing Sheet',
+                text: "Redirect to Packing List",
+                confirmButtonText: 'Ok',
+                showConfirmButton: true,
+                customClass: {
+                    actions: 'btn',
+                    confirmButton: 'btn-green',
+                  }
+              }).then((result) => {
+                if (result.value) {
+
+                  var vID1 = btoa(vID);
+                  var runId1 = btoa(runId);
+                  var runName1 = btoa(runName);
+
+                   window.open(`{{siteUrl}}v/orders/exportcsvsheet?rid=${runId1}&file=${runName1}&vid=${vID1}`, '_blank');
+                }
+              })
+
+         }
+        }) 
+    
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.clickable-row');
+    rows.forEach(row => {
+      row.addEventListener('click', function() {
+        const checkbox = row.querySelector('.checkbox');
+        checkbox.checked = !checkbox.checked;
+      });
+    });
+  });
+  
+
+document.getElementById('sendArchiveButton').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const checkBoxes = document.querySelectorAll('.checkbox:checked');
+    const orderRunNames = Array.from(document.querySelectorAll('.run-name')).map(el => el.textContent);
+
+    // Check if a checkbox is selected
+    if (checkBoxes.length === 0) {
+        Swal.fire({
+            title: 'No checkbox is selected',
+            text: 'Please select a checkbox before sending the order to archive list.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This will move the selected run/s to the archive list.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your run is/are being archived.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            // Simulate the redirection delay
+            setTimeout(() => {
+                // Remove selected rows
+                checkBoxes.forEach(cb => {
+                    const row = cb.closest('tr'); // assuming the checkbox is within a table row
+                    row.remove();
+                });
+
+                // Show a confirmation message after redirecting
+                Swal.fire({
+                    title: 'Run/s Sent To Archive List!',
+                    text: `Your run/s has been archived successfully.`,
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    allowOutsideClick: false
+                });
+            }, 2000); // Adjust the timeout as needed
+        }
+    });
+});
+</script>
+
+<style>
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140 / 50%);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+thead tr th{
+  border: none;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th {
+  padding: 10px 10px;
+}
+
+td {
+  padding: 4px 10px;
+}
+
+th, 
+td {
+    border: 1px solid rgb(160 160 160 / 50%);
+    text-align: center;
+}
+
+td:last-of-type {
+  text-align: center;
+}
+
+tbody > tr:nth-of-type(even) {
+  background-color: rgb(237 238 242);
+}
+
+tfoot th {
+  text-align: right;
+}
+
+tfoot td {
+  font-weight: bold;
+}
+.ploading{display:none;}
+.cursor {
+    cursor: pointer;
+}
+    .dataTables_filter {
+    float: left !important;
+    margin-bottom:5px;
+    }
+</style>
+
+{% endblock %}

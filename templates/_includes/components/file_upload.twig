@@ -1,0 +1,134 @@
+<div x-cloak x-show="showing_uploader" class="absolute top-0 left-0 w-full h-full flex justify-center items-center bg-[rgba(0,0,0,0.5)]">
+<form x-data="fileuploadform" class="flex flex-col items-center w-full max-w-sm p-4 bg-white rounded-lg shadow">
+    {{ csrfInput() }}
+    {{ actionInput('assets/upload') }}
+    <input type="hidden" name="folderId" x-bind:value="upload_folder_id">
+     <input type="hidden" name="volumeId" x-bind:value="current_volume.id">
+    <input type="hidden" name="vendorId" value={{currentUser.vendorId[0].id ?? (farm.vendorId[0].id ?? (butcher.vendorId[0].id ?? 0))}}>
+
+    <div x-show="!submitting" class="relative flex flex-col items-center justify-center w-full border-2 border-gray-300 border-dashed rounded-lg select-none bg-gray-50 p-4" x-bind:class="{'opacity-50': disabled, 'border-blue-500': dnd, 'border-gray-300': !dnd}">
+        <div class="flex flex-col items-center justify-center text-center">
+            {{ inlineSvg('cloud-arrow-up','w-8 h-8') }}
+            <p class="mb-2 text-sm text-gray-500"><span class="font-semibold">Click to upload</span><br />or drag and drop</p>
+        </div>
+        <input type="file" class="absolute inset-0 z-50 m-0 p-0 w-full h-full outline-none opacity-0 cursor-pointer" x-on:dragover="dnd = true" x-on:dragleave="dnd = false" x-on:drop="dnd = false" name="assets-upload" x-bind:accept="accepted_types_input" x-on:change="upload_file" class="hidden" x-bind:disabled="disabled">
+    </div>
+    
+    <div x-cloak x-show="submitting" class="w-full border-2 border-gray-300 border-dashed rounded-lg p-4 bg-gray-50">
+        <div class="relative w-full flex  bg-gray-400 rounded-full overflow-hidden justify-center">
+            <div class="absolute top-0 left-0 h-full bg-green-500 overflow-hidden transition-all" role="progressbar" x-bind:style="{width: progress+'%'}" x-bind:aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+            </div>
+            <span class="py-1 leading-none font-medium text-sm text-white z-10" x-text="progress+'%'"></span>
+        </div>
+    </div>
+
+    <div class="w-full">
+    <div x-cloak x-show="show_error" class="alert-red mt-4">
+        {{ inlineSvg('exclamation-triangle', 'mr-3 h-5') }}
+        <div x-html="formMessage"></div>
+    </div>
+
+    <div x-cloak x-show="show_success" class="alert-green mt-4">
+        {{ inlineSvg('info', 'mr-3 h-5') }}
+        <div x-html="formMessage"></div>
+    </div>
+    
+    <div x-show="!show_success" class="alert-dark mt-4">
+        {{ inlineSvg('info', 'mr-3 h-5') }}
+        <div x-text="infotext"></div>
+    </div>
+    </div>
+
+    <button x-show="!submitting" class="btn-green mt-4" type="button" x-on:click="close_uploader">Close</button>
+</form>
+</div>
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('fileuploadform', () => ({
+        submit_url: "{{alias('@web')|e('js')}}\/",
+        formMessage: "Ready",
+        infotext: "Accepted file types are .jpg, .png or .pdf",
+        progress: 0, // Start at 0
+        accepted_types_input: "",
+        disabled: false,
+        submitting: false,
+        show_error: false,
+        show_success: false,
+        had_success: false,
+        show_uploader: true,
+        upload_folder_id: -1,
+        dnd: false,
+        
+        close_uploader() {
+            this.$root.reset();
+            this.progress = 0;
+            this.show_error = false;
+            this.show_success = false;
+            this.showing_uploader = false;
+            if (this.had_success) {
+                htmx.trigger('#asset_search', 'assetsearch');
+                sprig.pushUrl = false;
+                sprig.request();
+            }
+            this.had_success = false;
+        },
+                
+        upload_file(event) {
+            const files = event.target.files;
+            if (!files.length) return;
+            
+            let _data = new FormData(this.$root);
+            _data.append('assets-upload', files[0]); // Explicitly append the file
+            
+            this.progress = 0;
+            this.show_error = false;
+            this.show_success = false;
+            this.submitting = true;
+            this.disabled = true;
+            
+            axios.post(this.submit_url, _data, {
+                headers: {
+                    "Accept": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                onUploadProgress: (_e) => { 
+                    this.progress = Math.min(Math.max(Math.round((100 * _e.loaded) / _e.total), 0), 100); 
+                }
+            })
+            .then((response) => {
+                console.log('Upload successful:', response.data);
+                this.show_success = true;
+                this.had_success = true;
+                this.formMessage = "<span class='font-medium'>Upload successful!</span>";
+                
+                // Clear the file input
+                event.target.value = '';
+                    setTimeout(() => {
+                        this.close_uploader();
+                    }, 1000);
+            })
+            .catch((error) => {
+                console.log('Upload error:', error);
+                this.show_error = true;
+                this.formMessage = "Upload failed.<br><i>" + (error.response?.data?.message || error.message || "Unknown error") + "</i>";
+            })
+            .finally(() => {
+                this.submitting = false;
+                this.disabled = false;
+                // Auto-close after success
+                if (this.show_success) {
+                    setTimeout(() => this.close_uploader(), 1500);
+                }
+            });
+        },
+        
+        init() {
+            this.$watch('current_volume', (_v) => {
+                if (_v && _v.folder_id) {
+                    this.upload_folder_id = _v.folder_id;
+                }
+            });
+        }
+    }));
+});
+{% endjs %}

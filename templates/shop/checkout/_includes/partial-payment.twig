@@ -1,0 +1,76 @@
+{# Offer payment options at 20%, 50%, 75%, and 100%. #}
+{% set cart = cart is defined ? cart : craft.commerce.carts.cart %}
+{% set percentageOptions = [ 0.2, 0.5, 0.75, 1 ] %}
+
+{% if craft.commerce.settings.allowPartialPaymentOnCheckout %}
+  <div class="mt-3">
+    <p>{{ 'Make partial payment'|t }}...</p>
+    <div>
+      {% tag 'select' with {
+        name: 'paymentAmount',
+        id: 'paymentAmount',
+        class: 'border border-gray-300 hover:border-gray-500 px-4 py-2 leading-tight rounded'
+      } %}
+        {% for percentageOption in percentageOptions %}
+          {# Calculate the desired amount in the target currency #}
+          {% set convertedAmount = craft.commerce.paymentCurrencies.convertCurrency(
+            cart.outstandingBalance * percentageOption,
+            cart.currency,
+            cart.paymentCurrency
+          ) %}
+          {% set percent = percentageOption * 100 %}
+          {{ tag('option', {
+            value: convertedAmount|hash,
+            text: percent ~ '% (' ~ convertedAmount|commerceCurrency(cart.paymentCurrency) ~ ') (' ~ cart.paymentCurrency ~ ')'
+          }) }}
+        {% endfor %}
+      {% endtag %}
+    </div>
+  </div>
+{% endif %}
+
+{% if craft.commerce.paymentCurrencies.allPaymentCurrencies|length > 1 %}
+  {% set allPaymentCurrencies = craft.commerce.paymentCurrencies.allPaymentCurrencies %}
+  {% set primaryPaymentCurrency = craft.commerce.paymentCurrencies.primaryPaymentCurrency %}
+  {% set currentPaymentCurrency = cart.paymentCurrency ?? cart.currency %}
+  
+  <div class="mt-4 p-4 border border-gray-200 rounded">
+    <h3 class="font-semibold mb-2">{{ 'Payment Currency'|t }}</h3>
+    <div class="flex flex-wrap -mx-2">
+      {% for currency in allPaymentCurrencies %}
+        <div class="px-2 mb-2">
+          <label class="inline-flex items-center">
+            <input type="radio" name="paymentCurrency" value="{{ currency.iso }}" 
+                  {% if currentPaymentCurrency == currency.iso %}checked{% endif %}
+                  class="mr-2">
+            <span>{{ currency.iso }} {% if currency.iso == primaryPaymentCurrency.iso %}({{ 'Primary'|t }}){% endif %}</span>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+{% if cart.totalPrice != 0 and craft.commerce.settings.allowPartialPaymentOnCheckout %}
+  <div class="mt-4">
+    <div class="form-group">
+      <label for="paymentAmount" class="font-semibold block mb-2">
+        {{ 'Payment Amount'|t }}
+      </label>
+      <div class="flex items-center">
+        <div class="w-full">
+          {{ input('text', 'paymentAmount', cart.paymentAmount ? cart.paymentAmount : cart.totalPrice, {
+            id: 'paymentAmount',
+            class: ['w-full', 'border border-gray-300 hover:border-gray-500 px-4 py-2 leading-tight rounded']
+          }) }}
+        </div>
+        <div class="ml-2">
+          {{ cart.paymentCurrency ?? cart.currency }}
+        </div>
+      </div>
+      <div class="text-sm text-gray-600 mt-1">
+        {{ 'Enter an amount equal to or less than the total'|t }}
+      </div>
+    </div>
+  </div>
+{% endif %}

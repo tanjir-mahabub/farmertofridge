@@ -1,0 +1,890 @@
+<style>
+	[x-cloak] { display: none !important; }
+</style>
+{% set sortFilterRaw = craft.app.request.getQueryParam('sort') %}
+{% set sortFilterValue = sortFilterRaw ?: '' %}
+{% if sortFilterValue in ['price_high_low', 'price_asc'] %}
+	{% set sortFilterValue = '' %}
+{% elseif sortFilterValue == 'price_kg_high_low' %}
+	{% set sortFilterValue = 'price_per_kg_asc' %}
+{% endif %}
+{% set sortLabels = {
+	'price_desc': 'Price High to Low',
+	'price_per_kg_desc': 'Price $/kg High to Low',
+	'price_per_kg_asc': 'Price $/kg Low to High'
+} %}
+{% set hasActiveSortFilter = sortFilterValue and sortLabels[sortFilterValue] is defined %}
+<div class="mb-10 w-full max-w-7xl">
+
+	<div
+		x-data="{
+			        selectedSort: '{{ sortFilterValue }}',
+			        priceRange: '{{ craft.app.request.getQueryParam('price') }}',
+			        searchQuery: '{{ craft.app.request.getQueryParam('q') }}',
+			        selectedType: '{{ craft.app.request.getQueryParam('type') }}',
+			        selectedAdditives: {{ craft.app.request.getQueryParam('additives')|json_encode|default('[]') }},
+			        selectedAttributes: {{ craft.app.request.getQueryParam('attributes')|json_encode|default('[]') }},
+			        showFilters: (window.innerWidth >= 768) && {{ (priceFilter or searchFilter or typeFilter or craft.app.request.getQueryParam('attributes') or craft.app.request.getQueryParam('additives')) ? 'true' : 'false' }},
+			        filtersDirty: false,
+			        location: '{{ location|join(', ') }}'
+			    }">
+				
+		<!-- Main filter container -->
+		<div
+			class="overflow-visible bg-white rounded-xl md:rounded-2xl border border-gray-100">
+			<!-- Location + Product Count Bar -->
+			<div class="p-3 sm:p-4 md:p-6">
+				<div class="flex flex-col gap-3 md:gap-5 justify-between items-start md:flex-row md:items-center">
+					<div class="w-full md:w-auto md:flex-grow">
+						{% if location and location|length >= 2 %}
+							<div class="flex flex-wrap items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 bg-green-50 rounded-lg border border-green-200">
+								{{ inlineSvg('map-pin', 'h-4 w-4 sm:h-5 sm:w-5 text-green-600 flex-shrink-0') }}
+								<span class="text-sm sm:text-base font-medium text-green-800">{{ location|join(', ') }}</span>
+							
+								<div class="flex items-center gap-2 ml-auto">
+									<button onclick="resetAndChooseLocation()" class="flex items-center text-xs sm:text-sm font-medium text-green-600 transition-colors hover:text-green-800">
+										{{ inlineSvg('pencil-square', 'h-3.5 w-3.5 sm:h-4 sm:w-4') }}
+										<span class="ml-1">Change</span>
+									</button>
+								
+								</div>
+							</div>
+						{% else %}
+							<div class="flex flex-col sm:flex-row sm:items-center gap-3">
+								<div class="flex items-center p-3 sm:p-4 text-amber-700 bg-amber-50 rounded-lg border border-amber-200">
+									{{inlineSvg('exclamation-triangle','h-4 w-4 sm:h-5 sm:w-5 mr-2 flex-shrink-0')}}
+									<div>
+										<p class="text-sm sm:text-base font-semibold">No delivery location selected</p>
+										<p class="text-xs sm:text-sm">Set your location to see available products</p>
+									</div>
+								</div>
+								<button onclick="openThing()" class="flex items-center justify-center gap-2 px-4 py-2.5 text-white bg-green-600 rounded-lg transition-colors hover:bg-green-700 w-full sm:w-auto">
+									{{ inlineSvg('map-pin', 'h-4 w-4 sm:h-5 sm:w-5') }}
+									<span class="text-sm sm:text-base">Set Location</span>
+								</button>
+							</div>
+						{% endif %}
+					</div>
+				</div>
+				
+				<!-- Quick Filters (above advanced toggle) -->
+				{% set meatCategoryField = craft.app.fields.getFieldByHandle('meatCategoryMultiSelect') %}
+					{% if meatCategoryField and meatCategoryField.options|length %}
+						<div class="pt-3 mt-4 sm:pt-5 sm:mt-6 border-t border-gray-100">
+							<p class="text-md text-green-700 mb-2 font-bold">All our meat is mRNA Free, Bovear Free, and Free Range</p>
+						</div>
+					{% else %}
+					<div class="flex items-center justify-between p-3 sm:p-4 bg-gray-900 rounded-lg">
+						<div class="flex items-center gap-2 sm:gap-3">
+							{{inlineSvg('map-pin','h-4 w-4 sm:h-5 sm:w-5 text-white flex-shrink-0')}}
+							<div>
+								<p class="text-sm sm:text-base font-medium text-white">Browsing all products</p>
+								<p class="text-xs sm:text-sm text-gray-400">Set your location to see what delivers to your area</p>
+							</div>
+						</div>
+						<button onclick="openThing()" class="flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium text-white bg-white/15 rounded-md transition-colors hover:bg-white/25 whitespace-nowrap ml-3">
+							{{inlineSvg('map-pin','h-3.5 w-3.5 sm:h-4 sm:w-4')}}
+							Set Location
+						</button>
+					</div>
+				{% endif %}
+
+				<!-- Quick Category Filters + Advanced toggle -->
+				{% set animalCategories = craft.categories()
+					.group('animalCategory')
+					.with(['animalCategoryWebImage'])
+					.all() %}
+				<div class="pt-4 mt-4 sm:pt-5 sm:mt-6 border-t border-gray-100">
+					<div class="flex items-center justify-between mb-3">
+						<h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wide">Browse by Category</h3>
+						<!-- Toggle filters button -->
+						<button
+							@click="showFilters = !showFilters" :aria-expanded="showFilters" class="inline-flex gap-2 sm:gap-3 items-center px-3 py-2.5 sm:px-4 sm:py-3 text-sm sm:text-base font-medium text-white bg-gray-900 rounded-lg transition-colors hover:bg-black">
+							<span class="grid place-items-center w-4 h-4 sm:w-5 sm:h-5 shrink-0">
+								{{ inlineSvg('adjustments-horizontal','h-4 w-4 sm:h-5 sm:w-5') }}
+							</span>
+							<span class="whitespace-nowrap" x-text="showFilters ? 'Hide Advanced Filters' : 'Show Advanced Filters'">Show Advanced Filters</span>
+						</button>
+					</div>
+					{% if animalCategories|length %}
+						{% set animalCategoryFilter = craft.app.request.getQueryParam('category') %}
+						<div x-data="{
+							scrollEl: null,
+							autoplayTimer: null,
+							canScrollLeft: false,
+							canScrollRight: true,
+							init() {
+								this.scrollEl = this.$refs.track;
+								this.updateButtons();
+								this.scrollEl.addEventListener('scroll', () => this.updateButtons(), { passive: true });
+								this.startAutoplay();
+								this.scrollEl.addEventListener('mouseenter', () => this.stopAutoplay());
+								this.scrollEl.addEventListener('mouseleave', () => this.startAutoplay());
+								this.scrollEl.addEventListener('touchstart', () => this.stopAutoplay(), { passive: true });
+								this.scrollEl.addEventListener('touchend', () => this.startAutoplay(), { passive: true });
+							},
+							updateButtons() {
+								const el = this.scrollEl;
+								this.canScrollLeft = el.scrollLeft > 2;
+								this.canScrollRight = el.scrollLeft < (el.scrollWidth - el.clientWidth - 2);
+							},
+							scrollByCards(dir) {
+								const card = this.scrollEl.querySelector('a');
+								const cardWidth = card ? card.offsetWidth : 150;
+								const gap = 12;
+								this.scrollEl.scrollBy({ left: dir * (cardWidth + gap) * 2, behavior: 'smooth' });
+							},
+							prev() { this.scrollByCards(-1); },
+							next() {
+								const el = this.scrollEl;
+								if (el.scrollLeft >= el.scrollWidth - el.clientWidth - 2) {
+									el.scrollTo({ left: 0, behavior: 'smooth' });
+								} else {
+									this.scrollByCards(1);
+								}
+							},
+							startAutoplay() {
+								this.stopAutoplay();
+								this.autoplayTimer = setInterval(() => this.next(), 3000);
+							},
+							stopAutoplay() {
+								if (this.autoplayTimer) { clearInterval(this.autoplayTimer); this.autoplayTimer = null; }
+							}
+						}" class="relative group/carousel">
+							{# Prev button #}
+							<button x-show="canScrollLeft"
+								x-transition:enter="transition ease-out duration-200"
+								x-transition:enter-start="opacity-0 -translate-x-2"
+								x-transition:enter-end="opacity-100 translate-x-0"
+								x-transition:leave="transition ease-in duration-150"
+								x-transition:leave-start="opacity-100"
+								x-transition:leave-end="opacity-0 -translate-x-2"
+								@click="prev(); stopAutoplay()"
+								type="button"
+								class="absolute -left-2 sm:-left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white border border-gray-200 shadow-lg text-gray-700 hover:bg-green-50 hover:text-green-700 hover:border-green-300 transition-all duration-200"
+								aria-label="Previous">
+								<svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+							</button>
+
+							{# Scrollable track #}
+							<div x-ref="track" class="flex gap-2 sm:gap-3 overflow-x-auto scroll-smooth px-1 py-1 no-scrollbar">
+								{% for animal in animalCategories %}
+										{% set image = animal.animalcategorywebimage.one() ?? null %}
+										{% set isActive = animalCategoryFilter == animal.title %}
+										<a href="{{ url('shop', { category: animal.title }) }}{% if location and location|length > 0 %}&l={{ location|join(',') }}{% endif %}"
+										class="quick-filter-link group relative block flex-shrink-0 w-28 sm:w-32 md:w-36 overflow-hidden rounded-xl transition-all duration-300 {{ isActive ? 'ring-2 ring-green-500 shadow-lg scale-[1.02]' : 'shadow-sm hover:shadow-md hover:scale-[1.02]' }}">
+											<div class="relative h-20 sm:h-24 bg-gray-100 overflow-hidden">
+												{% if image %}
+													{% set imgWebp1x = image.getUrl({ width: 320, height: 192, mode: 'crop', quality: 62, format: 'webp' }) %}
+													{% set imgWebp2x = image.getUrl({ width: 640, height: 384, mode: 'crop', quality: 62, format: 'webp' }) %}
+													{% set imgJpg1x = image.getUrl({ width: 320, height: 192, mode: 'crop', quality: 68, format: 'jpg' }) %}
+													{% set imgJpg2x = image.getUrl({ width: 640, height: 384, mode: 'crop', quality: 68, format: 'jpg' }) %}
+													<picture>
+														<source
+															type="image/webp"
+															srcset="{{ imgWebp1x }} 1x, {{ imgWebp2x }} 2x">
+														<img
+															src="{{ imgJpg1x }}"
+															srcset="{{ imgJpg1x }} 1x, {{ imgJpg2x }} 2x"
+															width="320"
+															height="192"
+															alt="{{ animal.title }}"
+															class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+															loading="lazy"
+															decoding="async">
+													</picture>
+												{% else %}
+													<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-green-50 to-green-100">
+														<svg class="w-8 h-8 text-green-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+														<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+													</svg>
+												</div>
+											{% endif %}
+											<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+											{% if isActive %}
+												<div class="absolute top-1.5 right-1.5 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center shadow">
+													<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+														<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+													</svg>
+												</div>
+											{% endif %}
+											<div class="absolute bottom-0 inset-x-0 p-1.5 sm:p-2">
+												<span class="block text-white text-[11px] sm:text-xs font-semibold leading-tight truncate text-center">
+													{{ animal.title }}
+												</span>
+											</div>
+										</div>
+									</a>
+								{% endfor %}
+							</div>
+
+							{# Next button #}
+							<button x-show="canScrollRight"
+								x-transition:enter="transition ease-out duration-200"
+								x-transition:enter-start="opacity-0 translate-x-2"
+								x-transition:enter-end="opacity-100 translate-x-0"
+								x-transition:leave="transition ease-in duration-150"
+								x-transition:leave-start="opacity-100"
+								x-transition:leave-end="opacity-0 translate-x-2"
+								@click="next(); stopAutoplay()"
+								type="button"
+								class="absolute -right-2 sm:-right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white border border-gray-200 shadow-lg text-gray-700 hover:bg-green-50 hover:text-green-700 hover:border-green-300 transition-all duration-200"
+								aria-label="Next">
+								<svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+							</button>
+
+							{# Edge fade gradients #}
+							<div x-show="canScrollLeft" class="pointer-events-none absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-white to-transparent z-[1]"></div>
+							<div x-show="canScrollRight" class="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent z-[1]"></div>
+						</div>
+					{% endif %}
+				</div>
+
+			</div>
+
+			<!-- Filters section (collapsible) -->
+				<div x-cloak x-show="showFilters" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 transform -translate-y-4" x-transition:enter-end="opacity-100 transform translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100 transform translate-y-0" x-transition:leave-end="opacity-0 transform -translate-y-4" class="p-3 sm:p-4 md:p-6 bg-gray-50 border-t border-gray-100">
+
+				<form id="product-advanced-filters" method="get" action="{{ url('shop') }}" class="product-filters-form"
+					@change="filtersDirty = true"
+					@input="filtersDirty = true"
+					onsubmit="return applyProductFilters(this);">
+					<!-- Preserve location parameter -->
+					{% if location and location|length > 0 %}
+						<input type="hidden" name="l" value="{{ location|join(', ') }}">
+					{% endif %}
+
+					<!-- Preserve category parameter -->
+					{% if craft.app.request.getQueryParam('category') %}
+						<input type="hidden" name="category" value="{{ craft.app.request.getQueryParam('category') }}">
+					{% endif %}
+
+					{# Search input - now part of the main form #}
+					<div class="relative mb-6">
+						<span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+							{{ inlineSvg('magnifying-glass', 'h-5 w-5') }}
+						</span>
+						<input id="product-search" type="text" name="q" class="w-full rounded-lg border border-gray-300 !pl-12 !pr-4 py-3.5 focus:ring-green-500 focus:border-green-500 shadow-sm text-sm sm:text-base" placeholder="Search for products, farms, categories..." value="{{ craft.app.request.getQueryParam('q') }}">
+					</div>
+
+					<div
+						class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+						<!-- Dropdown Filters Section -->
+						<div
+							class="grid grid-cols-1 gap-5 lg:col-span-3 md:grid-cols-3">
+							<!-- Product Type Filter -->
+							<div class="filter-group">
+								<details class="rounded-lg border border-gray-300 bg-white">
+									<summary class="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-semibold text-gray-700">
+										<span class="flex items-center">
+											{{inlineSvg('cube','h-4 w-4 text-green-600 mr-1')}}
+											Product Type
+										</span>
+										{{ inlineSvg('chevron-down','h-4 w-4 text-gray-400') }}
+									</summary>
+									<div class="p-3">
+										<select id="type-filter" name="type" x-model="selectedType" class="py-3 pr-10 pl-4 w-full bg-white rounded-lg border border-gray-300 appearance-none focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-sm sm:text-base">
+											<option value="">All Product Types</option>
+											<option value="wholeAnimal">Whole Animal</option>
+											<option value="productBox">Product Box</option>
+											<option value="normalProduct">Normal Product</option>
+										</select>
+									</div>
+								</details>
+							</div>
+
+							<!-- Sort By -->
+							<div class="filter-group">
+								<details class="rounded-lg border border-gray-300 bg-white">
+									<summary class="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-semibold text-gray-700">
+										<span class="flex items-center">
+											{{inlineSvg('arrows-up-down','h-4 w-4 text-green-600 mr-1')}}
+											Sort By
+										</span>
+										{{ inlineSvg('chevron-down','h-4 w-4 text-gray-400') }}
+									</summary>
+									<div class="p-3">
+										<select id="sort-by" name="sort" x-model="selectedSort" @change="document.getElementById('product-advanced-filters').requestSubmit()" class="py-3 pr-10 pl-4 w-full bg-white rounded-lg border border-gray-300 appearance-none focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-sm sm:text-base">
+											<option value="">Default (Price Low to High)</option>
+											<option value="price_desc">Price High to Low</option>
+											<option value="price_per_kg_desc">Price $/kg High to Low</option>
+											<option value="price_per_kg_asc">Price $/kg Low to High</option>
+										</select>
+									</div>
+								</details>
+							</div>
+
+							<!-- Additives Filter -->
+							<div class="filter-group">
+								<details class="rounded-lg border border-gray-300 bg-white">
+									<summary class="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-semibold text-gray-700">
+										<span class="flex items-center">
+											{{inlineSvg('beaker','h-4 w-4 text-green-600 mr-1')}}
+											Additives
+										</span>
+										{{ inlineSvg('chevron-down','h-4 w-4 text-gray-400') }}
+									</summary>
+									<div class="overflow-y-auto p-3 max-h-40">
+										{% if additiveOptions is defined and additiveOptions|length > 0 %}
+											{% for option in additiveOptions %}
+												<div class="mb-2 last:mb-0">
+													<label class="inline-flex items-center">
+														<input type="checkbox" name="additives[]" value="{{ option.value }}" class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500" {% if craft.app.request.getQueryParam('additives') and option.value in craft.app.request.getQueryParam('additives') %} checked {% endif %}>
+														<span class="ml-2 text-sm text-gray-700">{{ option.label }}</span>
+													</label>
+												</div>
+											{% endfor %}
+										{% endif %}
+									</div>
+								</details>
+							</div>
+						</div>
+
+						<!-- Max Freezer Size Filter -->
+						<div class="filter-group lg:col-span-1">
+						{% set freezerField = craft.app.fields.getFieldByHandle('maxFreezerSize') %}
+						<details class="rounded-lg border border-gray-300 bg-white">
+							<summary class="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-semibold text-gray-700">
+								<span class="flex items-center">
+									{{inlineSvg('cube','h-4 w-4 text-green-600 mr-1')}}
+									Max Freezer Size
+								</span>
+								{{ inlineSvg('chevron-down','h-4 w-4 text-gray-400') }}
+							</summary>
+							<div class="overflow-y-auto p-3 max-h-40">
+							{% set selectedFreezers = craft.app.request.getQueryParam('freezer') %}
+							{% if freezerField and freezerField.options|length %}
+								{% for opt in freezerField.options %}
+									<div class="mb-2 last:mb-0">
+										<label class="inline-flex items-center">
+											<input type="checkbox" name="freezer[]" value="{{ opt.value }}" class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500" {% if selectedFreezers and opt.value in selectedFreezers %} checked {% endif %}>
+											<span class="ml-2 text-sm text-gray-700">{{ opt.label }}</span>
+										</label>
+									</div>
+								{% endfor %}
+							{% endif %}
+							{# Add Tiny Freezer option (for products ≤ 14kg) #}
+							{# <div class="mb-2">
+								<label class="inline-flex items-center">
+									<input type="checkbox" name="freezer[]" value="Tiny Freezer" class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500" {% if selectedFreezers and 'Tiny Freezer' in selectedFreezers %} checked {% endif %}>
+									<span class="ml-2 text-sm text-gray-700">Tiny Freezer</span>
+								</label>
+							</div> #}
+						
+						</div>
+						</details>
+					</div>
+
+						<!-- Product Attributes -->
+						<div class="col-span-full pt-6 mt-6 border-t border-gray-200">
+							<h3 class="flex items-center mb-4 text-sm sm:text-base font-semibold text-gray-800">
+								{{inlineSvg('tag','h-4 w-4 text-green-600 mr-2')}}
+								Product Attributes
+							</h3>
+
+							{% set attributeCategories = craft.entries().section('productAttributesCategory').orderBy('title').all() %}
+							{# {{dump(attributeCategories)}} #}
+							<div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+								{% for category in attributeCategories %}
+									<div class="filter-group">
+										<details class="rounded-lg border border-gray-300 bg-white">
+											<summary class="flex cursor-pointer items-center justify-between px-3 py-2.5 text-xs sm:text-sm font-semibold text-gray-700">
+												<span>{{ category.title }}</span>
+												{{ inlineSvg('chevron-down','h-4 w-4 text-gray-400') }}
+											</summary>
+
+										{% set categoryAttributes = craft.entries()
+                                            .section('productAttributes')
+                                            .relatedTo(category)
+                                            .orderBy('title')
+                                            .all() %}
+
+										<div class="overflow-y-auto p-3 max-h-40">
+											{% for attribute in categoryAttributes %}
+												<div class="mb-2 last:mb-0">
+													<label class="inline-flex items-center">
+														<input type="checkbox" name="attributes[]" value="{{ attribute.id }}" class="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500" {% if craft.app.request.getQueryParam('attributes') and attribute.id in craft.app.request.getQueryParam('attributes') %} checked {% endif %}>
+														<span class="ml-2 text-sm text-gray-700">{{ attribute.title }}</span>
+													</label>
+												</div>
+											{% endfor %}
+										</div>
+										</details>
+									</div>
+								{% endfor %}
+							</div>
+						</div>
+
+						<!-- Filter/Clear Buttons (full width) -->
+						<div class="flex flex-col gap-4 mt-6 md:col-span-2 lg:col-span-4 sm:flex-row">
+							<button type="submit" class="flex flex-1 gap-2 justify-center items-center px-5 py-3 text-sm sm:text-base font-semibold text-white bg-green-600 rounded-lg shadow-sm transition-colors hover:bg-green-700">
+								{{inlineSvg('funnel','h-5 w-5')}}
+								Apply Filters
+							</button>
+							<a href="{{ url('shop') }}{% if location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}" class="flex flex-1 gap-2 justify-center items-center px-5 py-3 text-sm sm:text-base font-semibold text-gray-800 bg-gray-200 rounded-lg shadow-sm transition-colors hover:bg-gray-300">
+								{{inlineSvg('x-mark','h-5 w-5')}}
+								Clear Filters
+							</a>
+						</div>
+					</div>
+				</form>
+			</div>
+
+			<!-- Active Filters (if any) -->
+			{% set animalCategoryFilter = craft.app.request.getQueryParam('category') %}
+			{% set freezerFilter = craft.app.request.getQueryParam('freezer') %}
+			{% set hasActiveFilters = priceFilter or searchFilter or typeFilter or animalCategoryFilter or freezerFilter or craft.app.request.getQueryParam('additives') or craft.app.request.getQueryParam('attributes') or hasActiveSortFilter %}
+			{% if hasActiveFilters %}
+				<div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
+					<div class="flex flex-wrap gap-2 items-center">
+						<h3 class="mr-2 text-sm font-semibold text-gray-600">Active Filters:</h3>
+
+						{# Category Filter (animal type) #}
+						{% if animalCategoryFilter %}
+							{% set meatCategoryField = craft.app.fields.getFieldByHandle('meatCategoryMultiSelect') %}
+							{% set categoryLabel = animalCategoryFilter %}
+							{% if meatCategoryField %}
+								{% for option in meatCategoryField.options %}
+									{% if option.value == animalCategoryFilter %}
+										{% set categoryLabel = option.label %}
+									{% endif %}
+								{% endfor %}
+							{% endif %}
+							<div class="inline-flex items-center px-3 py-1 text-sm text-orange-800 bg-orange-100 rounded-full">
+								<span class="mr-1">{{ categoryLabel }}</span>
+								<button type="button" onclick="clearFilter('category')" class="text-orange-700 transition-colors hover:text-orange-900">
+									{{inlineSvg('x-mark','h-4 w-4')}}
+								</button>
+							</div>
+						{% endif %}
+
+						{% set _typeFilterKey = (typeFilter is iterable and typeFilter is not string) ? (typeFilter|first) : typeFilter %}
+						{% if _typeFilterKey %}
+							{% set typeLabels = {
+                            'wholeAnimal': {'name': 'Whole Animal', 'class': 'bg-green-100 text-blue-800'},
+                            'productBox': {'name': 'Product Box', 'class': 'bg-red-100 text-red-800'},
+                            'normalProduct': {'name': 'Normal Product', 'class': 'bg-yellow-100 text-yellow-800'}
+                        } %}
+							{% if typeLabels[_typeFilterKey] is defined %}
+								<div class="inline-flex items-center rounded-full {{ typeLabels[_typeFilterKey].class }} px-3 py-1 text-sm">
+									<span class="mr-1">{{ typeLabels[_typeFilterKey].name }}</span>
+									<button type="button" onclick="clearFilter('type')" class="transition-colors hover:text-gray-900">
+										{{inlineSvg('x-mark','h-4 w-4')}}
+									</button>
+								</div>
+							{% endif %}
+						{% endif %}
+
+						{% if priceFilter %}
+							<div class="inline-flex items-center px-3 py-1 text-sm text-blue-800 bg-green-100 rounded-full">
+								<span class="mr-1">
+									{% set priceRange = priceFilter|split('-') %}
+									{% if priceRange|length > 1 %}
+										{% if priceRange[0] == '0' %}
+											Under ${{ priceRange[1] }}
+										{% else %}
+											${{ priceRange[0] }}
+											- ${{ priceRange[1] }}
+										{% endif %}
+									{% else %}
+										${{ priceFilter }}+
+									{% endif %}
+								</span>
+								<button type="button" onclick="clearFilter('price')" class="text-blue-700 transition-colors hover:text-blue-900">
+									{{inlineSvg('x-mark','h-4 w-4')}}
+								</button>
+							</div>
+						{% endif %}
+
+						{% if searchFilter %}
+							<div class="inline-flex items-center px-3 py-1 text-sm text-purple-800 bg-purple-100 rounded-full">
+								<span class="mr-1">"{{ searchFilter }}"</span>
+								<button type="button" onclick="clearFilter('q')" class="text-purple-700 transition-colors hover:text-purple-900">
+									{{inlineSvg('x-mark','h-4 w-4')}}
+								</button>
+							</div>
+						{% endif %}
+
+						{% if hasActiveSortFilter %}
+							<div class="inline-flex items-center px-3 py-1 text-sm text-blue-800 bg-blue-100 rounded-full">
+								<span class="mr-1">{{ sortLabels[sortFilterValue] }}</span>
+								<button type="button" onclick="clearFilter('sort')" class="text-blue-700 transition-colors hover:text-blue-900">
+									{{inlineSvg('x-mark','h-4 w-4')}}
+								</button>
+							</div>
+						{% endif %}
+
+						{% if craft.app.request.getQueryParam('additives') %}
+							{% set additiveValues = craft.app.request.getQueryParam('additives') %}
+
+							{% if additiveOptions is defined and additiveOptions|length > 0 %}
+								{% set additivesCount = 0 %}
+								{% for option in additiveOptions %}
+									{% if additiveValues is iterable and option.value in additiveValues %}
+										{% set additivesCount = additivesCount + 1 %}
+									{% endif %}
+								{% endfor %}
+
+								{% if additivesCount > 0 %}
+									<div class="inline-flex items-center px-3 py-1 text-sm text-green-800 bg-green-50 rounded-full border border-green-200">
+										<span class="mr-1 font-medium">Additives ({{ additivesCount }})</span>
+										<button type="button" onclick="clearFilter('additives[]')" class="text-green-700 transition-colors hover:text-green-900">
+											{{inlineSvg('x-mark','h-4 w-4')}}
+										</button>
+									</div>
+								{% endif %}
+
+								{% for option in additiveOptions %}
+									{% if additiveValues is iterable and option.value in additiveValues %}
+										<div class="inline-flex items-center px-3 py-1 text-sm text-purple-800 bg-purple-100 rounded-full">
+											<span class="mr-1">{{ option.label }}</span>
+											<button type="button" onclick="removeFilterValue('additives', '{{ option.value }}')" class="text-purple-700 transition-colors hover:text-purple-900">
+												{{inlineSvg('x-mark','h-4 w-4')}}
+											</button>
+										</div>
+									{% endif %}
+								{% endfor %}
+
+							{# Freezer chips #}
+							{% set freezerField = craft.app.fields.getFieldByHandle('maxFreezerSize') %}
+							{% set freezerValues = craft.app.request.getQueryParam('freezer') %}
+							{% if freezerValues %}
+								{% set freezerCount = 0 %}
+								
+								{# Count Tiny Freezer #}
+								{% if freezerValues is iterable and 'Tiny Freezer' in freezerValues %}
+									{% set freezerCount = freezerCount + 1 %}
+								{% endif %}
+								
+								{# Count field options #}
+								{% if freezerField %}
+									{% for opt in freezerField.options %}
+										{% if freezerValues is iterable and opt.value in freezerValues %}
+											{% set freezerCount = freezerCount + 1 %}
+										{% endif %}
+									{% endfor %}
+								{% endif %}
+								
+								{% if freezerCount > 0 %}
+									<div class="inline-flex items-center px-3 py-1 text-sm text-green-800 bg-green-50 rounded-full border border-green-200">
+										<span class="mr-1 font-medium">Freezer ({{ freezerCount }})</span>
+										<button type="button" onclick="clearFilter('freezer[]')" class="text-green-700 transition-colors hover:text-green-900">
+											{{inlineSvg('x-mark','h-4 w-4')}}
+										</button>
+									</div>
+								{% endif %}
+								
+								{# Show Tiny Freezer chip #}
+								{% if freezerValues is iterable and 'Tiny Freezer' in freezerValues %}
+									<div class="inline-flex items-center px-3 py-1 text-sm text-green-800 bg-green-100 rounded-full">
+										<span class="mr-1">Tiny Freezer (≤ 14kg)</span>
+										<button type="button" onclick="removeFilterValue('freezer', 'Tiny Freezer')" class="text-green-700 transition-colors hover:text-green-900">
+											{{inlineSvg('x-mark','h-4 w-4')}}
+										</button>
+									</div>
+								{% endif %}
+								
+								{# Show field option chips #}
+								{% if freezerField %}
+									{% for opt in freezerField.options %}
+										{% if freezerValues is iterable and opt.value in freezerValues %}
+											<div class="inline-flex items-center px-3 py-1 text-sm text-green-800 bg-green-100 rounded-full">
+												<span class="mr-1">{{ opt.label }}</span>
+												<button type="button" onclick="removeFilterValue('freezer', '{{ opt.value }}')" class="text-green-700 transition-colors hover:text-green-900">
+													{{inlineSvg('x-mark','h-4 w-4')}}
+												</button>
+											</div>
+										{% endif %}
+									{% endfor %}
+								{% endif %}
+							{% endif %}
+							{% endif %}
+						{% endif %}
+
+						{# Product Attributes chips #}
+						{% set activeAttributeIds = craft.app.request.getQueryParam('attributes') %}
+						{% if activeAttributeIds %}
+							{% set activeAttributeIds = activeAttributeIds is iterable ? activeAttributeIds : [activeAttributeIds] %}
+							{% set attributeEntries = craft.entries().section('productAttributes').id(activeAttributeIds).all() %}
+							{% if attributeEntries|length > 0 %}
+								<div class="inline-flex items-center px-3 py-1 text-sm text-indigo-800 bg-indigo-50 rounded-full border border-indigo-200">
+									<span class="mr-1 font-medium">Attributes ({{ attributeEntries|length }})</span>
+									<button type="button" onclick="clearFilter('attributes[]')" class="text-indigo-700 transition-colors hover:text-indigo-900">
+										{{inlineSvg('x-mark','h-4 w-4')}}
+									</button>
+								</div>
+								{% for attribute in attributeEntries %}
+									<div class="inline-flex items-center px-3 py-1 text-sm text-indigo-800 bg-indigo-100 rounded-full">
+										<span class="mr-1">{{ attribute.title }}</span>
+										<button type="button" onclick="removeFilterValue('attributes', '{{ attribute.id }}')" class="text-indigo-700 transition-colors hover:text-indigo-900">
+											{{inlineSvg('x-mark','h-4 w-4')}}
+										</button>
+									</div>
+								{% endfor %}
+							{% endif %}
+						{% endif %}
+
+						<button type="button" onclick="clearAllFilters()" class="flex items-center ml-auto text-sm font-medium text-red-600 hover:text-red-800">
+							{{inlineSvg('trash','h-4 w-4 mr-1')}}
+							Clear All
+						</button>
+					</div>
+				</div>
+			{% endif %}
+		</div>
+
+		{# Floating mobile Apply Filters button #}
+		<div x-show="showFilters && filtersDirty" x-cloak
+			x-transition:enter="transition ease-out duration-200"
+			x-transition:enter-start="translate-y-full opacity-0"
+			x-transition:enter-end="translate-y-0 opacity-100"
+			x-transition:leave="transition ease-in duration-150"
+			x-transition:leave-start="translate-y-0 opacity-100"
+			x-transition:leave-end="translate-y-full opacity-0"
+			class="fixed bottom-0 inset-x-0 z-50 md:hidden">
+			<div class="px-4 py-3 bg-white border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.1)]">
+				<div class="mx-auto max-w-lg">
+					<button type="button"
+						@click="showFilters = false"
+						onclick="console.log('Mobile apply filters tapped'); const form = document.getElementById('product-advanced-filters'); if (form) { if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); } } return false;"
+						class="flex w-full gap-1.5 justify-center items-center px-4 py-3 text-sm font-semibold text-white bg-green-600 rounded-xl shadow-sm transition-colors hover:bg-green-700">
+						{{inlineSvg('funnel','h-4 w-4')}}
+						Apply Filters
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	/* Script to handle filter form submission */
+
+function applyProductFilters(formElement) { // Get the current URL and its search params
+const url = new URL(window.location.href);
+const searchParams = url.searchParams;
+
+// Get form data
+const formData = new FormData(formElement);
+
+// Validate location field if provided
+const locationValue = formData.get('l');
+if (locationValue && locationValue.trim() !== '') {
+    const trimmedLocation = locationValue.trim();
+
+    if (!trimmedLocation.includes(',')) {
+        alert('Please enter suburb and postcode separated by a comma (e.g. Maylands, 6051)');
+        return false;
+    }
+
+    const [suburb, postcode] = trimmedLocation.split(',').map(part => part.trim());
+
+    if (!suburb || !postcode) {
+        alert('Both suburb and postcode are required (e.g. Maylands, 6051)');
+        return false;
+    }
+
+    if (!/^\d+$/.test(postcode)) {
+        alert('Postcode must contain only numbers');
+        return false;
+    }
+}
+
+// Handle checkboxes for attributes
+const attributeCheckboxes = formElement.querySelectorAll('input[name="attributes[]"]');
+const checkedAttributes = Array.from(attributeCheckboxes).filter(checkbox => checkbox.checked).map(checkbox => checkbox.value);
+
+// Clear any existing attributes from formData
+for (const pair of formData.entries()) {
+if (pair[0] === 'attributes[]') {
+formData.delete('attributes[]');
+}
+}
+
+// Add checked attributes back to formData
+checkedAttributes.forEach(value => {
+formData.append('attributes[]', value);
+});
+
+// Handle checkboxes for additives
+const additiveCheckboxes = formElement.querySelectorAll('input[name="additives[]"]');
+const checkedAdditives = Array.from(additiveCheckboxes).filter(checkbox => checkbox.checked).map(checkbox => checkbox.value);
+
+// Clear any existing additives from formData
+for (const pair of formData.entries()) {
+if (pair[0] === 'additives[]') {
+formData.delete('additives[]');
+}
+}
+
+// Add checked additives back to formData
+checkedAdditives.forEach(value => {
+formData.append('additives[]', value);
+});
+
+// Handle checkboxes for freezer size
+const freezerCheckboxes = formElement.querySelectorAll('input[name="freezer[]"]');
+const checkedFreezers = Array.from(freezerCheckboxes).filter(checkbox => checkbox.checked).map(checkbox => checkbox.value);
+
+for (const pair of formData.entries()) {
+if (pair[0] === 'freezer[]') {
+formData.delete('freezer[]');
+}
+}
+checkedFreezers.forEach(value => {
+formData.append('freezer[]', value);
+});
+
+// Preserve existing parameters that aren't in the form
+searchParams.forEach((value, key) => {
+if (! formData.has(key) && key !== 'p' && key !== 'freezer[]') {
+formData.append(key, value);
+}
+});
+
+// Build new URL with form data
+const newUrl = new URL(url.origin + url.pathname);
+for (const [key, value] of formData.entries()) {
+if (value !== '' && value !== null) { // Skip empty values
+newUrl.searchParams.append(key, value);
+}
+}
+
+// Remember to scroll to products after page loads
+try { sessionStorage.setItem('scrollToProducts', '1'); } catch(e) {}
+
+// Redirect to the new URL
+window.location.href = newUrl.toString();
+return false;
+}
+
+function removeFilterValue(filterName, value) { // Get current URL
+const url = new URL(window.location.href);
+
+// Get all values of the filter
+const values = url.searchParams.getAll(filterName + '[]');
+
+// Remove the specific value
+const newValues = values.filter(v => v !== value);
+
+// Remove all instances of the filter
+url.searchParams.delete(filterName + '[]');
+
+// Add back the remaining values
+newValues.forEach(v => {
+url.searchParams.append(filterName + '[]', v);
+});
+
+// Also remove page parameter to return to first page
+url.searchParams.delete('p');
+
+// Redirect
+window.location.href = url.toString();
+}
+
+function clearFilter(filterName) { // Get current URL
+const url = new URL(window.location.href);
+
+// Check if the parameter has array notation
+if (url.searchParams.has(filterName + '[]')) {
+url.searchParams.delete(filterName + '[]');
+} else {
+url.searchParams.delete(filterName);
+}
+
+// Also remove page parameter to return to first page
+url.searchParams.delete('p');
+
+// Redirect
+window.location.href = url.toString();
+}
+
+function clearAllFilters() { // Get current URL
+const url = new URL(window.location.href);
+const location = url.searchParams.get('l');
+
+// Clear all parameters
+url.search = '';
+
+// Keep location if it exists
+if (location) {
+url.searchParams.set('l', location);
+}
+
+// Redirect
+window.location.href = url.toString();
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function () { // Make sure quick filter links preserve search query if it exists
+const searchQuery = new URLSearchParams(window.location.search).get('q');
+const locationParam = new URLSearchParams(window.location.search).get('l');
+
+if (searchQuery) {
+document.querySelectorAll('.quick-filter-link').forEach(link => {
+const linkUrl = new URL(link.href);
+linkUrl.searchParams.set('q', searchQuery);
+link.href = linkUrl.toString();
+});
+}
+
+// Scroll to product grid after filter apply
+try {
+if (sessionStorage.getItem('scrollToProducts') === '1') {
+	sessionStorage.removeItem('scrollToProducts');
+	var grid = document.getElementById('product-grid');
+	if (grid) {
+		setTimeout(function() { grid.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+	}
+}
+} catch(e) {}
+});
+
+</script>
+
+{% js %}
+document.addEventListener('DOMContentLoaded', function() {
+    // Get all location buttons to ensure we catch them all
+    const locationInput = document.getElementById('filter-location');
+    const changeLocationBtns = document.querySelectorAll('#change-location-btn');
+    
+    // Set up event listeners for all location change buttons
+    changeLocationBtns.forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            if (typeof showLocationModal === 'function') {
+                openThing();
+            }
+        });
+    });
+    
+    // Load suburb/postal code data for autocomplete
+    if (locationInput) {
+        fetch("{{siteUrl()}}geojson/final_suburbs_data.json")
+            .then(response => response.json())
+            .then(data => {
+                const suburbs = data.map(suburb => suburb.name + ", " + suburb.pc);
+                
+                // Initialize Awesomplete
+                new Awesomplete(locationInput, {
+                    list: suburbs,
+                    minChars: 1,
+                    maxItems: 10
+                });
+            })
+            .catch(error => {
+                console.error('Error loading suburb data:', error);
+            });
+    }
+
+    // Show filters by default if there are active filters
+    {% if hasActiveFilters %}
+    if (window.Alpine && window.innerWidth >= 768) {
+        const filterContainer = document.querySelector('.w-full.max-w-7xl [x-data]');
+        if (filterContainer) {
+            Alpine.evaluate(filterContainer, 'showFilters = true');
+        }
+    }
+    {% endif %}
+});
+{% endjs %}

@@ -1,0 +1,439 @@
+{# tickets/index.twig #}
+{% extends '_vendor/tickets/tickets_layout.twig' %}
+{% set page_title = "Ticket Management" %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Ticket Management</h2>
+</div>
+{% endblock %}
+
+{% block page_content %}
+
+{# ---- Canonical statuses for UI ---- #}
+{% set statusOptions = [
+  { key: 'open',                  label: 'Open' },
+  { key: 'closed',                label: 'Closed' },
+  { key: 'resolved',              label: 'Resolved' },
+  { key: 'escalated',             label: 'Escalated' },
+  { key: 'waiting_on_customer',   label: 'Waiting on Customer' },
+  { key: 'waiting_on_farmer',     label: 'Waiting on Farmer' },
+  { key: 'waiting_on_butcher',    label: 'Waiting on Butcher' },
+  { key: 'waiting_on_delivery',   label: 'Waiting on Delivery' },
+  { key: 'refunded',              label: 'Refunded' },
+] %}
+
+{% macro toSlug(s) %}{{- s|default('')|lower|replace({' ':'_','-':'_'}) -}}{% endmacro %}
+{% import _self as H %}
+
+{# badge classes map #}
+{% set badgeMap = {
+  'open'                : 'bg-yellow-50 text-yellow-800 ring-1 ring-yellow-200',
+  'escalated'           : 'bg-red-50 text-red-800 ring-1 ring-red-200',
+  'resolved'            : 'bg-green-50 text-green-800 ring-1 ring-green-200',
+  'closed'              : 'bg-gray-100 text-gray-700 ring-1 ring-gray-200',
+  'refunded'            : 'bg-purple-50 text-purple-800 ring-1 ring-purple-200',
+  'waiting_on_customer' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+  'waiting_on_farmer'   : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+  'waiting_on_butcher'  : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+  'waiting_on_delivery' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+} %}
+
+{# Build counts-by-slug from controller (statusCounts passed as slugs) #}
+{% set countsBySlug = {} %}
+{% for opt in statusOptions %}
+  {% set countsBySlug = countsBySlug|merge({ (opt.key) : statusCounts[opt.key]|default(0) }) %}
+{% endfor %}
+{% set total = 0 %}{% for _k,_v in countsBySlug %}{% set total = total + _v %}{% endfor %}
+{% set routePath = craft.app.request.pathInfo %}
+
+{# --------------------------------------------------------------------
+   Precompute items for Alpine (include status slug/label/badgeClass)
+-------------------------------------------------------------------- #}
+{% set items = [] %}
+{% for t in tickets %}
+  {% set on = t.orderNumber ?? null %}
+  {% set slug = (on and orderStatusByNumber is defined) ? (orderStatusByNumber[on] ?? null) : null %}
+  {% set display = slug ? (statusOptions|filter(o => o.key == slug)|first).label ?? slug|title : '—' %}
+  {% set bclass = slug ? (badgeMap[slug]|default('bg-gray-50 text-gray-600 ring-1 ring-gray-200')) : 'bg-gray-50 text-gray-600 ring-1 ring-gray-200' %}
+
+  {% set items = items|merge([{
+    id: t.id,
+    title: t.title,
+    url: t.url ?? null,
+    postDate: t.postDate ? t.postDate|date('c') : null,
+    orderNumber: on ?? null,
+    statusSlug: slug ?? null,
+    statusLabel: display,
+    badgeClass: bclass
+  }]) %}
+{% endfor %}
+
+{# order count map for expandable tables #}
+{% set orderCounts = {} %}
+{% if ordersByNumber is defined and ordersByNumber %}
+  {% for on, rows in ordersByNumber %}
+    {% set orderCounts = orderCounts|merge({ (on) : rows|length }) %}
+  {% endfor %}
+{% endif %}
+
+<div
+  x-data="ticketUI({
+    items: {{ items|json_encode|raw }},
+    orderCounts: {{ orderCounts|json_encode|raw }}
+  })"
+  class="p-4 lg:p-6 space-y-6"
+>
+
+  {# ---- Status filter chips (server-driven via GET ?status[]=slug) ---- #}
+  <form method="get" class="flex flex-wrap items-center gap-2">
+    <a href="{{ url(routePath) }}"
+       class="inline-flex items-center rounded-full border px-3 py-1.5 text-sm
+              {{ (activeStatuses|length) ? 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50' : 'bg-green-50 text-green-800 border-green-200' }}">
+      All <span class="ml-1 text-xs opacity-70">({{ total }})</span>
+    </a>
+
+    {% for opt in statusOptions %}
+      {% set slug = opt.key %}
+      {% set cnt  = countsBySlug[slug]|default(0) %}
+      {% set checked = slug in (activeStatuses ?? []) %}
+      {% set disabled = (cnt == 0 and not checked) %}
+      {% set inputId  = 'st-' ~ slug %}
+      <div class="inline-flex">
+        <input id="{{ inputId }}" type="checkbox" name="status[]" value="{{ slug }}"
+               class="peer sr-only" {% if checked %}checked{% endif %} {% if disabled %}disabled{% endif %}>
+        <label for="{{ inputId }}"
+               class="inline-flex items-center rounded-full border px-3 py-1.5 text-sm transition
+                      peer-checked:bg-green-50 peer-checked:text-green-800 peer-checked:border-green-200
+                      {{ disabled ? 'opacity-50 pointer-events-none bg-white text-gray-400 border-gray-200' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50' }}">
+          {{ opt.label }}
+          <span class="ml-1 text-xs opacity-70">({{ cnt }})</span>
+        </label>
+      </div>
+    {% endfor %}
+
+    <button type="submit"
+            class="ml-1 inline-flex items-center rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700">
+      Apply
+    </button>
+
+    {% if activeStatuses|length %}
+      <a href="{{ url(routePath) }}"
+         class="inline-flex items-center rounded-md px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 border border-gray-200">
+        Clear
+      </a>
+    {% endif %}
+
+    <div class="ml-auto text-sm text-gray-600">
+      Showing <span class="font-semibold" x-text="filtered.length"></span> of {{ tickets|length }}
+    </div>
+  </form>
+
+  {# Quick stats #}
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3">
+      <div class="text-xs uppercase tracking-wide text-green-900/60">Total Tickets</div>
+      <div class="mt-1 text-2xl font-semibold text-green-900">{{ tickets|length }}</div>
+    </div>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+      <div class="text-xs uppercase tracking-wide text-amber-900/60">Open</div>
+      <div class="mt-1 text-2xl font-semibold text-amber-900">{{ statusCounts.open|default(0) }}</div>
+    </div>
+    <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3">
+      <div class="text-xs uppercase tracking-wide text-sky-900/60">Unique Orders Matched</div>
+      <div class="mt-1 text-2xl font-semibold text-sky-900">
+        {% if ordersByNumber is defined and ordersByNumber %}{{ ordersByNumber|length }}{% else %}0{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <template x-if="filtered.length === 0">
+    <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-gray-600">
+      No tickets match your filters.
+    </div>
+  </template>
+
+  <!-- Ticket cards -->
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <template x-for="t in filtered" :key="t.id">
+      <div class="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md"
+           x-data="ticketActions({
+             orderNumber: t.orderNumber,
+             farmId: {{ farmId ?? 'null' }},
+             initialStatus: t.statusLabel,
+             csrfHeaderName: 'X-CSRF-Token',
+             csrfToken: '{{ craft.app.request.csrfToken }}',
+             updateUrl: '{{ url("api/tickets/status") }}'
+           })">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="truncate text-base font-semibold text-gray-900" x-text="t.title"></h3>
+            <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-600">
+              <div class="flex items-center gap-1"><span class="opacity-70">Created:</span><span x-text="formatDate(t.postDate)"></span></div>
+              <div class="flex items-center gap-1"><span class="opacity-70">Order #:</span><span class="font-mono" x-text="t.orderNumber || '—'"></span></div>
+              <template x-if="t.orderNumber">
+                <div class="flex items-center gap-1"><span class="opacity-70">Matches:</span><span x-text="orderCounts[t.orderNumber] || 0"></span></div>
+              </template>
+            </div>
+          </div>
+          <span class="rounded-full px-2 py-1 text-xs font-medium" :class="t.badgeClass" x-text="t.statusLabel"></span>
+        </div>
+
+        <div class="mt-4 flex gap-2">
+          <template x-if="t.url">
+            <a :href="t.url" target="_blank"
+               class="inline-flex items-center justify-center rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-900 hover:bg-green-100">Open</a>
+          </template>
+
+          <div class="relative ml-auto">
+            <button type="button" @click="menuOpen = !menuOpen" @keydown.escape.window="menuOpen=false"
+                    class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
+              Actions
+            </button>
+            <div x-show="menuOpen" x-cloak x-transition @click.outside="menuOpen=false"
+                 class="absolute right-0 z-20 mt-2 w-56 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5">
+              <div class="py-1">
+                <button type="button" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        :disabled="saving || !orderNumber" @click.prevent="updateStatus('Resolved')">
+                  Mark Resolved
+                </button>
+                <div class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">Change status</div>
+                {% for opt in statusOptions %}
+                  <button type="button"
+                          class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          :class="statusEquals('{{ opt.label|e('js') }}') ? 'text-green-700' : 'text-gray-700'"
+                          @click.prevent="updateStatus('{{ opt.label|e('js') }}')">
+                    {{ opt.label }}
+                    <span x-show="statusEquals('{{ opt.label|e('js') }}')" class="ml-1">✓</span>
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <button @click="toggleDetails(t)"
+                  class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50">
+            Details
+          </button>
+        </div>
+
+        <!-- Expandable: Matching Orders -->
+        <div x-show="openId === t.id" x-collapse class="mt-4 border-t pt-4">
+          <template x-if="t.orderNumber && (orderCounts[t.orderNumber] || 0) > 0">
+            <div class="overflow-x-auto rounded-xl border border-gray-200">
+              <div class="text-sm text-gray-700" x-html="getOrderTableHtml(t.orderNumber)"></div>
+            </div>
+          </template>
+          <template x-if="!t.orderNumber || !(orderCounts[t.orderNumber] || 0)">
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+              No matching orders for this ticket (or order # missing).
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+{# Hidden server-rendered templates for each orderNumber’s table #}
+{% if ordersByNumber is defined and ordersByNumber %}
+  <div id="orders-templates" class="hidden" aria-hidden="true">
+    {% for on, rows in ordersByNumber %}
+      <template id="orders-tpl-{{ on|e('html_attr') }}">
+        <table class="min-w-[600px] w-full text-left text-sm">
+          <thead class="bg-gray-50 text-gray-700">
+            <tr>
+              <th class="px-3 py-2">Order #</th>
+              <th class="px-3 py-2">Order Date</th>
+              <th class="px-3 py-2">Ship Day</th>
+              <th class="px-3 py-2">Ship Slot</th>
+              <th class="px-3 py-2">Farm ID</th>
+              <th class="px-3 py-2">Row ID</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            {% for r in rows %}
+              <tr class="hover:bg-gray-50">
+                <td class="px-3 py-2 font-mono text-gray-900">{{ r.order_number }}</td>
+                <td class="px-3 py-2">{{ r.order_date ?? '—' }}</td>
+                <td class="px-3 py-2">{{ r.shipDay ?? '—' }}</td>
+                <td class="px-3 py-2">{{ r.shipTimeSlot ?? '—' }}</td>
+                <td class="px-3 py-2">{{ r.farm_id ?? '—' }}</td>
+                <td class="px-3 py-2 text-gray-600">#{{ r.id }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </template>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="p-4 lg:p-6">
+  <h1 class="mb-4 text-xl font-semibold text-gray-900">Issued Tickets</h1>
+
+  <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+    <table class="w-full text-left text-sm">
+      <thead class="sticky top-0 bg-gray-50 text-gray-700">
+        <tr>
+          <th class="px-3 py-2">#</th>
+          <th class="px-3 py-2">Title</th>
+          <th class="px-3 py-2">Order #</th>
+          <th class="px-3 py-2">Created</th>
+          <th class="px-3 py-2">Status</th>
+          <th class="px-3 py-2">Matches</th>
+          <th class="px-3 py-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for t in tickets %}
+          {% set orderNo = t.orderNumber ?? null %}
+          {% set matchCount = (ordersByNumber is defined and orderNo and ordersByNumber[orderNo] is defined) ? ordersByNumber[orderNo]|length : 0 %}
+          {% set slug = (orderNo and orderStatusByNumber is defined) ? (orderStatusByNumber[orderNo] ?? null) : null %}
+          {% set display = slug ? (statusOptions|filter(o => o.key == slug)|first).label ?? slug|title : '—' %}
+          {% set cls = slug ? (badgeMap[slug]|default('bg-gray-50 text-gray-600 ring-1 ring-gray-200')) : 'bg-gray-50 text-gray-600 ring-1 ring-gray-200' %}
+
+          <tr class="hover:bg-gray-50"
+              x-data="ticketActions({
+                orderNumber: '{{ orderNo|e('js') }}',
+                farmId: {{ farmId ?? 'null' }},
+                initialStatus: '{{ display|e('js') }}',
+                csrfHeaderName: 'X-CSRF-Token',
+                csrfToken: '{{ craft.app.request.csrfToken }}',
+                updateUrl: '{{ url("api/tickets/status") }}'
+              })">
+            <td class="px-3 py-2 text-gray-600">#{{ t.id }}</td>
+            <td class="px-3 py-2"><div class="max-w-[420px] truncate font-medium text-gray-900">{{ t.title }}</div></td>
+            <td class="px-3 py-2 font-mono">{{ orderNo ?? '—' }}</td>
+            <td class="px-3 py-2">{{ t.postDate ? t.postDate|date('Y-m-d H:i') : '—' }}</td>
+            <td class="px-3 py-2">
+              <span class="rounded-full px-2 py-1 text-xs font-medium {{ cls }}">{{ display }}</span>
+            </td>
+            <td class="px-3 py-2">{{ matchCount }}</td>
+            <td class="px-3 py-2">
+              <div class="relative inline-block text-left">
+                <button type="button" @click="menuOpen = !menuOpen" @keydown.escape.window="menuOpen=false"
+                        class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50">
+                  Actions
+                </button>
+                <div x-show="menuOpen" x-cloak x-transition @click.outside="menuOpen=false"
+                     class="absolute right-0 z-20 mt-2 w-56 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black/5">
+                  <div class="py-1">
+                    <a href="{{ url('v/farms/' ~ farm.id ~ '/ticket-details', { id: t.id }) }}"
+                       class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Open</a>
+                    <button type="button" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                            :disabled="saving || !orderNumber" @click.prevent="updateStatus('Resolved')">
+                      Mark Resolved
+                    </button>
+                    <div class="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">Change status</div>
+                    {% for opt in statusOptions %}
+                      <button type="button"
+                              class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                              :class="statusEquals('{{ opt.label|e('js') }}') ? 'text-green-700' : 'text-gray-700'"
+                              @click.prevent="updateStatus('{{ opt.label|e('js') }}')">
+                        {{ opt.label }}
+                        <span x-show="statusEquals('{{ opt.label|e('js') }}')" class="ml-1">✓</span>
+                      </button>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="7" class="px-3 py-10 text-center text-gray-600">No tickets issued.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('ticketUI', ({ items, orderCounts }) => ({
+      q: '',
+      sort: 'newest',
+      openId: null,
+      items,
+      orderCounts,
+      menuOpen: false,
+
+      toggleDetails(t){ this.openId = this.openId === t.id ? null : t.id },
+      isMatch(t){
+        const q = this.q.toLowerCase();
+        const hay = `${t.title || ''} ${t.orderNumber || ''}`.toLowerCase();
+        return (q === '' || hay.includes(q));
+      },
+      sorted(list){
+        if (this.sort === 'newest') return [...list].sort((a,b) => (b.postDate || '').localeCompare(a.postDate || ''));
+        if (this.sort === 'oldest') return [...list].sort((a,b) => (a.postDate || '').localeCompare(b.postDate || ''));
+        if (this.sort === 'az')     return [...list].sort((a,b) => (a.title || '').localeCompare(b.title || ''));
+        if (this.sort === 'za')     return [...list].sort((a,b) => (b.title || '').localeCompare(a.title || ''));
+        return list;
+      },
+      get filtered(){ return this.sorted(this.items.filter(t => this.isMatch(t))) },
+      formatDate(iso){ if(!iso) return '—'; try { return new Date(iso).toLocaleString(); } catch { return iso; } },
+      getOrderTableHtml(orderNumber){
+        const tpl = document.getElementById(`orders-tpl-${CSS.escape(orderNumber)}`);
+        return tpl ? tpl.innerHTML : '<div class="p-4 text-sm text-gray-600">No rows.</div>';
+      }
+    }));
+
+    Alpine.data('ticketActions', ({ orderNumber, farmId=null, initialStatus='', csrfHeaderName, csrfToken, updateUrl }) => ({
+      orderNumber,
+      farmId,
+      status: initialStatus,
+      saving: false,
+      menuOpen: false,
+
+      statusEquals(label){ return (this.status || '').toLowerCase() === (label || '').toLowerCase(); },
+
+      async updateStatus(newLabel){
+        if (!this.orderNumber || this.saving) return;
+        this.saving = true;
+        try{
+          const res = await fetch(updateUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              [csrfHeaderName]: csrfToken
+            },
+            body: JSON.stringify({
+              order_number: this.orderNumber,
+              farm_id: this.farmId,
+              status: newLabel
+            })
+          });
+          const json = await res.json().catch(()=>({}));
+          if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
+
+          this.status = newLabel;
+          if (window.Swal){
+            await Swal.fire({ icon:'success', title:'Status updated', text:`Ticket is now “${newLabel}”.`, timer:900, showConfirmButton:false });
+          }
+          window.location.reload();
+        }catch(e){
+          if (window.Swal){
+            await Swal.fire({ icon:'error', title:'Update failed', text: e.message || 'Could not update status' });
+          }else{
+            alert(e.message || 'Could not update status');
+          }
+        }finally{
+          this.saving = false;
+          this.menuOpen = false;
+        }
+      }
+    }));
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,33 @@
+<div class="w-full max-w-4xl flex flex-col">
+        <span class="field-label">Attributes{{fieldInstructions('pAttributes')}}</span>
+
+        {% set attribute_cats = craft.entries().section('productAttributesCategory').orderBy('title').all() %}
+
+        <div class="flex w-full p-2">
+            <div x-data="{atcat: false, set_category(_id) { this.atcat = _id, $dispatch('set-multi-filter',{id:'productattributes',filters:{'category':_id}}); }}" x-init="$nextTick(() => set_category({{attribute_cats[0].id}}))" class="flex flex-col border border-gray-400 w-64">
+                {% for atcat in attribute_cats %}
+                    <div class="px-3 py-2 border-b border-gray-300 cursor-pointer select-none text-sm" x-bind:class="(id == atcat) ? 'bg-green-200 hover:bg-green-300' : 'bg-white hover:bg-gray-200'" x-data="{id: {{atcat.id}}}" x-on:click="set_category({{atcat.id}})">
+                        {{atcat.title}}
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="p-2 border border-gray-400 grow max-w-lg flex flex-col">
+
+            {% include '_includes/components/multi_select.twig' with {
+                fieldname: "'fields[pAttributes]'",
+                max_options: 99,
+                options: attributes|map(a => {
+                    value: a.id, 
+                    label: a.title, 
+                    selected: a.selected,
+                    category: a.category,
+                }),
+                id: 'productattributes',
+                show_results_always: true,
+                xeffect: 'attributes = value(true)',
+            } %}
+
+            </div>
+        </div>	
+</div>

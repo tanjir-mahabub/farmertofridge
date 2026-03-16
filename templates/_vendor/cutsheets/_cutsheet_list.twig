@@ -1,0 +1,51 @@
+{# Define the table headers #}
+{% set _table_headers = [
+	{ handle: 'id', label: 'ID', sortable: false, width: 'w-16' },
+	{ handle: 'title',	label: 'Title',	sortable: false},
+	{ handle: 'animalCategory',	label: 'Meat Category', sortable: false, width: 'w-16' },
+	{ handle: 'type', label: 'Type', sortable: false, width: 'w-16' },
+	{ handle: 'link', label: 'Link', sortable: false, width: 'w-16' },
+] %}
+
+{% set sortBy = (sortBy ?? 'desc')|lower %}
+{% set orderBy = orderBy ?? _table_headers[0].handle %}
+{% set query = (query ?? false) ? ("title:*" ~ query ~ "*") : "" %}
+
+{% set _cutsheets = craft.entries().section('cutsheets').relatedTo(_butcherId).search(query).all() %}
+{% set _table_rows = [] %}
+
+{# Define Data to send to table component #}
+{% for cutsheet in _cutsheets %}
+{% set _animalLabels = [] %}
+	{# Here we define the html for the link, this contains an svg icon #}
+	{% set _link %}
+	<a href="{{siteUrl(base_url ~ '/' ~ cutsheet.id ~ '/' ~ 'edit')}}">
+		<button class="btn-green">Edit{{ inlineSvg('pencil-square', 'ml-5 w-5 h-5') }}</button>
+	</a>
+	{% endset %}
+{% for opt in cutsheet.meatCategoryMultiSelect %}
+    {% if opt.selected %}
+        {% set _animalLabels = _animalLabels|merge([opt.label]) %}
+    {% endif %}
+{% endfor %}
+
+{% set _animalDisplay = _animalLabels|join(', ') %}
+	{# Create new data structure for this cutsheet #}
+	{% set _row = {
+		id: cutsheet.id, 
+		title: cutsheet.title, 
+		animalCategory: _animalDisplay, 
+		type: cutsheet.type.name, 
+		link: _link
+	} %}
+
+	{# Add this cutsheet data to list of cutsheets #}
+	{% set _table_rows = _table_rows|merge([_row]) %}
+{% endfor %}
+
+{% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+	_table_sortby: sortBy,
+	_table_orderby: orderBy,
+} %}

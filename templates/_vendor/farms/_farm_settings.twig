@@ -1,0 +1,24 @@
+{% set links = [['main','Main'],['certificates','Certificates'],['policies','Policies'],['storepage','Store Page'], ['integration' , 'Integration Hub']] %}
+
+{% set base_url = base_url ~ '/settings' %}
+
+{% if (tab ?? false) not in links|array_column(0) %}
+	{% redirect base_url ~ '/main' %}
+{% endif %}
+
+<div class="flex flex-col absolute w-full h-full">
+	<div class="flex flex-col md:flex-row justify-between items-center bg-gray-700 md:px-4 md:h-12 pt-2">
+		<h2 class="text-lg md:text-xl font-bold mb-2 md:mb-0 text-gray-100">Farm Settings</h2>
+
+		<div class="flex w-full justify-stretch md:w-max md:space-x-2 font-semibold text-base capitalize">
+			{% for link in links %}
+				<a id="tab_{{link[0]}}" class="inline-block text-center grow px-4 py-2 border-t border-r border-l border-gray-700 {{link[0] == tab ? 'bg-white text-blue-500' : 'bg-gray-200 hover:bg-white text-black border-b'}}" href="{{siteUrl(base_url ~ '/' ~ link[0])}}">{{link[1]}}</a>
+			{% endfor %}
+		</div>
+
+	</div>
+
+	<div class="grow overflow-y-auto" x-init="$el.scrollTo(0,0)">
+		{% include dirname(_self) ~'_farm_settings_' ~ tab ~ '.twig' %}
+	</div>
+</div>

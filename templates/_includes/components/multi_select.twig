@@ -1,0 +1,135 @@
+{% set fieldname = fieldname ?? '' %}
+{% set max_options = max_options ?? 10 %}
+{% set options = options ?? [] %}
+{% set id = id ?? '' %}
+{% set show_results_always = show_results_always ?? false %}
+
+{#
+options be arrays with element format
+{ value: VALUE, label: LABEL, selected: BOOLEAN } 
+#}
+
+<div
+  class="grow flex flex-col"
+  id="{{id}}"
+  x-data="multiselect({{options|json_encode}},{{max_options}},{{show_results_always ? 'true' : 'false'}})"
+  x-bind="binds"
+  x-effect="fieldname = {{fieldname}}; get_ops(); {{xeffect ?? ''}}"
+>
+    <input type="hidden" x-bind:name="fieldname" value="">
+
+	<div class="hidden">
+		<template x-for="(op, index) in options.filter(o => o.selected)" :key="index">
+			<input type="hidden" x-bind:name="fieldname+'[]'" x-bind:value="op.value">
+		</template>
+	</div>
+
+	<div class="flex mb-2 flex-wrap">
+		<template x-for="(op, index) in options.filter(o => (o.show && o.selected))" :key="index">
+		<div class="flex select-none items-center m-1 py-1 px-2 text-sm bg-green-100 rounded-md">
+			<span class="mr-2" x-text="op.label"></span>
+			<span class="text-blue-500 hover:text-black cursor-pointer" x-on:click="remove_op(op)">{{inlineSvg("x-circle","h-6")}}</span>
+		</div>
+		</template>
+	</div>
+
+	<div class="grow flex flex-col" x-on:click.outside="show_results=false">
+		<div class="p-1">
+			{% include '_includes/components/autocomplete_input.twig' with {
+				fieldname: 'multi_select_search_' ~ (id is defined ? id : 'default'),
+				placeholder: 'Search',
+				xmodel: 'searchstring'
+			} %}
+		</div>
+		<div class="grow relative max-h-64 overflow-y-auto mb-2 p-1">
+		<div x-show="show_results || show_results_always" class="w-full flex flex-col p-4 bg-gray-100 min-h-[200px]">
+			<template x-for="(op, index) in options.filter(o => o.in_results)" :key="index">
+				<div class="flex items-center my-1 p-2 text-sm rounded-md border-2 select-none" x-bind:class="op.selected ? 'bg-gray-200 border-gray-200 hover:border-gray-400' : 'bg-white cursor-pointer border-white hover:border-blue-500 hover:bg-green-100' " x-on:click="!op.selected && add_op(op)">
+					<span class="mr-2" x-text="op.label"></span>
+				</div>
+			</template>
+			<div x-show="!has_results" class="my-1 p-2 text-sm">
+				<span>No results found.</span>
+			</div>
+		</div>
+		</div>
+	</div>
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+	Alpine.data('multiselect', (_options = [], _max = 99, _sra = false) => ({
+        fieldname: "",
+		options: _options,
+        max: _max,
+		results: [],
+		searchstring: "",
+		show_results: false,
+        show_results_always: _sra,
+		has_results: false,
+		filters: {},
+		value(_return_full = false) { 
+			if (_return_full) {
+				return this.options.filter(o => o.selected);
+			} else {
+				return this.options.filter(o => o.selected).map(o => o.value);
+			}
+		},
+		results_visible(_show) {
+			this.show_results = true;
+			if (_show) {
+				setTimeout(() => {
+					this.$root.scrollIntoView({ block: 'end',  behavior: 'smooth' });
+				}, 100);
+			}
+		},
+		remove_op(_op) {
+			_op.selected = false;
+			this.get_ops();
+			},
+		add_op(_op) {
+			let _selected_num = _.where(this.options, {selected: true}).length;
+			if ((_selected_num < this.max) && (_op.selected == false)) {
+				_op.selected = true;
+			}
+			this.get_ops();
+		},
+		get_ops() {
+			this.has_results = false;
+			this.options.forEach((_op) => {
+				_op.show = true;
+				//check against any filters
+				for (const filter in this.filters) {
+					if (_op[filter] != this.filters[filter]) {
+						_op.show = false;
+						break;
+					}
+				}
+				_op.in_results = false;
+				//check against search (for results only)
+				if (_op.show && ((this.searchstring == "") || _op.label.toLowerCase().includes(this.searchstring.toLowerCase()))) {
+					_op.in_results = true;
+					this.has_results = true;
+				}
+			});
+
+			
+			//console.log(this.$root);
+		},
+		init() {
+            this.get_ops()
+		},
+		binds: {
+      		['@set-multi-filter.window']() {
+				let _options = this.$event.detail;
+				if (_options.id == this.$root.id) {
+					this.filters = _options.filters;
+					this.searchstring = "";
+					this.get_ops();
+				}
+			}
+		}
+	}))
+});
+
+{% endjs %}

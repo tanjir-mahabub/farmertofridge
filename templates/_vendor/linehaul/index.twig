@@ -1,0 +1,162 @@
+{# linehaul/index.twig #}
+{% requireLogin %}
+
+{# Use the dedicated linehaul layout (it already resolves farm + sidebar) #}
+{% extends '_vendor/linehaul/linehaul_layout.twig' %}
+
+{# Optional: override the header (kept to show page-specific title) #}
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3','h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Line Haul & Delivery</h2>
+</div>
+{% endblock %}
+
+{# The layout exposes page_content — put the table + JS here #}
+{% block page_content %}
+{% import "_includes/components/table.twig" as tbl %}
+
+{% set csrfToken = craft.app.request.csrfToken %}
+{% set enabledZoneIds = enabledZoneIds ?? [] %}
+
+{# Filter to valid zones #}
+{% set validZones = [] %}
+{% for z in zones %}
+  {% if z.id is defined and z.id and z.id > 0 %}
+    {% set validZones = validZones|merge([z]) %}
+  {% endif %}
+{% endfor %}
+
+<div class="p-4 lg:p-6 "
+     x-data="zonesTable({
+       vendorId: {{ farm.id }},
+       enabledZoneIds: {{ enabledZoneIds|json_encode|raw }},
+       csrfToken: '{{ csrfToken|e('js') }}'
+     })">
+
+  <div class="flex justify-between items-center mb-3">
+    <h3 class="text-lg font-semibold">Zones ({{ validZones|length }})</h3>
+    <a href="{{ url('v/farms/' ~ farm.id ~ '/line-haul-and-delivery', { refresh: 1 }) }}"
+       class="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+      {{ inlineSvg('arrow-path', 'h-4') }} Refresh Becool zones
+    </a>
+  </div>
+
+  {# Table headers #}
+  {% set _table_headers = [
+    { handle: 'idx',                 label: '#',                          width: 'w-12',  sortable: false},
+    { handle: 'enabled',             label: 'Enabled / toggle',           width: 'w-32',  sortable: false },
+    { handle: 'zone_id',             label: 'Zone ID',                    sortable: false},
+    { handle: 'zone_name',           label: 'Zone Name',                  sortable: false},
+    { handle: 'region_id',           label: 'Region ID',                  sortable: false},
+    { handle: 'region_name',         label: 'Region Name',                sortable: false},
+    { handle: 'depot_id',            label: 'Depot ID',                   sortable: false},
+    { handle: 'depot_name',          label: 'Depot Name',                 sortable: false},
+    { handle: 'depot_code',          label: 'Depot Code',                 sortable: false},
+    { handle: 'linehaul_delay_days', label: 'Line Haul Day Delay',        sortable: false},
+    { handle: 'base_cost',           label: '$ Base Cost (1st Box)',      sortable: false},
+    { handle: 'per_box_cost',        label: '$ Per-box shipping cost',    sortable: false},
+    { handle: 'locations_count',     label: '# Locations',                sortable: false},
+    { handle: 'locations_link',      label: 'Enable Location',            sortable: false }
+  ] %}
+
+  {# Rows #}
+  {% set _table_rows = [] %}
+  {% for z in validZones %}
+    {% set rule = zoneRulesById[z.id] ?? null %}
+    {% set row = {
+      idx: loop.index,
+      enabled: '
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" class="peer sr-only"
+                 :checked="isZoneEnabled(' ~ (z.id) ~ ')"
+                 @change="toggleZone({ id: ' ~ (z.id) ~ ', name: \'' ~ (z.name|e('js')) ~ '\' })">
+          <span class="h-5 w-10 rounded-full bg-gray-300 relative transition
+                       peer-checked:bg-green-600
+                       after:content-[\'\'] after:absolute after:top-0.5 after:left-0.5
+                       after:h-4 after:w-4 after:bg-white after:rounded-full after:transition
+                       peer-checked:after:translate-x-5"></span>
+        </label>
+      ',
+      zone_id: '#' ~ z.id,
+      zone_name: z.name ?? 'N/A',
+      region_id: z.region_id is defined ? z.region_id : '',
+      region_name: z.region_name ?? '',
+      depot_id: z.depot_id is defined ? z.depot_id : '',
+      depot_name: z.depot_name ?? '',
+      depot_code: z.depot_code ?? '',
+      linehaul_delay_days: rule ? (rule.lineHaulDelayDays ?? 0) : '-',
+      base_cost:    rule and rule.baseCost is not null ? ('$' ~ (rule.baseCost|number_format(2, '.', ','))) : '-',
+      per_box_cost: rule and rule.perBoxCost is not null ? ('$' ~ (rule.perBoxCost|number_format(2, '.', ','))) : '-',
+      locations_count: (z.locations is defined and z.locations is iterable) ? (z.locations|length) : 0,
+      locations_link: '
+        <a x-show="isZoneEnabled(' ~ (z.id) ~ ')"
+           href="' ~ url('v/farms/' ~ farm.id ~ '/linehaul/zone/' ~ z.id ~ '/locations') ~ '"
+           class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-green-700 hover:underline">
+          View
+        </a>
+      '
+    } %}
+    {% set _table_rows = _table_rows|merge([row]) %}
+  {% endfor %}
+
+  {% set _table_orderby = craft.app.request.getParam('orderBy') ?? 'zone_name' %}
+  {% set _table_sortby  = craft.app.request.getParam('sortBy')  ?? 'asc' %}
+
+  {{ tbl.begin(_table_headers, '', null) }}
+  {{ tbl.rows(_table_headers, _table_rows, _table_orderby, _table_sortby, 'No valid zones found.') }}
+  {{ tbl.end() }}
+
+  {% if stats is defined %}
+    <p class="text-xs text-gray-500 mt-2">
+      Scanned: {{ stats.scanned ?? '—' }}, Hits: {{ stats.hits ?? '—' }}, Misses: {{ stats.consecMisses ?? '—' }}, Took: {{ stats.durationSec ?? '—' }}s
+    </p>
+  {% endif %}
+</div>
+
+<script>
+function zonesTable({ vendorId, enabledZoneIds, csrfToken }) {
+  return {
+    vendorId,
+    enabled: new Set(enabledZoneIds.map(id => Number(id)).filter(id => !isNaN(id) && id > 0)),
+    csrfToken,
+
+    isZoneEnabled(zoneId) {
+      const id = Number(zoneId);
+      return !isNaN(id) && id > 0 && this.enabled.has(id);
+    },
+
+    async toggleZone(z) {
+      const zoneId = Number(z.id);
+      if (isNaN(zoneId) || zoneId <= 0) {
+        console.error('Invalid zone ID:', z.id);
+        return;
+      }
+      const willEnable = !this.enabled.has(zoneId);
+
+      // Optimistic UI
+      if (willEnable) this.enabled.add(zoneId); else this.enabled.delete(zoneId);
+      this.enabled = new Set(this.enabled); // force reactivity
+
+      try {
+        const res = await fetch(`/v/farms/${this.vendorId}/linehaul/zone-toggle`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrfToken },
+          body: JSON.stringify({ zoneId, zoneName: z.name, enabled: willEnable })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const j = await res.json();
+        if (!j.success) throw new Error(j.error || 'Save failed');
+      } catch (e) {
+        // revert
+        if (willEnable) this.enabled.delete(zoneId); else this.enabled.add(zoneId);
+        this.enabled = new Set(this.enabled);
+        console.error('Could not save:', e.message);
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

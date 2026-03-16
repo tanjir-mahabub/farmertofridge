@@ -1,0 +1,190 @@
+{% set product = product ?? (craft.products.status(null).id(_productId).one() ?? null) %}
+{% set owner = product[product.productOwner ~ 'Id'].one() ?? null %}
+
+{# Product meat cats: prefer selected; if none, use all #}
+{% set productMeatCatsRaw = (product.meatCategoryMultiSelect ?? []) %}
+{% set hasSelected = productMeatCatsRaw|filter(o => o.selected ?? false)|length > 0 %}
+{% set productMeatCats = (hasSelected
+  ? productMeatCatsRaw|filter(o => o.selected ?? false)
+  : productMeatCatsRaw)
+  |map(o => (o.value ?? o)|trim|lower)
+  |filter(v => v)
+  |unique
+%}
+
+{% set farmEntry = product.farmId.one() ?? null %}
+{% set butchers = [] %}
+
+{% if owner %}
+  {% for b in owner.connectedBusinesses.type('butcher').all() %}
+
+    {# Match ONLY by meatCategoryMultiSelect (OR semantics) #}
+    {% set matchedCutsheet = productMeatCats|length
+      ? craft.entries()
+          .section('cutsheets').type('default')
+          .butcherId(b.id)
+          .meatCategoryMultiSelect(productMeatCats)
+          .one()
+      : null
+    %}
+
+    {# Normalize cutsheet meat categories -> cutsheet_animals #}
+    {% set cs_raw = matchedCutsheet ? (matchedCutsheet.meatCategoryMultiSelect ?? []) : [] %}
+    {% set cs_vals = (cs_raw is iterable ? cs_raw : [cs_raw])
+      |map(v => (v is iterable ? (v.value ?? v) : v))
+      |map(v => v is string ? v|trim : v)
+      |filter(v => v)
+    %}
+    {% set cutsheet_animals = cs_vals|map(v => { label: v, value: v }) %}
+
+    {# Rates #}
+    {% set rate = butcherGetRates(b, productMeatCats)  %}
+    {% set flatRate       = rate.flatRate       ?? 0 %}
+    {% set processingFee  = rate.processingFee  ?? 0 %}
+    {% set transportFee   = rate.transportFee   ?? 0 %}
+
+    {% set pr_in = rate.portionRates ?? {} %}
+    {% set portionRates = {
+      portion8Enabled: pr_in.portion8Enabled ?? false,
+      portion8Cost:    pr_in.portion8Cost    ?? 0,
+      portion4Enabled: pr_in.portion4Enabled ?? false,
+      portion4Cost:    pr_in.portion4Cost    ?? 0,
+      portion2Enabled: pr_in.portion2Enabled ?? false,
+      portion2Cost:    pr_in.portion2Cost    ?? 0,
+      portion1Enabled: pr_in.portion1Enabled ?? false,
+      portion1Cost:    pr_in.portion1Cost    ?? 0
+    } %}
+
+    {# Safe logo/address #}
+    {% set logoAsset = b.businessLogo.one() %}
+    {% set logoUrl   = logoAsset ? logoAsset.getUrl('medium') : '' %}
+    {% set address   = [b.location.city ?? '', b.location.state ?? '', b.location.zip ?? '']|filter(v => v)|join(', ') %}
+
+    {% set butchers = butchers|merge([{
+      id: b.id|string,
+      title: b.title,
+      description: b.shortDescription,
+      logo: logoUrl,
+      address: address,
+      lat: b.location.lat ?? -25,
+      lng: b.location.lng ?? 133,
+
+      matched_cutsheet_id: matchedCutsheet ? matchedCutsheet.id : null,
+      cutsheet_animals: cutsheet_animals,
+
+      portionRates: portionRates,
+      flatRate: flatRate,
+      processingFee: processingFee,
+      transportFee: transportFee,
+
+      connected: farmEntry ? b.connectedBusinesses.id(farmEntry.id).exists() : false
+    }]) %}
+  {% endfor %}
+{% endif %}
+
+{% set butcher_ops = butchers|map((b) => {
+  label: _self.butcherop(b,product),
+  value: b.id,
+}) %}
+
+{% macro butcherop(butcher,product) %}
+  <div class="flex items-center justify-between p-4 border rounded-lg bg-white shadow-sm">
+    <div class="flex items-center space-x-4">
+      <img src="{{ butcher.logo }}" class="h-16 w-16 object-contain rounded border border-gray-200">
+      <div class="flex flex-col justify-center">
+        <p class="font-semibold text-gray-800">{{ butcher.title }}</p>
+        <p class="text-sm text-gray-600">{{ butcher.description }}</p>
+        <p class="text-xs text-gray-500">{{ butcher.address }}</p>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center justify-center text-center px-3">
+      <div class="{{ butcher.connected ? 'bg-green-600' : 'bg-yellow-600' }} px-3 py-1.5 text-white rounded text-sm font-medium">
+        {% if butcher.connected %}
+          Connected
+        {% else %}
+          Pending
+          <p class="text-xs opacity-90 mt-1">(Publishing disabled until connection is confirmed)</p>
+        {% endif %}
+      </div>
+
+      {# PRODUCT meat cats (trim/lower) #}
+      {% set productMeatValues = (product.meatCategoryMultiSelect ?? [])
+        |filter(o => (o.selected ?? true))          
+        |map(o => (o.value ?? '')|lower|trim)
+        |filter(v => v)
+        |unique %}
+
+      {# BUTCHER cutsheet meat cats (trim/lower) #}
+      {% set butcherMeatValues = [] %}
+      {% for v in (butcher.cutsheet_animals ?? []) %}
+        {% set val = (v.value ?? v)|lower|trim %}
+        {% if val %}
+          {% set butcherMeatValues = butcherMeatValues | merge([val]) %}
+        {% endif %}
+      {% endfor %}
+      {% set butcherMeatValues = butcherMeatValues|unique %}
+
+      {# Intersection ONLY on meatCategoryMultiSelect #}
+      {% set supported = productMeatValues | filter(v => v in butcherMeatValues) %}
+
+      {# Debug if needed #}
+      {# {{ dump(productMeatValues) }} {{ dump(butcherMeatValues) }} {{ dump(supported) }} #}
+
+      {% if supported is empty %}
+        <div class="alert-red text-xs text-red-700 mt-2 text-center">
+          This butcher doesn't have a matching cutsheet (meat category).
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+
+
+
+{% if sprig.isInclude %}
+  <div class="w-full max-w-7xl mx-auto px-6  flex flex-col items-center justify-center" sprig s-trigger="butcher_query from:window" s-target="#bresults" s-swap="innerHTML">
+    <div class="mb-4 w-full text-center">
+      <span class="field-label block font-semibold text-gray-800">Butcher{{ fieldInstructions('butcherId',product) }}</span>
+    </div>
+
+    <div x-cloak x-show="butchers_loading" class="w-full text-center py-8 bg-gray-50">
+      {% include '_includes/loader.twig' %}
+    </div>
+
+    <div id="bresults" class="relative w-full flex flex-col items-center justify-center">
+{% endif %}
+
+      <div x-init="butchers_loading = false; butchers = {{ butchers|json_encode }};"></div>
+
+      {% if butcher_ops|length > 0 %}
+        <div class="w-full flex flex-col items-center justify-center">
+          {% include '_includes/components/radio_input.twig' with {
+            options: butcher_ops,
+            fieldname: "'fields[butcherId][]'",
+            wide: true,
+            xmodel: 'butcherId',
+            radio_layout: 'vertical',
+          } %}
+        </div>
+      {% else %}
+        <div class="alert-red text-center mt-4">
+          <p>There are no butchers connected to <span class="font-medium">{{ owner.title }}</span>.</p>
+        </div>
+      {% endif %}
+
+{% if sprig.isInclude %}
+    </div>
+
+    <div class="w-full flex justify-center mt-6">
+      <button
+        type="button"
+        class="btn-green inline-flex items-center justify-center px-5 py-2.5 rounded-md shadow-sm bg-gray-100 hover:bg-gray-200 text-gray-800 transition-colors duration-200"
+        x-on:click="cm.set_type('butcher'); open_modal('connections_modal')"
+      >
+        Add Butcher Connection
+      </button>
+    </div>
+  </div>
+{% endif %}

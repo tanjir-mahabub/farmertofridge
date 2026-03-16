@@ -1,0 +1,118 @@
+<!-- Template: {{ _self }}.twig -->
+{#
+Outputs the site's global main navigation based on path and included `pages` array.
+
+@var cart        \craft\commerce\elements\Order
+@var currentUser \craft\elements\User
+#}
+
+
+{# {% set pages = [
+  {
+    label: 'Products',
+    url: 'shop'
+  },
+  {
+    label: 'My Orders',
+    url: 'shop/customer/orders'
+  },
+  {
+    label: 'Account Settings',
+    url: 'shop/customer/settings'
+  },
+] %} #}
+
+
+{% if currentUser %}
+
+  {% set pages = [
+    {
+      label: 'Shop',
+      url: 'shop'
+    },
+    {
+      label: 'My Orders',
+      url: 'shop/customer/orders'
+    },
+    {
+      label: 'Account Settings',
+      url: 'shop/customer/settings'
+    },
+    {
+      label: 'Ticket Submitted',
+      url: 'shop/customer/tickets'
+    },
+  ] %}
+
+   {# {% else %} #}
+  {% requireLogin %}
+{% endif %}
+
+
+{% set currentPath = craft.app.request.pathInfo %}
+{% set activeClasses = 'bg-white' %}
+{% if 'checkout' not in currentPath %}
+  <div class="bg-gradient-to-r from-green-800 to-green-600 shadow-md">
+    <div class="container mx-auto px-4 py-3 max-w-screen-xl">
+      <nav class="flex items-center justify-between"
+           role="navigation"
+           aria-label="Main">
+
+          <div class="flex-shrink-0 mr-4">
+            <img src="{{siteUrl}}webassets/f2f_logo_horizontal_white.svg" alt="Farmer to Fridge" class="h-10">
+          </div>
+
+          {% if currentUser %}
+            <div class="flex space-x-2 overflow-x-auto py-2 scrollbar-hide">
+              {% for page in pages %}
+                <a href="{{ url(page.url) }}"
+                  class="{{ page.url in currentPath 
+                    ? 'bg-white text-green-700 shadow-md border-transparent' 
+                    : 'bg-transparent text-white hover:bg-white/10 border-white/20' }} 
+                    px-4 py-2 rounded-md transition duration-200 ease-in-out text-sm font-medium border">
+                  {{- page.label|t -}}
+                </a>
+              {% endfor %}
+            </div>
+            
+            <div class="hidden md:block flex-shrink-0 ml-4">
+              <div class="flex items-center space-x-2">
+                <span class="text-white text-sm">Hello, {{ currentUser.fullName }}</span>
+                <a href="{{ url('logout') }}" class="text-white hover:text-green-200 text-sm font-medium">
+                  <span class="hidden sm:inline">Log out</span>
+                  <span class="sm:hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm7 4a1 1 0 10-2 0v4a1 1 0 102 0V7z" clip-rule="evenodd" />
+                      <path d="M8 11a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
+                    </svg>
+                  </span>
+                </a>
+              </div>
+            </div>
+          {% endif %}
+
+      </nav>
+    </div>
+  </div>
+{% endif %}
+
+
+{% if currentUser %}
+    {% if userAddresses|length %}
+       
+    {% else %}
+        <div class="container mx-auto px-4 max-w-screen-xl">
+          <div class="alert-red p-4 my-4 rounded-lg shadow-sm border-l-4 border-red-600 flex items-start">
+              <div class="text-red-600 mr-3 mt-1">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg>
+              </div>
+              <div>
+                <h1 class="font-bold text-lg">You don't have any addresses yet.</h1>
+                <p class="mt-1">Please <a href="{{ url('/shop/customer/settings/addresses/edit') }}" class="font-medium underline text-red-700 hover:text-red-800">create an address</a> to continue shopping.</p>
+              </div>
+          </div>
+        </div>
+    {% endif %}
+{% endif %}

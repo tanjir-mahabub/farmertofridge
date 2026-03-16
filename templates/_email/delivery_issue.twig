@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Delivery Issue Reported | FarmertoFridge</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #f0f2f5;
+      font-family: 'Lato', Arial, sans-serif;
+      color: #333;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background-color: #ffffff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .header {
+      background-color: #61ce70;
+      color: #fff;
+      padding: 30px 20px;
+      text-align: center;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+
+    .content {
+      padding: 30px 25px;
+    }
+
+    .content p {
+      margin: 12px 0;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .content strong {
+      display: inline-block;
+      width: 140px;
+      color: #222;
+    }
+
+    .highlight {
+      color: #61ce70;
+      font-weight: 600;
+    }
+
+    .message-box {
+      background-color: #f7f9fb;
+      padding: 15px 20px;
+      border-left: 4px solid #61ce70;
+      margin-top: 10px;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+
+    .footer {
+      background-color: #f9f9f9;
+      padding: 20px;
+      text-align: center;
+      font-size: 13px;
+      color: #777;
+    }
+
+    a.button {
+      display: inline-block;
+      background-color: #61ce70;
+      color: #fff !important;
+      padding: 10px 18px;
+      border-radius: 5px;
+      text-decoration: none;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Delivery Issue Reported</h1>
+    </div>
+    <div class="content">
+      <p><strong>Order ID:</strong> <span class="highlight">{{ orderId }}</span></p>
+      <p><strong>Reported by:</strong>
+        {% if user.fullName %}
+          <span>{{ user.fullName }} ({{ user.email }})</span>
+        {% else %}
+          <span>{{ user.email }}</span>
+        {% endif %}
+      </p>
+      <p><strong>Issue Type:</strong> <span class="highlight">{{ type }}</span></p>
+
+      <p><strong>Message:</strong></p>
+      <div class="message-box">{{ message }}</div>
+
+      {% if imagePath %}
+        <p><strong>Attached Image:</strong></p>
+        <a href="{{ imagePath }}" class="button" target="_blank">View Image</a>
+      {% endif %}
+
+      <p><strong>Date Reported:</strong> {{ date|date('Y-m-d H:i:s') }}</p>
+    </div>
+    <div class="footer">
+      &copy; {{ "now"|date("Y") }} Farmer to Fridge. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>

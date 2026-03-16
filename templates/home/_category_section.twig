@@ -1,0 +1,62 @@
+{% set animalCategories = craft.categories()
+    .group('animalCategory')  
+    .with(['animalCategoryWebImage'])
+    .all() %}
+{# {{dump(animalCategories)}} #}
+<section class="py-16 bg-gray-50 w-full">
+    <div class="container max-w-7xl mx-auto px-6 ">
+        <div class="text-center mb-10">
+            <h2 class="text-3xl md:text-4xl font-bold mb-4">Explore Our Meat Categories</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto">
+                From tender cuts to flavorful favorites, explore our premium selection of ethically sourced, farm-fresh meats. Each product is carefully chosen for quality, taste, and sustainability.
+            </p>
+        </div>
+
+      <div class="relative">
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+    {% for animal in animalCategories %}
+      {% set image = animal.animalcategorywebimage.one() ?? null %}
+
+      <a href="{{ url('shop', { category: animal.title }) }}" class="group block h-full">
+        <div class="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 transform group-hover:scale-[1.02] group-hover:shadow-lg h-full">
+          <div class="h-56 relative overflow-hidden bg-gray-200">
+            {% if image %}
+              {% set imgWebp   = image.getUrl({ width: 600,  format: 'webp', quality: 80 }) %}
+              {% set imgWebp2x = image.getUrl({ width: 1200, format: 'webp', quality: 75 }) %}
+              {% set imgJpg    = image.getUrl({ width: 600,  format: 'jpg',  quality: 82 }) %}
+              <picture>
+                <source type="image/webp" srcset="{{ imgWebp }} 1x, {{ imgWebp2x }} 2x">
+                <img
+                  src="{{ imgJpg }}"
+                  alt="{{ animal.title }}"
+                  width="600" height="448"
+                  class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  loading="lazy"
+                  decoding="async"
+                >
+              </picture>
+            {% else %}
+              <div class="w-full h-full flex items-center justify-center">
+                <svg class="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+              </div>
+            {% endif %}
+
+            <div class="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex items-end">
+              <div class="p-6 w-full">
+                <h3 class="font-bold text-lg md:text-xl text-white">
+                  {{ animal.title }}
+                </h3>
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+
+    {% endfor %}
+  </div>
+</div>
+
+    </div>
+</section>

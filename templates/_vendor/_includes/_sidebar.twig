@@ -1,0 +1,7 @@
+{% set always_hidden = always_hidden ?? false %}
+<div {{always_hidden ? 'x-cloak' : ''}} x-data="typeof sidebar !== 'undefined' ? sidebar : {open: false, binds: {}}" x-bind="binds" id="{{sidebar_id ?? ''}}" class="shrink-0 w-full absolute h-full z-50 lg:w-auto lg:p-0 {{always_hidden ? '' : 'lg:relative lg:right-0'}} transition duration-300 ease-in-out" x-bind:class="open ? 'right-0 bg-[rgba(0,0,0,0.5)]' : 'right-[9999px]'">
+	<div class="group/sidebar absolute w-auto overflow-y-auto h-full transition-all duration-300 ease-in-out {{always_hidden ? '' : 'lg:relative lg:left-0'}}" x-bind:class="open ? 'left-0' : 'left-[-100%]'" x-on:click.outside="if(open){open=false}">
+        {% block sidebar_content %}{% endblock %}
+	</div>
+</div>
+

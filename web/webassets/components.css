@@ -1,0 +1,553 @@
+@layer components {
+    .btn {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn:disabled,
+    .btn-green:disabled,
+    .btn-red:disabled,
+    .btn-light:disabled,
+    .btn-yellow:disabled,
+    .btn-dark:disabled,
+    .btn-purple:disabled {
+        @apply opacity-50 cursor-not-allowed pointer-events-none;
+    }
+
+    .btn-dark {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-white bg-gray-800 hover:bg-gray-900 focus:ring-gray-300 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-light {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200 focus:ring-gray-200 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-yellow {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-gray-900 bg-yellow-400 hover:bg-yellow-500 focus:ring-yellow-300 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-green {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-white bg-green-600 hover:bg-green-700 focus:ring-green-300 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-red {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-white bg-red-600 hover:bg-red-700 focus:ring-red-300 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-purple {
+        @apply inline-flex items-center justify-center py-2 px-4 text-sm font-medium tracking-wide rounded-lg text-white bg-purple-600 hover:bg-purple-700 focus:ring-purple-300 focus:ring-4 focus:outline-none transition-all duration-200 cursor-pointer;
+    }
+
+    .btn-sm {
+        @apply py-1 px-3 text-xs;
+    }
+
+    .field-label {
+        @apply block text-sm font-medium text-gray-700 select-none mb-2;
+    }
+
+    .field-label-desc {
+        @apply block text-xs font-normal text-gray-500 mt-1 mb-2;
+    }
+
+    .form-group {
+        @apply mb-5;
+    }
+
+    .form-input,
+    input[type=text],
+    input[type=password],
+    input[type=email],
+    input[type=tel],
+    input[type=number],
+    input[type=url],
+    input[type=date],
+    input[type=time],
+    input[type=search],
+    textarea {
+        @apply block w-full px-4 py-3 text-base
+               bg-white border border-gray-300 rounded-lg
+               shadow-sm
+               text-gray-900
+               focus:ring-2 focus:ring-green-200 focus:border-green-500 focus:outline-none
+               hover:border-gray-400
+               disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed
+               placeholder:text-gray-400 placeholder:font-normal
+               transition duration-200 ease-in-out;
+    }
+
+    select {
+        @apply block w-full px-4 py-3 text-base
+               bg-white border border-gray-300 rounded-lg
+               shadow-sm appearance-none
+               text-gray-900
+               focus:ring-2 focus:ring-green-200 focus:border-green-500 focus:outline-none
+               hover:border-gray-400
+               disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed
+               transition duration-200 ease-in-out
+               bg-no-repeat bg-right pr-10;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+        background-size: 1.5em 1.5em;
+        background-position: right 0.75rem center;
+    }
+
+    input[type=checkbox] {
+        @apply h-5 w-5 rounded-md border-gray-300 text-green-600 shadow-sm
+               focus:ring-2 focus:ring-green-400 focus:ring-offset-1
+               cursor-pointer
+               disabled:opacity-50 disabled:cursor-not-allowed
+               transition duration-200 ease-in-out;
+    }
+
+    input[type=radio] {
+        @apply h-5 w-5 border-gray-300 text-green-600 shadow-sm
+               focus:ring-2 focus:ring-green-400 focus:ring-offset-1
+               cursor-pointer
+               disabled:opacity-50 disabled:cursor-not-allowed
+               transition duration-200 ease-in-out;
+    }
+
+    .form-input-error,
+    .input-error {
+        @apply border-red-500 focus:ring-red-200 focus:border-red-500 
+               text-red-900 placeholder-red-300 pr-10;
+    }
+    
+    .input-success {
+        @apply border-green-500 focus:ring-green-200 focus:border-green-500;
+    }
+
+    .error-message {
+        @apply mt-2 text-sm text-red-600 font-medium;
+    }
+
+    .success-message {
+        @apply mt-2 text-sm text-green-600 font-medium;
+    }
+
+    .form-row {
+        @apply flex flex-wrap -mx-2 gap-y-4;
+    }
+
+    .form-col {
+        @apply px-2;
+    }
+
+    .form-actions {
+        @apply mt-8 flex justify-end space-x-4;
+    }
+
+    .table {
+        @apply text-left text-sm font-light table-auto w-full
+    }
+
+    .table-header {
+        @apply border-t text-gray-100 font-medium border-b-2 border-gray-700 bg-gray-600
+    }
+
+    .table-header>th,
+    .table-header>td {
+        @apply first:border-l border-r border-gray-700 font-medium p-3
+    }
+
+    .table-row {
+        @apply border-b border-gray-400 even:bg-gray-50 hover:bg-green-100
+    }
+
+    .table-row:first-child {
+        @apply border-t
+    }
+
+    .table-row > td {
+        @apply border-r border-gray-300 p-3
+    }
+
+    .table-row.first-col-bold > td:first-child {
+        @apply first:bg-gray-100 first:font-medium
+    }
+
+    .table-row.first-col-bold:hover > td {
+        @apply first:bg-green-100
+    }
+
+    .table-row.first-col-bold:nth-child(even) > td {
+        @apply first:bg-gray-200
+    }
+
+    .table-row.first-col-bold:nth-child(even):hover>td {
+        @apply first:bg-green-200
+    }
+
+    .alert {
+        @apply flex items-center text-sm p-4 rounded-lg border
+    }
+
+    .alert-blue {
+        @apply alert text-blue-800 bg-green-50 border-blue-300
+    }
+
+    .alert-red {
+        @apply alert text-red-800 bg-red-50 border-red-300
+    }
+
+    .alert-green {
+        @apply alert text-green-800 bg-green-50 border-green-300
+    }
+
+    .alert-yellow {
+        @apply alert text-yellow-800 bg-yellow-50 border-yellow-300
+    }
+
+    .alert-dark {
+        @apply alert text-gray-800 bg-gray-50 border-gray-300
+    }
+
+    .error-msg {
+        @apply alert-red text-xs font-semibold p-2
+    }
+
+    .error-msg[hidden] {
+        @apply hidden
+    }
+
+    .card {
+        @apply bg-white rounded-lg shadow-md p-6 border border-gray-200;
+    }
+
+    .card-title {
+        @apply text-xl font-semibold mb-4;
+    }
+
+    .card-body {
+        @apply space-y-4;
+    }
+
+    .card-footer {
+        @apply mt-6 pt-4 border-t border-gray-200;
+    }
+
+    .dashboard-section {
+        @apply p-4 bg-gray-100 w-full overflow-y-auto
+    }
+
+    .dashboard-section-title {
+        @apply text-2xl font-semibold mb-4
+    }
+
+    .dashboard-sidebar-btn {
+        @apply p-2 leading-none text-white bg-green-800 lg:hidden
+    }
+
+    .dashboard-content {
+        @apply p-4 grow flex flex-col
+    }
+    
+    .section-container {
+        @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8
+    }
+    
+    .section-title {
+        @apply text-2xl font-bold mb-6
+    }
+
+    /* Badge styles */
+    .badge {
+        @apply inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-md;
+    }
+    
+    .badge-dark {
+        @apply bg-gray-800 text-white;
+    }
+    
+    .badge-green {
+        @apply bg-green-100 text-green-800;
+    }
+    
+    .badge-red {
+        @apply bg-red-100 text-red-800;
+    }
+    
+    .badge-yellow {
+        @apply bg-yellow-100 text-yellow-800;
+    }
+    
+    .badge-blue {
+        @apply bg-green-100 text-blue-800;
+    }
+    
+    .badge-purple {
+        @apply bg-purple-100 text-purple-800;
+    }
+
+    /* Fix for Alpine.js x-cloak to prevent menu flashing */
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* Hide scrollbar but keep functionality */
+    .scrollbar-hide {
+        -ms-overflow-style: none;  /* IE and Edge */
+        scrollbar-width: none;  /* Firefox */
+    }
+    
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none; /* Chrome, Safari and Opera */
+    }
+
+    /* Address form specific styling */
+    .address-form {
+        @apply card max-w-3xl mx-auto
+    }
+    
+    .address-form .form-group {
+        @apply mb-5
+    }
+    
+    .address-form .form-actions {
+        @apply flex justify-between sm:justify-end
+    }
+    
+    .address-form .address-checkbox-group {
+        @apply flex items-center space-x-2 mt-4 mb-6
+    }
+
+    /* Overlay and Modal styles */
+    .overlay {
+        @apply fixed inset-0 z-50 bg-black bg-opacity-75 backdrop-blur-sm transition-opacity
+               hidden;
+    }
+
+    .overlay h1, .overlay h2, .overlay h3 {
+        @apply text-white m-0 leading-tight;
+    }
+
+    .overlay-content {
+        @apply relative w-11/12 max-w-xl mx-auto text-left text-white
+               top-1/2 -translate-y-1/2 
+               bg-gray-900 bg-opacity-85 backdrop-blur-md rounded-2xl
+               shadow-2xl p-8;
+        animation: modalFadeIn 0.4s ease-out;
+    }
+
+    @media (max-width: 640px) {
+        .overlay-content {
+            top: 1rem;
+            transform: translateY(0);
+            max-height: calc(100vh - 2rem);
+            overflow-y: auto;
+        }
+    }
+
+    @keyframes modalFadeIn {
+        from { opacity: 0; transform: translateY(-60%); }
+        to { opacity: 1; transform: translateY(-50%); }
+    }
+
+    /* Autocomplete styles */
+    .autocomplete-container {
+        @apply relative w-full;
+    }
+
+    .autocomplete-input {
+        @apply form-input pl-10;
+    }
+    /* Table Styles */
+
+    table {
+      @apply min-w-full divide-y divide-gray-200 border-collapse;
+    }
+    
+    /* Table Headers */
+    table thead {
+      @apply bg-gray-50;
+    }
+    
+    table th {
+      @apply px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-gray-200;
+    }
+    
+    /* Table Body */
+    table tbody {
+      @apply bg-white divide-y divide-gray-200;
+    }
+    
+    table tbody tr {
+      @apply hover:bg-gray-50 transition-colors;
+    }
+    
+    table td {
+      @apply px-4 py-3 text-sm text-gray-900 border-b border-gray-200;
+    }
+    
+    /* Table Footer */
+    table tfoot {
+      @apply bg-gray-50 border-t border-gray-200;
+    }
+    
+    table tfoot td {
+      @apply px-4 py-3 text-sm font-medium;
+    }
+    
+    /* Table Variants */
+    /* Striped */
+    .table-striped tbody tr:nth-child(odd) {
+      @apply bg-gray-50;
+    }
+    
+    /* Bordered */
+    .table-bordered {
+      @apply border border-gray-200;
+    }
+    
+    .table-bordered th,
+    .table-bordered td {
+      @apply border border-gray-200;
+    }
+    
+    /* Compact */
+    .table-compact th,
+    .table-compact td {
+      @apply px-2 py-1;
+    }
+    
+    /* Responsive */
+    @media (max-width: 640px) {
+      .table-responsive {
+        @apply block w-full overflow-x-auto;
+      }
+      
+      .table-responsive th,
+      .table-responsive td {
+        @apply whitespace-nowrap;
+      }
+    }
+    
+    /* Status badges in tables */
+    table .status-badge {
+      @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    }
+    
+    table .status-success {
+      @apply bg-green-100 text-green-800;
+    }
+    
+    table .status-warning {
+      @apply bg-yellow-100 text-yellow-800;
+    }
+    
+    table .status-danger {
+      @apply bg-red-100 text-red-800;
+    }
+    
+    table .status-info {
+      @apply bg-green-100 text-blue-800;
+    }
+    
+    table .status-default {
+      @apply bg-gray-100 text-gray-800;
+    }
+    
+    /* Action buttons in tables */
+    table .btn-action {
+      @apply inline-flex items-center justify-center p-1.5 text-sm font-medium rounded-md transition-colors;
+    }
+    
+    table .btn-view {
+      @apply text-blue-700 bg-green-50 hover:bg-green-100;
+    }
+    
+    table .btn-edit {
+      @apply text-amber-700 bg-amber-50 hover:bg-amber-100;
+    }
+    
+    table .btn-delete {
+      @apply text-red-700 bg-red-50 hover:bg-red-100;
+    }
+    
+    /* Table sorting */
+    .table-sortable th {
+      @apply cursor-pointer select-none;
+    }
+    
+    .table-sortable th.sort-asc::after {
+      content: "↑";
+      @apply ml-1;
+    }
+    
+    .table-sortable th.sort-desc::after {
+      content: "↓";
+      @apply ml-1;
+    }
+    
+    /* Vendor admin tables specific styling */
+    .vendor-admin-table {
+      @apply border border-gray-200 rounded-lg overflow-hidden shadow-sm;
+    }
+    
+    .vendor-admin-table thead {
+      @apply bg-gradient-to-r from-green-50 to-blue-50;
+    }
+    
+    .vendor-admin-table th {
+      @apply px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider border-b border-gray-200;
+    }
+    
+    .vendor-admin-table tbody tr:hover {
+      @apply bg-green-50;
+    }
+    
+    .vendor-admin-table td {
+      @apply px-4 py-3 text-sm border-b border-gray-200;
+    }
+    
+    /* Special styling for the vendor tblsum specific tables */
+    table.tblsum {
+      @apply min-w-full divide-y divide-gray-200 border border-gray-200 rounded-lg overflow-hidden shadow-sm;
+    }
+    
+    table.tblsum thead {
+      @apply bg-gradient-to-r from-green-800 to-green-700;
+    }
+    
+    table.tblsum th {
+      @apply px-4 py-3 text-left text-xs font-medium text-white uppercase tracking-wider border-b border-gray-300;
+    }
+    
+    table.tblsum tbody tr {
+      @apply hover:bg-green-50 transition-colors;
+    }
+    
+    table.tblsum td {
+      @apply px-4 py-3 text-sm text-gray-900 border-b border-gray-200;
+    }
+    
+    table.tblsum tfoot {
+      @apply bg-gray-100 font-semibold;
+    }
+    
+    table.tblsum tfoot td {
+      @apply border-t-2 border-gray-300;
+    }
+    
+    /* For the collapsible table summaries */
+    button.collapsible {
+      @apply bg-green-700 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-800 transition-colors w-full text-left;
+    }
+    
+    button.collapsible:after {
+      content: '\002B';
+      @apply float-right font-bold;
+    }
+    
+    button.collapsible.active:after {
+      content: "\2212";
+    }
+    
+    div.content {
+      @apply max-h-0 overflow-hidden transition-all duration-300 ease-in-out bg-white rounded-lg border border-gray-200 p-0;
+    }
+    
+    div.content.active {
+      @apply max-h-screen p-4;
+    } 
+    
+}

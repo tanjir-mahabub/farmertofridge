@@ -1,0 +1,31 @@
+{% set matrix_item = matrix_item ?? { 
+    id: '*OPTIONCUTID*',
+    fieldValues: {},
+    typeId: false,
+} %}
+{# {{dump(matrix_item)}} #}
+{% set matrix_item_id = matrix_item.id|default("new" ~ loop.index ?? '') %}
+{% set __matrix_item_blocktype = matrix_item.typeId ? __blocktypes|where(b => b.id == matrix_item.typeId)|first|json_encode : '*BLOCKTYPE*' %}
+
+<div class="list_option flex flex-col sm:flex-row-reverse bg-white border border-gray-400 shadow-sm rounded-lg mb-4 overflow-hidden" x-data="matrixlist_item('{{matrix_field_name}}','{{matrix_item_id}}',{{__matrix_item_blocktype}})" x-bind:data-id="id" data-id="{{matrix_item_id}}">
+
+    <input type="hidden" name="{{matrix_field_name}}[sortOrder][]" x-bind:value="id">
+    <input type="hidden" x-bind:name="matrix_item_field+'[type]'" x-bind:value="blocktype.handle ?? blocktype.id">
+    <input type="hidden" x-bind:name="matrix_item_field+'[enabled]'" value="1">
+
+    <div class="flex sm:flex-col bg-gray-400 border-b py-4 px-3">
+        <span class="block text-sm p-1 w-7 sm:w-full bg-gray-500 rounded-md text-center text-gray-300 mr-2 sm:mr-0 sm:mb-2" x-text="index+1"></span>
+        <div class="grow flex flex-row sm:flex-col-reverse justify-between">
+            <div class="flex sm:flex-col">
+                <button type="button" class="btn-light !p-0 mr-2 sm:mr-0 sm:mb-2" x-on:click="moveup()">{{inlineSvg('chevron-up','w-7 h-7')}}</button>
+                <button type="button" class="btn-light !p-0" x-on:click="movedown()">{{inlineSvg('chevron-down','w-7 h-7')}}</button>
+            </div>
+            <button type="button" class="btn-red !p-0" x-on:click="remove_option_cut()">{{inlineSvg('x-mark','w-7 h-7')}}</button>
+        </div>
+    </div>
+
+    <div class="p-4 grow flex flex-col md:flex-row ">
+        {% block matrix_item_content %}
+        {% endblock %}
+    </div>
+</div>

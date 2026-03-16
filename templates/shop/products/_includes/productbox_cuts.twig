@@ -1,0 +1,29 @@
+<div class="w-full">
+
+    {% embed '_includes/components/expander.twig' with { expander_title: "Box Contents" } %}
+        {% block expander_content %}
+
+        {% set cuts = product.productBoxCuts.all() %}
+        {% set base_cuts = product_cutsheet.cutsheettable.with(['cutType']).all() %}
+        
+        <div class="divide-y divide-gray-400">
+        {% for cut in cuts %}
+            <div class="flex items-center py-2">
+            {% set cutsheet_cut = base_cuts|filter(c => (c.cutType[0].id == cut.cutType.one().id))|first %}
+            {% set cutsheet_cut_option = cutsheet_cut.cutOptions.id(cut.cutOption).one() %}
+            {% set cut_image = cut.cutImage.one().getUrl('thumb') ?? cutsheet_cut_option.cutOptionImage.one().getUrl('thumb') ?? '' %}
+            <img class="mr-4 w-32" src="{{cut_image}}">
+            <div class="text-sm">
+                <p><span class="font-semibold">{{cut.cutType.one().title}}</span> - {{cutsheet_cut_option.cutOptionName}}</p>
+                <p>{{cut.cutDescription}}</p>
+                {# {% if cut.cutWeightQuantity ??? false %} #}
+                {# <p>Weight / Quantity: {{cut.cutWeightQuantity}}</p> #}
+                {# {% endif %} #}
+            </div>
+            </div>
+        {% endfor %}
+        </div>
+
+    {% endblock %}
+    {% endembed %}
+</div>

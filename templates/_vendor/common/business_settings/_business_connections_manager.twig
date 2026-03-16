@@ -1,0 +1,182 @@
+<style>#connection_map { height: 100%; }</style>
+
+<div x-data="connections_manager" class="flex w-full h-full absolute">
+
+    <div x-show="saving || !initialised" class="absolute w-full h-full top-0 left-0 flex flex-col justify-center items-center" style="background: rgba(0,0,0,0.5); z-index: 200;">
+        {% include "_includes/loader.twig" %}
+        <p class="text-white font-semibold text-lg">Updating</p>
+    </div>
+
+    {% embed "_includes/components/modal.twig" with {'id': 'toggle_visiblity_modal', 'width': 'max-w-xl'} %}
+        {% block content %}
+        <div class="p-6 text-center">
+            <div>
+                {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+                <h3 x-show="openToConnections" class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to hide this business and prevent new business connections?</h3>
+                <h3 x-show="!openToConnections" class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to show this business and allow new business connections?</h3>
+                <button type="button" x-on:click="set_open(!openToConnections); close_modal();" class="btn-red">Yes, I'm sure</button>
+                <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+            </div>
+        </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'change_connection_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="p-6 text-center">
+            {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+            <h3 class="mb-5 text-lg font-normal text-gray-500" x-text="modal_text"></h3>
+            <button type="button" x-on:click="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+            <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'add_op_modal', 'width': 'max-w-2xl h-full'} %}
+    {% block content %}
+        <form id="addopform" x-show="add_op_status=='init'" x-validate x-validate.validate-on-submit x-on:submit.prevent="submit_add_op($el)" class="p-4 h-full overflow-y-auto">
+
+            {{ csrfInput() }}
+            <input type="hidden" name="id" value="{{this_business.id}}">
+            <input type="hidden" name="businessType" x-bind:value="add_op_type">
+
+            <div class="mb-4">
+                <span class="field-label"><span x-text="add_op_type" class="capitalize"></span> Business Name</span>
+                <input type="text" required name="businessName" placeholder="Enter Business Name" value="">
+                {{fieldError("businessName", "Business Name is required.")}}
+            </div>
+
+            <p class="text-sm font-semibold">Contact Details</p>
+            {% include '_includes/components/contact_details_input.twig' with {fieldsrequired: true, includeaddress: false} %}
+
+            <div class="my-4 w-full">
+                <span class="field-label">Address</span>
+                {% include '_includes/components/address_input.twig' with {
+                    addressField: contactDetails.address ?? null,
+                    addressFieldName: "fields[location]",
+                } %}
+            </div>
+
+            <div class="flex justify-between mb-4">
+                <button type="button" class="btn-red mr-4" x-on:click="close_modal()">Cancel</a>
+                <button type="submit" class="btn-green">Add&nbsp;<span x-text="add_op_type" class="capitalize"></span></button>
+            </div>
+        </form>
+        <div x-show="add_op_status=='saving'" class="w-full h-full flex flex-col justify-center items-center bg-gray-500">
+            {% include "_includes/loader.twig" %}
+            <p class="text-white font-semibold text-lg">Creating Business</p>
+        </div>
+        <div x-show="add_op_status=='error'" class="w-full h-full flex flex-col justify-center items-center">
+            <p class="font-semibold text-lg mb-4">Something went wrong, please contact admin.</p>
+            <button type="button" class="btn-green" x-on:click="close_modal()">Continue</a>
+        </div>
+        <div x-show="add_op_status=='done'" class="w-full h-full flex flex-col justify-center items-center">
+            <p class="font-semibold text-lg mb-4">Off-platform Business added!</p>
+            <button type="button" class="btn-green" x-on:click="get_available_connections(); close_modal();">Continue</a>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed '_vendor/_includes/_sidebar.twig' with {sidebar_id: 'connection_sidebar'} %}
+		{% block sidebar_content %}
+        <div class="flex flex-col h-full w-72 md:w-96 shrink-0 bg-slate-100 p-2">
+            <div class="flex justify-between items-center">
+                <span>
+                <span class="text-sm font-medium">Open To Connections: </span>
+                <span class="py-1 px-1.5 rounded text-white text-sm" x-bind:class="openToConnections ? 'bg-green-600' : 'bg-gray-700'" x-text="openToConnections ? 'Yes' : 'No'"></span>
+                </span>
+                <button type="button" class="py-1 px-1.5" x-bind:class="openToConnections ? 'btn-red' : 'btn-green'" x-on:click="open_modal('toggle_visiblity_modal')" x-text="openToConnections ? 'Hide Business' : 'Show Business'"></button>
+            </div>
+            <hr class="my-4 border-gray-400">
+            <div class="mb-2">
+                <div class="mb-4 relative">
+                    {% include '_includes/components/autocomplete_input.twig' with {
+                        fieldname: 'business_search',
+                        id: 'business_search_input',
+                        placeholder: 'Search',
+                        xmodel: 'searchstring'
+                    } %}
+                    <div class="absolute top-0 bottom-0 right-0 flex items-center pr-2 text-gray-500 hover:text-black cursor-pointer" x-on:click="searchstring = ''; get_ops();">{{ inlineSvg("x-mark","h-6") }}</div>
+                </div>
+                <div class="flex justify-evenly">
+                    <template x-for="bt in {{this_business.type == 'farm' ? "['butcher','processor']" : "['farm','processor']"}}">
+                        <div class="mr-1 last:mr-0 grow text-center text-sm font-medium cursor-pointer hover:bg-gray-200" x-on:click="set_type(bt);">
+                        <span x-text="bt+'s'" class="capitalize py-1 block" x-bind:class="map_type == bt ? 'bg-green-500 text-white' : 'bg-gray-300'"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>                
+            <div x-show="initialised" class="flex flex-col overflow-y-auto divide-y divide-gray-500">
+                <template x-for="op in options.filter(o => o.in_results)" :key="op.id">d
+                    <div x-bind:id="'b'+op.id" class="flex items-center justify-between p-2 text-sm select-none bg-white cursor-pointer hover:bg-green-100" x-bind:class="map_selected == op ? '!bg-green-300' : ''" x-on:click="select_business(op)">
+                        <p class="font-medium" x-text="op.title"></p>                       
+                        <div x-show="connections.includes(op.id) && !op.addedBusiness" class="py-1 px-1.5 rounded text-white bg-yellow-600">
+                            <span>Pending</span>
+                        </div>                          
+                        <div x-show="!connections.includes(op.id) && op.addedBusiness" class="py-1 px-1.5 rounded text-white bg-purple-600">
+                            <span>Request</span>
+                        </div>                          
+                        <div x-show="connections.includes(op.id) && op.addedBusiness" class="py-1 px-1.5 rounded text-white bg-green-600">
+                            <span>Connected</span>
+                        </div>                          
+                    </div>
+                </template>
+                <div x-show="!has_results" class="my-1 p-2 text-sm">
+                    <span>No results found.</span>
+                </div>
+                <div class="p-2 text-sm" x-show="map_type=='farm'">
+                <p class="text-xs mb-2">Farms that belong to you are automatically connected.</p>
+                </div>
+                <div class="p-2 text-sm" x-show="map_type=='butcher'">
+                <p class="text-xs mb-2">Butchers that belong to you are automatically connected.</p>
+                <button class="btn-green py-1 px-1.5" x-on:click="open_add_op('butcher')">Can't find a butcher?</button>
+                </div>
+                <div class="p-2 text-sm" x-show="map_type=='processor'">
+                <button class="btn-green py-1 px-1.5" x-on:click="open_add_op('processor')">Can't find a processor?</button>
+                </div>
+            </div>
+        </div>
+        {% endblock %}
+    {% endembed %}
+    <div class="grow flex flex-col p-2 md:p-0">
+        <div class="flex justify-between lg:justify-end">
+        <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'connection_sidebar',open:true})" class="p-2 leading-none lg:hidden text-black border border-gray-400 rounded">{{inlineSvg('bars-3','h-6')}}</button>
+        </div>
+        {{googleMaps.map([],{
+            id: 'connection_map',
+            mapOptions: {
+                streetViewControl: false,
+                fullscreenControl: false,
+                mapTypeControl: false,
+                maxZoom: 10,
+                minZoom: 4,
+            }
+        }).tag({'assets': false, 'init': false})}}
+        <div x-show="map_selected.title" class="p-2" id="businessinfo">
+            <div class="">
+            <div class="flex justify-between items-center mb-2">
+                <span class="font-semibold" x-text="map_selected.title"></span>
+                <div>
+                    <button id="addbusinessbtn" x-show="map_selected && !connections.includes(map_selected.id)" type="button" class="btn-green py-1" x-on:click="conn_add(map_selected)" x-text="map_selected.addedBusiness ? 'Accept Incoming Request' : 'Send Connection Request'" x-bind:class="map_selected.addedBusiness ? 'bg-purple-600' : ''"></button>
+                    <button id="canceladdbusinessbtn" x-show="map_selected && connections.includes(map_selected.id)" type="button" class="btn-green py-1" x-on:click="conn_unadd(map_selected)" x-text="map_selected.addedBusiness ? 'Remove Connection' : 'Cancel Request'"></button>
+                    <button id="blockbusinessbtn" x-show="map_selected" type="button" class="btn-red py-1" x-on:click="blocked.includes(map_selected.id) ? conn_unblock(map_selected) : conn_block(map_selected)" x-text="blocked.includes(map_selected.id) ? 'Unblock' : 'Block'"></button>
+                </div>
+            </div>
+            <div class="flex">
+                <div class="w-20 md:w-32 shrink-0 self-stretch mr-2 bg-center bg-contain bg-no-repeat" x-bind:style="{'background-image': 'url('+(map_selected.logo)+')'}"></div>
+                <div class="mr-4">
+                    <div class="text-xs md:text-sm mb-2" x-text="map_selected.description"></div>
+                    <div class="text-sm flex items-center">{{inlineSvg('map-pin','h-5')}}<span class="ml-1" x-text="map_selected.address"></span></div>
+                </div>
+                <div x-show="map_selected.type == 'butcher'">
+                    <p class="text-sm font-semibold">Animals Supported:</p>
+                    <p class="text-sm" x-text="(map_selected.cutsheet_animals ?? []).join(', ')"></p>
+                </div>
+            </div>
+            </div>
+        </div>
+        
+    </div>
+</div>
+
+{% include dirname(_self) ~ "_business_connections_manager.js.twig" %}

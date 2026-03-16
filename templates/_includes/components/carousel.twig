@@ -1,0 +1,38 @@
+{% set imgdata = images|map(img => {id: img.id, thumb: img.getUrl('thumb'), full: img.getUrl('medium')}) %}
+<div x-data="carousel({{imgdata|json_encode}})">
+    <div class="relative overflow-hidden">
+    <div class="bg-gray-200 w-full h-64 md:h-96"></div>
+    <template x-for="(img, idx) in images" :key="img.id">
+        <div class="absolute top-0 left-0 w-full h-full transition-transform duration-500 z-10 bg-contain bg-center bg-no-repeat" x-bind:style="{ transform: 'translateX(' + ((idx - carousel_index) * 100) + '%)', 'background-image': 'url(' + img.full + ')' }">
+        </div>
+    </template>
+    </div>
+    <div class="flex w-full my-2">
+    <template x-for="(img, idx) in images" :key="img.id">
+        <img class="shrink min-w-0 max-w-[33%] mx-1 p-2 border border-gray-300 cursor-pointer hover:border-blue-300" x-bind:src="img.thumb" x-on:click="goto(idx)">
+    </template>
+    </div>
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('carousel', (_images) => ({ 
+        images: _images,
+        carousel_index: 0,
+        next() {
+            this.goto(this.carousel_index + 1);
+        },
+        prev() {
+            this.goto(this.carousel_index - 1);
+        },
+        goto(_new_index) {
+            this.carousel_index = clamp(_new_index,0,this.images.length-1);
+        },
+        init() {
+            this.$nextTick(() => {
+                this.goto(0);
+            });            
+        }
+    }))
+});
+{% endjs %}

@@ -1,0 +1,44 @@
+{% set pageTitle = pageTitle ?? '' %}
+{% set currentPath = craft.app.request.pathInfo|trim('/') %}
+{% set isShopProductsRoute = currentPath in ['shop', 'shop/products'] %}
+
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+<meta name="author" content="" />
+
+<title >Farmer To Fridge | {{ page_title ?? craft.app.name }}</title>
+<meta name="description" content="{{ page_description ?? 'Default description of the page or website.' }}">
+<link rel="canonical" href="{{ craft.app.request.absoluteUrl|split('?')[0]|trim('/') }}">
+<link rel="icon" href="{{ siteUrl('favicon.ico') }}" />
+
+{% if not isShopProductsRoute %}
+  <!-- Material UI Font and Icons -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+{% endif %}
+
+<!-- Tailwind -->
+<link href="{{siteUrl()}}webassets/main.css" rel="stylesheet">
+<style>[x-cloak] { display: none !important; }</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+<link rel="shortcut icon" href="{{ siteUrl }}webassets/f2f_logo_horizontal_white.svg" type="image/x-icon">
+<link rel="stylesheet" href="/css/buttons.css">
+<link rel="stylesheet" href="/css/styles.css">
+
+{# <script src="https://cdn.jsdelivr.net/npm/alpinejs@2.8.2/dist/alpine.min.js" defer></script> #}
+
+<!-- Hotjar Tracking Code for Site 5078270 (name missing) -->
+<script>
+    (function(h,o,t,j,a,r){
+        h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};
+        h._hjSettings={hjid:5078270,hjsv:6};
+        a=o.getElementsByTagName('head')[0];
+        r=o.createElement('script');r.async=1;
+        r.src=t+h._hjSettings.hjid+j+h._hjSettings.hjsv;
+        a.appendChild(r);
+    })(window,document,'https://static.hotjar.com/c/hotjar-','.js?sv=');
+</script>

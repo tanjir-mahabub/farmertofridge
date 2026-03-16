@@ -1,0 +1,115 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+    <div class="w-full" x-data="{
+        layout_option: '{{ matrix_item.layout ?? '' }}',
+        // ... your other Alpine.js data
+    }">
+    
+    <div class="mb-2"><span class="text-xs bg-gray-200 py-1 px-2" x-text="blocktype.name"></span></div>
+
+    <div class="mb-3">
+        <span class="field-label">Heading</span>
+        <input type="text" x-bind:name="matrix_item_field+'[fields][blockHeading]'" class="" placeholder="Enter Heading" value="{{ matrix_item.blockHeading ?? '' }}" />
+    </div>       
+
+    {# Radio Input with static left/right options and current value #}
+    {% include '_includes/components/radio_input.twig' with {
+        options_is_var: false,
+        options: [
+            {value: 'left', label: 'Left'},
+            {value: 'right', label: 'Right'}
+        ],
+        fieldname: "matrix_item_field+'[fields][layout]'",
+        xmodel: 'layout_option',
+        selected: matrix_item.layout ?? '',  
+        select_first: false,  
+        required: true,
+    } %}
+
+    {# Optional: Debug to see the current value #}
+    <div x-text="'Selected layout: ' + layout_option" class="text-xs text-gray-500 mt-2"></div>
+
+    <div class="flex flex-col md:flex-row w-full">
+        <div class="flex flex-col mb-4 grow md:mr-4 max-w-2xl"
+             x-data="{
+                quill: null,
+                content: `{{ matrix_item.text ?? '' }}`,
+                limit: 1000,
+                charCount: 0,
+                initQuill() {
+                    this.quill = new Quill(this.$refs.quillEditor, {
+                        modules: {
+                            toolbar: [['bold', 'italic'], ['clean']]
+                        },
+                        theme: 'snow',
+                        placeholder: 'Enter text...'
+                    });
+
+                    if (this.content) {
+                        this.quill.root.innerHTML = this.content;
+                        this.charCount = this.quill.getText().trim().length;
+                    }
+
+                    this.quill.on('text-change', () => {
+                        this.enforceCharacterLimit();
+                        this.content = this.quill.root.innerHTML;
+                        this.charCount = this.quill.getText().trim().length;
+                    });
+                },
+                enforceCharacterLimit() {
+                    const text = this.quill.getText().trim();
+                    this.charCount = text.length;
+                    if (text.length <= this.limit) return;
+
+                    const delta = this.quill.getContents();
+                    let length = 0;
+                    let opsToKeep = [];
+
+                    for (const op of delta.ops) {
+                        if (length >= this.limit) break;
+                        if (typeof op.insert === 'string') {
+                            const remaining = this.limit - length;
+                            if (op.insert.length <= remaining) {
+                                opsToKeep.push(op);
+                                length += op.insert.length;
+                            } else {
+                                const trimmedOp = { ...op };
+                                trimmedOp.insert = op.insert.substring(0, remaining);
+                                opsToKeep.push(trimmedOp);
+                                length = this.limit;
+                            }
+                        } else {
+                            opsToKeep.push(op);
+                        }
+                    }
+
+                    this.quill.setContents(opsToKeep);
+                    this.quill.setSelection(this.quill.getLength(), 0);
+                    this.charCount = this.limit;
+                }
+             }"
+             x-init="initQuill()"
+        >
+            <label class="field-label block mb-1">Text</label>
+            <div x-ref="quillEditor" class="min-h-[120px] bg-white border border-gray-300 rounded"></div>
+            <p class="text-xs text-gray-400 mt-1">
+                You have <span x-text="limit - charCount"></span> characters remaining
+            </p>
+            <input type="hidden" x-bind:name="matrix_item_field+'[fields][text]'" x-model="content">
+        </div>
+        
+        <div class="flex flex-col mb-4">
+            <span class="field-label">Image</span>
+            {% include "_includes/components/file_input.twig" with {
+                'fieldname' : "matrix_item_field+'[fields][image]'",
+                'accepted_types' : ['image'],
+                'allow_existing' : true,
+                'volumes': ['images'],
+                'files': matrix_item.image.all() ?? []
+            }%}
+        </div>
+    </div>
+
+    </div>
+{% endblock %}

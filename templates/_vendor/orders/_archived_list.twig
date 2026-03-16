@@ -1,0 +1,261 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Archived Runs" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg font-bold text-white lg:text-3xl opacity-80">Archived Orders</h2>
+</div>
+
+{% endblock %}
+
+
+{% block dashboard_content %}
+
+<div class="p-10">
+    <h2 class="text-4xl font-bold">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}Archived Order List</h2>  
+    {# <div class="table gap-3">
+        <div class="left-table">
+        
+          <div class="flex flex-row items-center my-8">                    
+            <table class="table">
+              <thead class="bg-yellow-400">
+                <tr class="table-rows">
+                  <th scope="col">Run Name</th>                  
+                  <th scope="col">Archived Date</th>
+                  <th scope="col">Farm / Butcher</th>
+                  <th scope="col">Total Orders</th>
+                  <th scope="col">Weight/Quantity</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                  <tr class="clickable-row cursor">    
+                      <td class="cursor">Chicken Mega Super Sale</td>
+                      <td class="rows-content">Keannu Reeves</td>
+                      <td class="rows-content">10/20/2024</td>
+                      <td class="rows-content">$4300</td>
+                      <td class="rows-content">10 kgs.</td>
+                      <td>
+                        <div class="mb-3 text-start"><a class="w-full mx-auto btn-green" href="{{siteUrl('v/orders/manage')}}">View Run</a></div>
+                      </td>
+                  </tr>
+
+              </tbody>
+            </table>
+          </div>
+                            
+          <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+            
+        </div>
+    </div> #}
+    
+          {% set storeId = 66 %}
+          {% set orders = craft.app.orderService.getOrders(storeId)  %}
+          
+          <div class="pt-6 " style="max-height: 700px; overflow-y: auto;">    
+            <table class="table">
+              <thead class="">
+                <tr>
+                  <th scope="col" class="first-head"><input type="checkbox" id="headerCheckbox" /></th>
+                  <th scope="col">Customer Name</th>
+                  <th scope="col">Product</th>
+                  <th scope="col">Order Placed</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Weight/Quantity</th>
+                  <th scope="col">Shipping Address</th>
+                  <th scope="col">Order Number</th>
+                  <th scope="col">Customer Notes</th>
+                </tr>
+              </thead>
+              <tbody id="unallocatedOrders">
+                  {% for order in orders %}
+                    <tr class="clickable-row">
+                      <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+                      <td class="name">{{ order.customer_name }}</td>
+                      <td class="product">
+                        <span class="product-short">{{ order.product | join(', ') | slice(0, 30) }}{% if order.product | join(', ') | length > 30 %}...{% endif %}</span>
+                        <span class="product-full">{{ order.product | join(', ') }}</span>
+                      </td>
+                      <td class="order-date">{{ order.order_placed }}</td>
+                      <td class="price">${{ order.price }}</td>
+                      <td class="weight">{{ order.weight_quantity | join(', ') }}</td>
+                      <td class="address">{{ order.address }}</td>
+                      <td class="order-number">{{ order.order_number }}</td>
+                      <td class="notes">
+                        <span class="notes-short">{{ order.customer_notes | slice(0, 30) }}{% if order.customer_notes | length > 30 %}...{% endif %}</span>
+                        <span class="notes-full">{{ order.customer_notes }}</span>
+                      </td>
+                    </tr>
+                  {% endfor %}
+              </tbody>
+            </table>            
+      </div>
+      <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+</div> 
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.clickable-row');
+    rows.forEach(row => {
+      row.addEventListener('click', function() {
+        const checkbox = row.querySelector('.checkbox');
+        checkbox.checked = !checkbox.checked;
+      });
+    });
+  });
+</script>
+
+<style>
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-confirm {
+    --tw-bg-opacity: 1;
+    background-color: rgb(21 128 61 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-cancel {
+    --tw-bg-opacity: 1;
+    background-color: rgb(185 28 28 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+.right-table {
+  box-shadow: var(--shadow-elevation-high);
+}
+
+td.dates {
+  padding: 0 10px;
+}
+
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th,
+td {
+  border: 1px solid rgb(160 160 160);
+  padding: 8px 10px;
+}
+
+td:last-of-type {
+  text-align: center;
+}
+
+  .clickable-row {
+    cursor: pointer;
+  }
+  
+  .clickable-row:hover {
+    background-color: rgb(219 234 254);
+  }
+
+
+
+
+  		.table {
+			overflow-y: auto;
+		}
+
+		table {
+			border-collapse: collapse;
+			border: 1px solid rgb(140 140 140);
+			font-size: 0.8rem;
+			min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+		}
+
+		caption {
+			caption-side: bottom;
+			padding: 10px;
+			font-weight: bold;
+		}
+		thead tr th {
+			border: none;
+		}
+
+		thead,
+		tfoot {
+			background-color: rgb(228 240 245);
+		}
+
+		tr {
+			text-align: center;
+			cursor: pointer;
+      font-size: 12px;
+		}
+
+		th,
+		td {
+			border: 1px solid rgb(160 160 160);
+			padding: 8px 10px;
+		}
+
+		td:last-of-type {
+			text-align: center;
+		}
+
+		tbody > tr:nth-of-type(even) {
+			background-color: rgb(237 238 242);
+		}
+
+		tfoot th {
+			text-align: right;
+		}
+
+		tfoot td {
+			font-weight: bold;
+		}
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.selected {
+			background-color: #f0f0f0; /* or any highlight color */
+		}
+
+  .product, .notes {
+    position: relative;
+  }
+  .product-full, .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+  }
+  .product:hover .product-full, .notes:hover .notes-full {
+    display: block;
+  }
+  
+  /* custom-padding.css */
+  
+  .custom-padding.pb-0 {
+    @apply -mb-10; /* Adjust the value as required */
+  }
+  .main-styling.pt-0 {
+    @apply -pt-0;
+  }
+
+  
+</style>
+
+{% endblock %}

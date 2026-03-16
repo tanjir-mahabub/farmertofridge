@@ -1,0 +1,798 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Our Partners" %}
+
+{% block body_content %}
+
+<style>
+
+/* Alpine.js cloak to prevent flash of unstyled content */
+[x-cloak] { display: none !important; }
+
+/* Modern overlay with backdrop blur - these styles will be moved to components.css */
+.overlay {
+  height: 100%;
+  width: 100%;
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  transition: all 0.3s ease;
+}
+
+.overlay h1, .overlay h2, .overlay h3 {
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.overlay .hm {
+  display: block;
+}
+
+/* Improved autocomplete styling */
+.awesomplete {
+  width: 100% !important;
+}
+
+.awesomplete > ul {
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  margin-top: 4px !important;
+  padding: 8px 0;
+  border: none;
+  background-color: white;
+}
+
+.awesomplete > ul > li {
+  text-align: left;
+  padding: 10px 16px;
+  transition: background-color 0.2s ease;
+  color: #1f2937;
+}
+
+.awesomplete > ul > li:hover {
+  background-color: #f3f9f3;
+}
+
+.awesomplete > ul > li[aria-selected="true"] {
+  background-color: #e7f4e7;
+  color: #2b6c2b;
+}
+
+/* The modal content */
+.overlay-content {
+  position: relative;
+  width: 90%;
+  max-width: 550px;
+  text-align: left;
+  margin: 0 auto;
+  color: #ffffff;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: rgba(24, 24, 24, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  padding: 28px;
+  animation: modalFadeIn 0.4s ease-out;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; transform: translateY(-60%); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+
+/* Product grid improvements */
+.product-card {
+  transition: all 0.3s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.product-image {
+  aspect-ratio: 4/3;
+  object-fit: cover;
+}
+</style>
+{# {{ dump(craft.app.request.queryParams) }} #}
+  {% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+
+
+
+
+<!-- Modal for location -->
+<div id="overlayId" class="overlay" x-data="{
+   loading: false,
+  selectedSuburb: '',
+  error: '',
+  init() {
+
+  const userDefaultLocation = window.craftUserDefaultLocation; 
+
+  if (userDefaultLocation) {
+    this.selectedSuburb = userDefaultLocation;
+    const input = document.getElementById('location-input');
+    if (input) {
+      input.value = userDefaultLocation;
+    }
+    return; 
+  }
+
+  
+  const savedLocation = localStorage.getItem('ftf_location');
+  console.log(savedLocation)
+  if (savedLocation) {
+    this.selectedSuburb = savedLocation;
+    const input = document.getElementById('location-input');
+    if (input) {
+      input.value = savedLocation;
+    }
+  }
+},
+  submitLocation() {
+    if (!this.selectedSuburb) {
+      this.error = 'Please enter a suburb or postcode';
+      return;
+    }
+    
+    this.error = '';
+    this.loading = true;
+    
+        localStorage.setItem('ftf_location', this.selectedSuburb);
+
+    // Redirect to the current URL with the location parameter
+    window.location.href = '{{ url('farms') }}' + '?type=farm&l=' + this.selectedSuburb;
+  }
+}">
+  <div class="overlay-content">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-3xl font-bold text-white">Choose your delivery location</h1>
+      {# <button type="button" class="text-2xl font-bold text-white transition-colors hover:text-green-300" onclick="closeThing()" aria-label="Close">
+        {{inlineSvg('x-mark','h-6 w-6')}}
+      </button> #}
+    </div>
+    
+    <div class="p-5 mb-8 bg-gray-800 bg-opacity-50 rounded-lg border border-gray-700">
+      <div class="flex items-start">
+        {{inlineSvg('information-circle','h-6 w-6 mr-2 text-blue-400 flex-shrink-0 mt-0.5')}}
+        <p class="text-sm text-blue-200">
+          Enter your suburb and postcode to see farms that have products available for delivery to your area. Only farms with available products will be shown. For example: "Maylands 6051"
+        </p>
+      </div>
+    </div>
+
+
+    <form @submit.prevent="submitLocation" class="space-y-5">
+      <div>
+        <label for="location-input" class="block mb-2 text-sm font-medium text-gray-300">Suburb and Postcode</label>
+        
+        {% include '_includes/components/autocomplete_input.twig' with {
+          fieldname: 'location-input',
+          id: 'location-input',
+          placeholder: 'e.g. Maylands 6051',
+          class: 'bg-gray-800 border border-gray-600 text-white rounded-lg p-4 w-full focus:ring-green-500 focus:border-green-500 placeholder-gray-500',
+          showIcon: false
+        } %}
+        
+        <p x-show="error" x-text="error" class="mt-2 text-sm text-red-400"></p>
+      </div>
+      
+      <button type="submit" 
+              class="inline-flex justify-center items-center px-6 py-3.5 w-full text-base font-medium text-white bg-green-600 rounded-md border border-transparent shadow-sm transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+              x-bind:class="{'opacity-75 cursor-not-allowed': loading}"
+              x-bind:disabled="loading">
+        <span x-show="!loading">Set Location</span>
+        <span x-show="loading" class="flex items-center">
+          <svg class="mr-2 -ml-1 w-4 h-4 text-white animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          Processing...
+        </span>
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if currentUser %}
+  {% set defaultAddress = craft.app.db.createCommand(
+      'SELECT * FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE user_id = :uid AND isDefault = 1 LIMIT 1',
+      {':uid': currentUser.id}
+  ).queryOne() 
+
+  %}
+{# {{dump(defaultAddress)}} #}
+  {% if defaultAddress and defaultAddress.locality and defaultAddress.postalCode %}
+    <script>
+      window.craftUserDefaultLocation = "{{ defaultAddress.locality }}, {{ defaultAddress.postalCode }}";
+
+    </script>
+  {% endif %}
+{% endif %}
+<script>
+  function initAutocomplete() {
+    const suburbInput = document.getElementById('location-input');
+    if (!suburbInput) return;
+
+    // avoid duplicate init / duplicate listeners
+    if (suburbInput.dataset.acReady === '1') return;
+
+    // helpful attrs
+    suburbInput.setAttribute('autocomplete', 'off');
+    suburbInput.setAttribute('autocapitalize', 'off');
+    suburbInput.setAttribute('autocorrect', 'off');
+
+    fetch("{{siteUrl()}}geojson/final_suburbs_data.json")
+      .then(r => { if (!r.ok) throw new Error('Network response was not ok'); return r.json(); })
+      .then(data => {
+        const suburbs = data.map(s => `${s.name}, ${s.pc}`);
+
+        let ignoreNextInput = false;
+
+        if (!suburbInput.awesomplete) {
+          new Awesomplete(suburbInput, {
+            list: suburbs,
+            minChars: 2,
+            maxItems: 8,
+            autoFirst: true,
+            filter: (text, input) => Awesomplete.FILTER_CONTAINS(text, input.match(/[^,]*$/)[0]),
+            item:   (text, input) => Awesomplete.ITEM(text,   input.match(/[^,]*$/)[0]),
+            // Put the chosen value into the input, but flag to suppress the synthetic "input" event it triggers.
+            replace(text) {
+              const v = (text && text.value) ? text.value : text;
+              ignoreNextInput = true;
+              this.input.value = v;
+            }
+          });
+        } else {
+          suburbInput.awesomplete.list = suburbs;
+        }
+
+        // --- Close dropdown on selection & sync Alpine ---
+        const modal = document.getElementById('overlayId');
+        // Support Alpine v3 ($data) and older (__x.$data)
+        const scope = modal && (window.Alpine?.$data ? Alpine.$data(modal) : modal?.__x?.$data);
+
+        // Keep Alpine in sync when user types manually
+        suburbInput.addEventListener('input', (e) => {
+          if (ignoreNextInput) { ignoreNextInput = false; return; } // swallow the programmatic input from replace()
+          if (scope) scope.selectedSuburb = e.target.value;
+        });
+
+        // After Awesomplete completes selection (click or Enter), close and blur on next frame to prevent reopen
+        suburbInput.addEventListener('awesomplete-selectcomplete', () => {
+          if (scope) scope.selectedSuburb = suburbInput.value;
+          requestAnimationFrame(() => {
+            if (suburbInput.awesomplete) suburbInput.awesomplete.close();
+            suburbInput.blur();
+          });
+        });
+
+        // Safety: close on blur anyway
+        suburbInput.addEventListener('blur', () => {
+          if (suburbInput.awesomplete) suburbInput.awesomplete.close();
+        });
+
+        // One-time dark style
+        if (!document.getElementById('awesomplete-dark-style')) {
+          const style = document.createElement('style');
+          style.id = 'awesomplete-dark-style';
+          style.textContent = `
+            .awesomplete { width: 100% !important; }
+            .awesomplete > ul {
+              border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+              margin-top: 4px !important; padding: 8px 0; border: none;
+              background-color: #1F2937; color: #E5E7EB; z-index: 9999;
+            }
+            .awesomplete > ul > li { text-align: left; padding: 10px 16px; transition: background-color .2s; }
+            .awesomplete > ul > li:hover { background-color: #374151; }
+            .awesomplete > ul > li[aria-selected="true"] { background-color: #065F46; color: #fff; }
+            .awesomplete mark { background: transparent; color: #10B981; font-weight: 700; }
+          `;
+          document.head.appendChild(style);
+        }
+
+        suburbInput.dataset.acReady = '1';
+      })
+      .catch(err => console.error('Error loading suburb data:', err));
+  }
+
+  // Safe auto-init (guarded by data-acReady)
+  document.addEventListener('DOMContentLoaded', initAutocomplete);
+  // If Alpine renders the modal later, this gives another chance to init safely
+  document.addEventListener('alpine:init', initAutocomplete);
+  // Expose globally in case you want to call it manually after dynamic DOM updates
+  window.initAutocomplete = initAutocomplete;
+</script>
+
+
+
+
+<!-- Hero Section -->
+<div class="overflow-hidden relative w-full bg-gradient-to-r from-green-800 to-green-600">
+  <div class="overflow-hidden absolute inset-0">
+    <img src="{{ siteUrl('assets/images/products-hero-bg.jpg') }}" alt="Farm and business partners" class="object-cover w-full h-full opacity-20">
+    <div class="absolute inset-0 bg-gradient-to-r from-green-900/90 to-green-700/70"></div>
+  </div>
+  
+  <div class="relative px-4 py-12 mx-auto max-w-7xl sm:px-6 sm:py-16 lg:py-24 lg:px-8">
+    <div class="max-w-3xl">
+      <h1 class="mb-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
+        Our Farmers
+      </h1>
+      <p class="mt-4 max-w-2xl text-xl text-green-50">
+        Meet the dedicated farmers, butchers, processors and other partners who make our farm-to-table ecosystem possible. Discover their stories and commitment to quality.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Partners Section -->
+<div class="px-4 py-16 mx-auto max-w-7xl sm:px-6 lg:px-8">
+  <!-- Filter Section -->
+  <div class="flex flex-col gap-4 justify-between items-start mb-12 sm:flex-row sm:items-center">
+ 
+    
+    {# <div class="flex flex-wrap gap-2">
+      {% set typeFilter = craft.app.request.getQueryParam('type')|default('') %}
+      
+      <a href="{{ siteUrl('businesses') }}" class="px-4 py-2 {% if typeFilter == '' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == '' %}bg-green-800{% else %}bg-green-50{% endif %} transition">All</a>
+      <a href="{{ siteUrl('businesses') }}?type=farm" class="px-4 py-2 {% if typeFilter == 'farm' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'farm' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Farms</a>
+      <a href="{{ siteUrl('businesses') }}?type=butcher" class="px-4 py-2 {% if typeFilter == 'butcher' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'butcher' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Butchers</a>
+      <a href="{{ siteUrl('businesses') }}?type=abattoir" class="px-4 py-2 {% if typeFilter == 'abattoir' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'abattoir' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Abattoirs</a>
+      <a href="{{ siteUrl('businesses') }}?type=processor" class="px-4 py-2 {% if typeFilter == 'processor' %}bg-green-700 text-white{% else %}bg-white text-green-700 border border-green-700{% endif %} rounded-md shadow hover:{% if typeFilter == 'processor' %}bg-green-800{% else %}bg-green-50{% endif %} transition">Processors</a>
+    </div> #}
+  </div>
+
+  <!-- Business Cards -->
+<!-- Business Cards -->
+<div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+  {% set typeFilter = craft.app.request.getQueryParam('type') %}
+  
+  {% if typeFilter %}
+    {% set businesses = craft.entries()
+      .section('businesses')
+      .type(typeFilter)
+      .orderBy('title asc')
+      .all() %}
+  {% else %}
+    {% set businesses = craft.entries()
+      .section('businesses')
+      .orderBy('title asc')
+      .all() %}
+  {% endif %}
+
+  {% set hasLocationFilter = location|length >= 2 %}
+  {% set filteredBusinesses = [] %}
+  {% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+  {% set suburb = location[0] ?? '' %}
+  {% set postcode = location[1] ?? '' %}
+  
+  {% for business in businesses %}
+    {% set showBusiness = true %}
+
+    {# Filter by location if provided - check if farm has deliverable products #}
+    {% if hasLocationFilter %}
+      {# Get products for this farm that can be delivered to the location #}
+      {% set deliverableProducts = productsQuery({
+        suburb: suburb,
+        postcode: postcode,
+        productOwner: 'farm',
+        farmId: business.id,
+        requireStock: true,
+        limit: 1
+      }).count() %}
+      
+      {# Only show business if it has at least one deliverable product #}
+      {% set showBusiness = deliverableProducts > 0 %}
+    {% endif %}
+
+    {% if showBusiness %}
+      {% set filteredBusinesses = filteredBusinesses|merge([business]) %}
+    {% endif %}
+  {% endfor %}
+  {% set locationDisplay = hasLocationFilter ? (location[0]|title ~ ', ' ~ location[1]) : null %}
+
+  {% if hasLocationFilter and filteredBusinesses|length > 0 %}
+  <div class="col-span-1 md:col-span-2 lg:col-span-3">
+    <div class="flex justify-between items-center p-4 text-green-900 bg-green-50 rounded-md border">
+      <div class="flex gap-2 items-center">
+        {{ inlineSvg('map-pin','h-5 w-5 text-green-700') }}
+        <span>Delivering to <strong>{{ locationDisplay }}</strong></span>
+      </div>
+      <a href="{{ siteUrl('farms') }}?type=farm"
+         class="px-3 py-2 text-sm font-medium text-white bg-green-600 rounded-md hover:bg-green-700">
+        Change location
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+  {% if filteredBusinesses|length > 0 %}
+    {% for business in filteredBusinesses %}
+      <div class="overflow-hidden bg-white rounded-lg shadow-md transition-all duration-300 hover:shadow-xl">
+        {% if business.businessLogo is not empty and business.businessLogo.one() %}
+          <div class="relative h-48 bg-gray-200">
+            <img 
+              src="{{ business.businessLogo.one().getUrl('medium') }}" 
+              alt="{{ business.title }}" 
+              class="object-cover w-full h-full"
+            >
+            <div class="absolute top-3 right-3 px-2 py-1 text-xs font-semibold rounded-full text-white capitalize 
+              {% if business.type.handle == 'farm' %}
+                bg-green-600
+              {% elseif business.type.handle == 'butcher' %}
+                bg-red-600
+              {% elseif business.type.handle == 'abattoir' %}
+                bg-orange-600
+              {% elseif business.type.handle == 'processor' %}
+                bg-green-600
+              {% else %}
+                bg-gray-600
+              {% endif %}
+            ">
+              {{ business.type.handle }}
+            </div>
+          </div>
+        {% else %}
+          <div class="flex justify-center items-center h-48 bg-gray-200">
+            <div class="text-gray-400">No image available</div>
+          </div>
+        {% endif %}
+        
+        <div class="p-6">
+          <h3 class="mb-2 text-xl font-bold text-gray-900">{{ business.title }}</h3>
+         
+          {% if business.location %}
+            <p class="flex items-center mb-3 text-sm text-gray-600">
+              {{ inlineSvg('map-pin', 'h-4 w-4 mr-1 text-gray-500') }}
+              {{ business.location.city ?? '' }}{% if business.location.state %}, {{ business.location.state }}{% endif %}
+            </p>
+          {% endif %}
+          
+          {% if business.shortDescription %}
+            <p class="mb-4 text-gray-700">{{ business.shortDescription|striptags|slice(0, 120) }}{% if business.shortDescription|length > 120 %}...{% endif %}</p>
+          {% endif %}
+          
+          <a href="{{ business.url }}" class="inline-block px-4 py-2 text-white bg-green-600 rounded-md transition hover:bg-green-700">
+            Learn More
+          </a>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="col-span-1 md:col-span-2 lg:col-span-3">
+      <div class="p-8 text-center bg-white rounded-md border">
+        <div class="mb-4 text-gray-400">
+          {{ inlineSvg('information-circle', 'h-16 w-16 mx-auto') }}
+        </div>
+        <h3 class="mb-2 text-xl font-semibold text-gray-800">
+          {% if hasLocationFilter %}
+         No farms with available products for your location
+          {% else %}
+            No Farmers found
+          {% endif %}
+        </h3>
+        <p class="mb-6 text-gray-600">
+          {% if hasLocationFilter %}
+           We only show farms that have products available for delivery to {{ suburb|title }}, {{ postcode }}. Try searching for a different location.
+          {% else %}
+            We couldn't find any farmers matching your filter criteria.
+          {% endif %}
+        </p>
+        <div class="space-y-3">
+          <a href="{{ siteUrl('farms') }}?type=farm" class="inline-flex items-center btn-green">
+            {{ inlineSvg('map-pin', 'h-4 w-4 mr-2') }}
+            Change Location
+          </a>
+       
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+
+
+
+
+
+<script>
+  // Utility functions for location handling
+function getSavedLocation() {
+  const locationString = localStorage.getItem('ftf_location');
+  if (!locationString) return null;
+  
+  // Handle both string and object formats
+  try {
+    // Try to parse as JSON first (if stored as an object)
+    const locationData = typeof locationString === 'string' && locationString.trim().startsWith('{') 
+      ? JSON.parse(locationString) 
+      : locationString;
+
+    // If it's a string (e.g., "avon, 5501")
+    if (typeof locationData === 'string') {
+      const [suburb, postcode] = locationData.split(',').map(part => part.trim());
+      return {
+        suburb: suburb || '',
+        postcode: postcode || '',
+        display: locationData // Optional: You can also use `${suburb}, ${postcode}`
+      };
+    }
+
+    // If it was stored as an object originally
+    return {
+      suburb: locationData.suburb || '',
+      postcode: locationData.postcode || '',
+      display: locationData.display || `${locationData.suburb}, ${locationData.postcode}`
+    };
+  } catch (e) {
+    console.error('Error parsing saved location:', e);
+    return null;
+  }
+}
+
+
+  function saveLocation(suburb, postcode) {
+    const locationData = {
+      suburb: suburb.trim(),
+      postcode: postcode.trim(),
+      display: `${suburb.trim()}, ${postcode.trim()}`,
+      timestamp: new Date().getTime()
+    };
+    localStorage.setItem('ftf_location', JSON.stringify(locationData));
+    console.log('Location saved:', locationData); // Debug log
+    return locationData;
+  }
+
+  function clearLocation() {
+    localStorage.removeItem('ftf_location');
+    console.log('Location cleared'); // Debug log
+    window.location.href = '{{ url('shop') }}';
+  }
+
+  // Overlay functions
+ function openThing() {
+  const overlay = document.getElementById("overlayId");
+  if (overlay) {
+    overlay.style.display = "block";
+    
+    const savedLocation = getSavedLocation();
+    const input = document.getElementById('location-input');
+    
+    if (savedLocation && input) {
+      input.value = savedLocation.display;
+    }
+    
+    if (window.Alpine) {
+      const scope = Alpine.$data(overlay);
+      if (scope) {
+        scope.selectedSuburb = savedLocation ? savedLocation.display : '';
+      }
+    }
+    
+    // Reinitialize autocomplete when modal opens
+    initAutocomplete();
+  }
+}
+
+  function closeThing() {
+    const overlay = document.getElementById("overlayId");
+    if (overlay) {
+      overlay.style.display = "none";
+    }
+  }
+  
+
+  // Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', function () {
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlLocation = urlParams.get('l');
+  const savedLocation = getSavedLocation(); // from your existing storage utils
+  const craftUserDefaultLocation = window.craftUserDefaultLocation; // Twig-injected value like "Pamayu, 0862"
+
+  console.log('Initial load - URL location:', urlLocation, 'Saved location:', savedLocation);
+  console.log('Craft user default location:', craftUserDefaultLocation);
+
+  // Always initialize autocomplete
+  initAutocomplete();
+
+  // 1. Saved location exists but no URL param? Redirect with saved location.
+  if (savedLocation && !urlLocation) {
+    if (savedLocation.suburb && savedLocation.postcode) {
+      console.log('Redirecting to saved location:', savedLocation.display);
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('l', `${savedLocation.suburb},${savedLocation.postcode}`);
+      if (window.location.href !== newUrl.toString()) {
+        window.location.href = newUrl.toString();
+        return;
+      }
+    } else {
+      console.warn('Saved location is invalid, clearing it');
+      clearLocation();
+    }
+  }
+
+  // 2. URL param exists? Parse and save if valid
+  if (urlLocation) {
+    const parts = urlLocation.split(',').map(s => s.trim());
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      const [suburb, postcode] = parts;
+      const display = `${suburb}, ${postcode}`;
+      if (!savedLocation || savedLocation.display !== display) {
+        console.log('Updating localStorage with URL location');
+        saveLocation(suburb, postcode);
+      }
+    } else {
+      console.warn('Invalid location format in URL, cleaning it');
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('l');
+      window.history.replaceState({}, '', cleanUrl.toString());
+    }
+    return;
+  }
+
+  // 3. If no valid saved location or URL, check Craft default address
+  if (!savedLocation && !urlLocation && craftUserDefaultLocation) {
+    const parts = craftUserDefaultLocation.split(',').map(s => s.trim());
+    if (parts.length === 2) {
+      const [suburb, postcode] = parts;
+      console.log('Setting location from Craft default address');
+      saveLocation(suburb, postcode);
+
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.set('l', `${suburb},${postcode}`);
+      window.location.href = newUrl.toString();
+      return;
+    }
+  }
+
+  // 4. Nothing valid found? Open location selector modal
+  if (!savedLocation && !urlLocation && !craftUserDefaultLocation) {
+    console.log('No valid location found, opening location modal');
+    setTimeout(openThing, 500);
+  }
+});
+
+  // Autocomplete initialization
+// Replace your current initAutocomplete function with this:
+function initAutocomplete() {
+  const suburbInput = document.getElementById('location-input');
+  if (!suburbInput) return;
+
+  // Load saved location if available
+  const savedLocation = getSavedLocation();
+  if (savedLocation) {
+    suburbInput.value = savedLocation.display;
+  }
+
+  // Initialize Awesomplete with empty list first
+  const awesomplete = new Awesomplete(suburbInput, {
+    minChars: 2,
+    maxItems: 8,
+    autoFirst: true,
+    filter: function(text, input) {
+      return Awesomplete.FILTER_CONTAINS(text, input.match(/[^,]*$/)[0]);
+    },
+    item: function(text, input) {
+      return Awesomplete.ITEM(text, input.match(/[^,]*$/)[0]);
+    },
+    replace: function(text) {
+      this.input.value = text;
+      const modal = document.getElementById('overlayId');
+      if (modal && window.Alpine && Alpine.$data) {
+        const scope = Alpine.$data(modal);
+        if (scope) {
+          scope.selectedSuburb = text;
+        }
+      }
+    }
+  });
+
+  // Load the suburbs data asynchronously
+  fetch("{{siteUrl()}}geojson/final_suburbs_data.json")
+    .then(response => response.json())
+    .then(data => {
+      const suburbs = data.map(suburb => `${suburb.name}, ${suburb.pc}`);
+      awesomplete.list = suburbs;
+    })
+    .catch(console.error);
+
+  // Add custom styles
+  const style = document.createElement('style');
+  style.textContent = `
+    .awesomplete {
+      width: 100% !important;
+    }
+    .awesomplete > ul {
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      margin-top: 4px !important;
+      padding: 8px 0;
+      border: none;
+      background-color: #1F2937;
+      color: #E5E7EB;
+      z-index: 9999;
+    }
+    .awesomplete > ul > li {
+      text-align: left;
+      padding: 10px 16px;
+      transition: background-color 0.2s ease;
+    }
+    .awesomplete > ul > li:hover {
+      background-color: #374151;
+    }
+    .awesomplete > ul > li[aria-selected="true"] {
+      background-color: #065F46;
+      color: white;
+    }
+    .awesomplete mark {
+      background-color: transparent;
+      color: #10B981;
+      font-weight: bold;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+  // Alpine.js component for the overlay
+document.addEventListener('alpine:init', () => {
+  Alpine.data('locationOverlay', () => ({
+    loading: false,
+    selectedSuburb: '',
+    error: '',
+    
+    init() {
+      const savedLocation = getSavedLocation(); // Use your utility function
+      if (savedLocation) {
+        this.selectedSuburb = savedLocation.display;
+        const input = document.getElementById('location-input');
+        if (input) {
+          input.value = savedLocation.display;
+        }
+      }
+    },
+    
+    submitLocation() {
+      if (!this.selectedSuburb) {
+        this.error = 'Please enter a suburb or postcode';
+        return;
+      }
+      
+      const parts = this.selectedSuburb.split(',').map(p => p.trim());
+      if (parts.length < 2 || !parts[0] || !parts[1]) {
+        this.error = 'Please include both suburb and postcode (e.g. "Maylands, 6051")';
+        return;
+      }
+      
+      this.error = '';
+      this.loading = true;
+      
+      const [suburb, postcode] = parts;
+      saveLocation(suburb, postcode); // Use your utility function
+      
+      setTimeout(() => {
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.set('l', `${suburb},${postcode}`);
+        window.location.href = currentUrl.toString();
+      }, 100);
+    }
+  }));
+});
+</script>
+
+
+
+
+{% endblock %} 
+

@@ -1,0 +1,3 @@
+{% extends "guide/index.twig" with {
+    category: craft.app.request.getSegment(2) ?? null
+} %}

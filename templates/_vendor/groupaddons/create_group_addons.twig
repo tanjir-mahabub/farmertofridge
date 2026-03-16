@@ -1,0 +1,492 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Group Addons" %}
+
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Create group addons</h2>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+
+{# ---------- server data ---------- #}
+{% set initialAddons = addonsproducts ?? [] %}
+{% set initialSelected = selectedProduct ?? null %}
+{% set selectedImage = initialSelected ? selectedProduct.getThumbUrl(600,600) : null %}
+
+<div class="p-4 lg:p-6">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    {# LEFT: Selected product + Group form #}
+    <div class="lg:col-span-5 space-y-6">
+
+      {# Selected product highlight #}
+      {% if initialSelected %}
+        <div class="border rounded-xl p-4 bg-white shadow-sm">
+          <div class="flex gap-4">
+            <div class="w-24 h-24 flex-shrink-0 border rounded-lg overflow-hidden bg-gray-100">
+              {% if selectedImage %}
+                <img src="{{ selectedImage }}" alt="" class="w-full h-full object-cover">
+              {% endif %}
+            </div>
+            <div class="flex-1">
+              <h3 class="text-lg font-semibold text-gray-800">{{ initialSelected.title }}</h3>
+              <p class="text-sm text-gray-500 mt-1">SKU: {{ initialSelected.defaultSku ?? '—' }}</p>
+              <p class="text-sm text-gray-500">Price:
+                {% if initialSelected.defaultPrice is not null %}
+                  {{ initialSelected.defaultPrice|number_format(2, '.', ',') }}
+                {% else %} — {% endif %}
+              </p>
+                <div id="portionBadge" class="mt-2 hidden">
+          <span class="inline-flex items-center gap-2 rounded-full border border-green-600/60 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800">
+            Portion: <span data-portion-text>—</span>
+          </span>
+        </div>
+              <div class="mt-2">
+                <a class="text-green-700 hover:underline text-sm" href="{{ initialSelected.getUrl() }}" target="_blank">View product</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      {# Group form #}
+      <form id="groupForm"
+           method="post"
+           action="{{ url('v/farms/group-addons/save') }}"
+            accept-charset="UTF-8"
+            class="border rounded-xl p-4 bg-white shadow-sm space-y-4">
+
+        {{ csrfInput() }}
+        <input type="hidden" name="vendorId" value="{{ farmId }}">
+        {% if initialSelected %}
+
+          <input type="hidden" name="selectedProductId" value="{{ initialSelected.id }}">
+        {% endif %}
+        
+{# Portion picker only for wholeAnimal products — multi-select checkboxes #}
+{% if initialSelected and initialSelected.type and initialSelected.type.handle == 'wholeAnimal' %}
+  {% set pc = (initialSelected.productPortionControl.one() ?? null) %}
+  {% set noPC = pc is empty or (pc.id ?? '') == 'new1' %}
+
+  {% set portions = [] %}
+  {% if noPC or (pc.portion8Enabled ?? false) %}
+    {% set portions = portions|merge([{ value: '8', label: '1/8', name: 'portion_8' }]) %}
+  {% endif %}
+  {% if noPC or (pc.portion4Enabled ?? false) %}
+    {% set portions = portions|merge([{ value: '4', label: '1/4', name: 'portion_4' }]) %}
+  {% endif %}
+  {% if noPC or (pc.portion2Enabled ?? false) %}
+    {% set portions = portions|merge([{ value: '2', label: '1/2', name: 'portion_2' }]) %}
+  {% endif %}
+  {% if noPC or (pc.portion1Enabled ?? false) %}
+    {% set portions = portions|merge([{ value: '1', label: 'Whole', name: 'portion_1' }]) %}
+  {% endif %}
+
+  {% if portions|length %}
+    <div class="mt-4">
+      <label class="block text-sm font-medium text-gray-700 mb-2">Choose Portions</label>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {% for p in portions %}
+          <label for="{{ p.name }}" class="relative cursor-pointer">
+            <input
+              id="{{ p.name }}"
+              class="peer sr-only portion-checkbox"
+              type="checkbox"
+              name="{{ p.name }}"
+              value="1"
+            >
+           <div class="flex items-center justify-center rounded-lg border border-gray-300 bg-white py-3
+            text-sm font-medium text-gray-800 transition
+            peer-checked:border-green-700 peer-checked:bg-green-50 peer-checked:ring-2 peer-checked:ring-green-200 peer-checked:shadow-sm
+            hover:border-gray-400">
+            {{ p.label }}
+          </div>
+            <div class="absolute -inset-0.5 rounded-xl peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-green-300"></div>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="mt-1 text-xs text-gray-500">Select which portions this addon group applies to (one or more).</p>
+    </div>
+  {% endif %}
+{% endif %}
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Group Name</label>
+          <input type="text" name="groupName" id="groupName" required
+                 class="w-full rounded-lg border-gray-300 focus:ring-green-600 focus:border-green-600"
+                 placeholder="e.g., Weekly Veggie Add-ons" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Group Unit (Total Allowed)</label>
+          <input type="number" min="0" step="1" name="groupUnit" id="groupUnit"
+                 class="w-full rounded-lg border-gray-300 focus:ring-green-600 focus:border-green-600"
+                 placeholder="e.g., 10" required />
+          <p class="text-xs text-gray-500 mt-1">This is the maximum combined units customers can pick across add-ons in this group.</p>
+        </div>
+
+        {# NEW: Multi-select for which add-on products to include #}
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">
+            Choose Add-on Products <span class="text-gray-400">(multi-select)</span>
+          </label>
+          <select id="addonsSelect" name="selectedAddons[]" multiple size="8"
+                  class="w-full rounded-lg border-gray-300 focus:ring-green-600 focus:border-green-600">
+            {% for a in initialAddons %}
+              <option value="{{ a.id }}">{{ a.title }}</option>
+            {% endfor %}
+          </select>
+          <div class="flex gap-2 mt-2">
+            <button type="button" id="selectAllAddons"
+                    class="px-2.5 py-1 text-xs rounded border border-gray-300 hover:bg-gray-50">Select all</button>
+            <button type="button" id="clearAllAddons"
+                    class="px-2.5 py-1 text-xs rounded border border-gray-300 hover:bg-gray-50">Clear</button>
+            <span class="text-xs text-gray-500 ml-auto">
+              Selected: <span id="selectedCount">0</span>
+            </span>
+          </div>
+        </div>
+
+        {# Overall progress #}
+        {# <div class="mt-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-medium text-gray-700">Total Units</span>
+            <span class="text-sm text-gray-600"><span id="totalUnits">0</span> / <span id="groupUnitEcho">0</span></span>
+          </div>
+          <div class="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+            <div id="overallBar" class="h-3 bg-green-600" style="width:0%"></div>
+          </div>
+          <p id="overallError" class="text-xs mt-1 text-red-600 hidden">You’ve exceeded the group unit limit.</p>
+        </div> #}
+
+        {# Hidden items payload generated by JS #}
+        <div id="hiddenItems"></div>
+
+        <div class="pt-2">
+          <button id="submitBtn" type="submit"
+                  class="inline-flex items-center px-4 py-2 rounded-lg bg-green-700 text-white hover:bg-green-800 disabled:opacity-50"
+                  disabled>
+            Save Group
+          </button>
+        </div>
+      </form>
+    </div>
+
+    {# RIGHT: Add-on product list #}
+    <div class="lg:col-span-7">
+      <div class="border rounded-xl bg-white shadow-sm">
+        <div class="p-4 border-b">
+          <h3 class="text-base font-semibold text-gray-800">Add-on Products</h3>
+          <p class="text-sm text-gray-500">Set units for each included add-on. Use the selector to the left.</p>
+        </div>
+
+        {% if initialAddons|length == 0 %}
+          <div class="p-4 text-sm text-gray-500">No add-on products found for this vendor.</div>
+        {% else %}
+          <div class="divide-y" id="addonsList">
+            {% for a in initialAddons %}
+              <div class="p-4 flex gap-4 items-start addon-row opacity-50"
+                   data-id="{{ a.id }}"
+                   data-title="{{ a.title }}"
+                   data-sku="{{ a.sku ?? '' }}"
+                   data-price="{{ a.price is not null ? a.price : '' }}"
+                   data-url="{{ a.url ?? '' }}"
+                   data-subtitle="{{ a.subtitle ?? '' }}"
+                   data-selected="0">
+                {# Image (enable if you’ve got a.image url string available)
+                <div class="w-16 h-16 rounded-lg border overflow-hidden bg-gray-100">
+                  {% if a.image %}
+                    <img src="{{ a.image }}" alt="" class="w-full h-full object-cover">
+                  {% endif %}
+                </div>
+                #}
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <h4 class="font-medium text-gray-800 truncate">{{ a.title }}</h4>
+                        {% if initialSelected and initialSelected.id == a.id %}
+                          <span class="inline-flex items-center px-2 py-0.5 text-xs rounded-full border border-green-600 text-green-700">Selected Product</span>
+                        {% endif %}
+                        <span class="inline-flex items-center px-2 py-0.5 text-xs rounded-full border border-green-600 text-green-700 hidden included-pill">
+                          Included
+                        </span>
+                      </div>
+                      <div class="text-xs text-gray-500 mt-0.5">
+                        SKU: {{ a.sku ?? '—' }} •
+                        Price:
+                        {% if a.price is not null %}
+                          {{ a.price|number_format(2, '.', ',') }}
+                        {% else %} — {% endif %}
+                      </div>
+                    </div>
+
+                    <div class="w-40">
+                      <label class="block text-xs text-gray-600 mb-1">Units</label>
+                      <input type="number" min="0" step="1"
+                             class="w-full rounded-lg border-gray-300 focus:ring-green-600 focus:border-green-600 addon-units-input"
+                             value="0" disabled />
+                      <p class="text-[11px] text-gray-500 mt-1">Counts toward group limit.</p>
+                    </div>
+                  </div>
+
+                  {# <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="text-gray-600">This product</span>
+                      <span class="text-gray-600"><span class="per-item-count">0</span> / <span class="group-unit-echo">0</span></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div class="h-2.5 bg-gray-400 per-item-bar" style="width:0%"></div>
+                    </div>
+                  </div> #}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+
+          {# <div class="p-4 border-t bg-gray-50 flex items-center justify-between text-sm">
+            <div>
+              Remaining:
+              <span id="remainingEcho" class="text-gray-800 font-medium">0</span>
+            </div>
+            <div class="text-gray-500">Total Units = sum of all included products’ units</div>
+          </div> #}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- JS (vanilla) ---------- #}
+<script>
+(function() {
+  /* ---------- tiny helpers ---------- */
+  function q(sel, root=document){ return root.querySelector(sel); }
+  function qa(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
+  function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+  const toInt = (v) => Number.isFinite(Number(v)) ? Math.floor(Number(v)) : 0;
+
+  /* ---------- grab DOM (all guarded) ---------- */
+  const form = q('#groupForm');
+  const groupName = q('#groupName');
+  const groupUnitInput = q('#groupUnit');
+
+  const groupUnitEcho = q('#groupUnitEcho') || null;     // may be missing (commented out)
+  const totalUnitsEl  = q('#totalUnits')   || null;      // may be missing (commented out)
+  const remainingEcho = q('#remainingEcho')|| null;      // may be missing (commented out)
+  const overallBar    = q('#overallBar')   || null;      // may be missing (commented out)
+  const overallError  = q('#overallError') || null;      // may be missing (commented out)
+
+  const submitBtn   = q('#submitBtn');
+  const hiddenItems = q('#hiddenItems');
+
+  const addonsSelect   = q('#addonsSelect');
+  const selectAllBtn   = q('#selectAllAddons');
+  const clearAllBtn    = q('#clearAllAddons');
+  const selectedCountEl= q('#selectedCount');
+
+  /* ---------- portion controls (multi-select checkboxes) ---------- */
+  const portionCheckboxes = qa('.portion-checkbox');
+  const isWholeAnimal = portionCheckboxes.length > 0;
+
+  function getCheckedPortionLabels(){
+    const labels = [];
+    portionCheckboxes.forEach(cb => {
+      if (cb.checked) {
+        switch (cb.name) {
+          case 'portion_8': labels.push('1/8'); break;
+          case 'portion_4': labels.push('1/4'); break;
+          case 'portion_2': labels.push('1/2'); break;
+          case 'portion_1': labels.push('Whole'); break;
+        }
+      }
+    });
+    return labels;
+  }
+  function updatePortionUI(){
+    const badge = q('#portionBadge');
+    const txt   = badge ? badge.querySelector('[data-portion-text]') : null;
+    const labels = getCheckedPortionLabels();
+
+    if (badge) {
+      if (labels.length > 0){
+        if (txt) txt.textContent = labels.join(', ');
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+  }
+
+  /* ---------- rows / addons ---------- */
+  const rows = qa('.addon-row').map(row => ({
+    el: row,
+    id: Number(row.dataset.id),
+    title: row.dataset.title || '',
+    sku: row.dataset.sku || '',
+    price: row.dataset.price === '' ? null : Number(row.dataset.price),
+    url: row.dataset.url || '',
+    subtitle: row.dataset.subtitle || '',
+    unitsInput: q('.addon-units-input', row),
+    includedPill: q('.included-pill', row),
+    get selected(){ return this.el.dataset.selected === '1'; },
+    set selected(v){ this.el.dataset.selected = v ? '1' : '0'; },
+    get units(){ return toInt(this.unitsInput.value || 0); },
+    set units(v){ this.unitsInput.value = String(toInt(v)); }
+  }));
+
+  function setRowEnabled(r, enabled) {
+    r.selected = enabled;
+    r.unitsInput.disabled = !enabled;
+    if (enabled) {
+      r.el.classList.remove('opacity-50');
+      r.includedPill && r.includedPill.classList.remove('hidden');
+    } else {
+      r.el.classList.add('opacity-50');
+      r.includedPill && r.includedPill.classList.add('hidden');
+      r.units = 0;
+    }
+  }
+
+  function getSelectedIdsFromSelect(){
+    return Array.from(addonsSelect.selectedOptions).map(o => Number(o.value));
+  }
+
+  function applySelectionFromSelect(){
+    const selectedIds = new Set(getSelectedIdsFromSelect());
+    let count = 0;
+    rows.forEach(r => {
+      const enabled = selectedIds.has(r.id);
+      setRowEnabled(r, enabled);
+      if (enabled) count++;
+    });
+    if (selectedCountEl) selectedCountEl.textContent = String(count);
+    recalc();
+  }
+
+  function selectAll(){
+    Array.from(addonsSelect.options).forEach(o => o.selected = true);
+    applySelectionFromSelect();
+  }
+  function clearAll(){
+    Array.from(addonsSelect.options).forEach(o => o.selected = false);
+    applySelectionFromSelect();
+  }
+
+  /* ---------- hidden payload ---------- */
+  function rebuildHiddenItems() {
+    if (!hiddenItems) return;
+    hiddenItems.replaceChildren();
+
+    const frag = document.createDocumentFragment();
+    rows.forEach(r => {
+      const u = r.selected ? r.units : 0;
+      if (u > 0) {
+        const idInput = document.createElement('input');
+        idInput.type = 'hidden';
+        idInput.name = `items[${r.id}][id]`;
+        idInput.value = String(r.id);
+
+        const unitsInput = document.createElement('input');
+        unitsInput.type = 'hidden';
+        unitsInput.name = `items[${r.id}][units]`;
+        unitsInput.value = String(u);
+
+        frag.append(idInput, unitsInput);
+      }
+    });
+    hiddenItems.appendChild(frag);
+  }
+
+  /* ---------- recalc & validation ---------- */
+  function recalc() {
+    const g = toInt(groupUnitInput.value || 0); // group total limit (still enforced at submit)
+    const total = g;
+
+    if (groupUnitEcho) groupUnitEcho.textContent = String(g);
+    if (totalUnitsEl)  totalUnitsEl.textContent  = String(total);
+
+    // portion requirement: at least one checkbox checked (for wholeAnimal)
+    const portionOk   = (!isWholeAnimal) || portionCheckboxes.some(cb => cb.checked);
+    const nameOk      = groupName.value.trim().length > 0;
+    const unitOk      = g > 0;
+               // block submit if group total exceeded
+    const anySelected = rows.some(r => r.selected);
+
+
+
+    submitBtn.disabled = !(nameOk && unitOk  && anySelected && portionOk);
+    rebuildHiddenItems();
+  }
+
+  /* ---------- listeners ---------- */
+  addonsSelect.addEventListener('change', applySelectionFromSelect);
+  if (selectAllBtn) selectAllBtn.addEventListener('click', selectAll);
+  if (clearAllBtn)  clearAllBtn.addEventListener('click', clearAll);
+
+  groupName.addEventListener('input', recalc);
+    groupUnitInput.addEventListener('input', () => {
+      const g = toInt(groupUnitInput.value || 0);
+      rows.forEach(r => r.unitsInput.setAttribute('max', String(g)));
+      recalc();
+    });
+
+  // Per-product hard cap = 10 (no relation to group remaining)
+rows.forEach(r => {
+  r.unitsInput.addEventListener('input', () => {
+    const g = toInt(groupUnitInput.value || 0);   // current group limit
+    const v = toInt(r.unitsInput.value || 0);
+    r.units = clamp(v, 0, g);                     // clamp per product to group limit
+    r.unitsInput.setAttribute('max', String(g));  // update HTML max dynamically
+    recalc();
+  });
+});
+
+  // Portion checkboxes → update UI, recalc
+  portionCheckboxes.forEach(cb => cb.addEventListener('change', () => {
+    updatePortionUI();
+    recalc();
+  }));
+
+  /* ---------- init ---------- */
+  // start with none selected; your template then re-selects the initial product (if any)
+  clearAll();
+  {% if initialSelected %}
+    const opt = Array.from(addonsSelect.options).find(o => Number(o.value) === {{ initialSelected.id }});
+    if (opt) { opt.selected = true; applySelectionFromSelect(); }
+  {% endif %}
+  updatePortionUI();
+  recalc();
+
+  /* ---------- submit guard ---------- */
+  form.addEventListener('submit', function(e) {
+    const g = toInt(groupUnitInput.value || 0);
+
+    const anySelected = rows.some(r => r.selected);
+    const portionOk = (!isWholeAnimal) || portionCheckboxes.some(cb => cb.checked);
+
+    if (groupName.value.trim() === '' || g <= 0  || !anySelected || !portionOk) {
+      e.preventDefault();
+      alert(
+        !portionOk && isWholeAnimal
+          ? 'Please select at least one portion (1/8, 1/4, 1/2, or Whole).'
+          : 'Please set Group Name, Group Unit, select at least one add-on, and keep total units within the limit.'
+      );
+      return;
+    }
+
+    rebuildHiddenItems();
+  });
+})();
+</script>
+
+
+
+
+{% endblock %}

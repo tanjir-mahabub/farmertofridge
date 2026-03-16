@@ -1,0 +1,57 @@
+{% set contactDetails = field.one()|default(null) %}
+{% set fieldname = fieldname|default('fields') %}
+{% set fieldsrequired = (fieldsrequired ?? false) ? 'required' : '' %}
+{% set includeaddress = includeaddress ?? true %}
+
+<div>
+
+<input type="hidden" name="{{fieldname}}[contactDetails]" value="">
+<input type="hidden" name="{{fieldname}}[contactDetails][sortOrder][]" value="{{contactDetails.id|default('new1')}}">
+<input type="hidden" name="{{fieldname}}[contactDetails][blocks][{{contactDetails.id|default('new1')}}][type]" value="18">
+
+{% set fieldname = fieldname ~ '[contactDetails][blocks][' ~ contactDetails.id|default('new1') ~ '][fields]' %}
+
+<div class="md:flex md:my-4">
+    <div class="w-full my-4 md:my-0 max-w-sm md:mr-4">
+        <span class="field-label">First&nbsp;Name</span>
+        <input type="text" class="" {{fieldsrequired}} name="{{fieldname}}[firstName]" value="{{contactDetails.firstName|default('')}}">
+        {{fieldError(fieldname ~ "[firstName]", "First Name is required.")}}
+    </div>
+
+    <div class="w-full my-4 md:my-0 max-w-sm">
+        <span class="field-label">Last&nbsp;Name</span>
+        <input type="text" class="" {{fieldsrequired}} name="{{fieldname}}[lastName]" value="{{contactDetails.lastName|default('')}}">
+        {{fieldError(fieldname ~ "[lastName]", "Last Name is required.")}}
+    </div>
+</div>
+
+<div class="my-4 w-full max-w-sm">
+    <span class="field-label">Phone&nbsp;Number</span>
+    {% include '_includes/components/phone_input.twig' with {
+        ph_fieldname: "#{fieldname}[phoneNumber]",
+        ph_region: contactDetails.phoneNumber.region ?? null,
+        ph_number: contactDetails.phoneNumber.number ?? null,
+        ph_required: (fieldsrequired != ''),
+    } %}
+</div>
+
+<div class="my-4 w-full max-w-sm">
+    <span class="field-label">Email</span>
+    <input type="email" class="" {{fieldsrequired}} name="{{fieldname}}[email]" value="{{contactDetails.email|default('')}}">
+    <p class="text-xs text-gray-500 mt-1">This email will be used to send order information.</p>
+    {{fieldError(fieldname ~ "[email]", "Email is required.")}}
+</div>
+
+{% if includeaddress %}
+
+<div class="my-4 w-full">
+    <span class="field-label">Address</span>
+    {% include '_includes/components/address_input.twig' with {
+        addressField: contactDetails.address ?? null,
+        addressFieldName: "#{fieldname}[address]",
+    } %}
+</div>
+
+{% endif %}
+
+</div>

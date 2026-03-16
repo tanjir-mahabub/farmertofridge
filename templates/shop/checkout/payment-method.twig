@@ -1,0 +1,442 @@
+{# Cache buster: 2026-01-04-v2 #}
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = 'Payment Method' %}
+{% set pageTitle = 'Payment Method' %}
+
+{% set location           = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+{% set locationQuery = location and location|length > 0 ? ('?l=' ~ location|join(',')) : '' %}
+{% set cart               = craft.commerce.carts.cart %}
+{% set availableGateways  = craft.commerce.gateways.allCustomerEnabledGateways %}
+{% set preferredHandles = [
+  'stripedev',
+  'stripe',
+  'stripepaymentintents',
+  'bank-transfer',
+  'banktransfer'
+] %}
+{% set orderedGateways = [] %}
+{% for ph in preferredHandles %}
+  {% for g in availableGateways %}
+    {% if (g.handle ?? '')|lower == ph %}
+      {% set orderedGateways = orderedGateways|merge([g]) %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+{% for g in availableGateways %}
+  {% if (g.handle ?? '')|lower not in preferredHandles %}
+    {% set orderedGateways = orderedGateways|merge([g]) %}
+  {% endif %}
+{% endfor %}
+{% set defaultGatewayId = cart.gatewayId ?? null %}
+{% if not defaultGatewayId %}
+  {% for g in orderedGateways %}
+    {% if not defaultGatewayId and (g.handle ?? '')|lower in ['stripedev','stripe','stripepaymentintents'] %}
+      {% set defaultGatewayId = g.id %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
+{# Check for out-of-stock items in the cart #}
+{% set outOfStockItems = [] %}
+{% set insufficientStockItems = [] %}
+{% for item in cart.lineItems %}
+  {% set itemStock = item.purchasable.stock ?? 0 %}
+  {% if itemStock <= 0 %}
+    {% set outOfStockItems = outOfStockItems|merge([{
+      title: item.snapshot.product.title ?? item.description,
+      qty: item.qty,
+      stock: itemStock
+    }]) %}
+  {% elseif itemStock < item.qty %}
+    {% set insufficientStockItems = insufficientStockItems|merge([{
+      title: item.snapshot.product.title ?? item.description,
+      qty: item.qty,
+      stock: itemStock
+    }]) %}
+  {% endif %}
+{% endfor %}
+{% set hasStockIssues = outOfStockItems|length > 0 or insufficientStockItems|length > 0 %}
+
+{# Facebook Pixel InitiateCheckout Event #}
+{% if cart and cart.lineItems|length %}
+	{% do fbEvent('InitiateCheckout', {}, {
+		value: cart.totalPrice,
+		currency: cart.currency,
+		num_items: cart.totalQty,
+		content_ids: cart.lineItems|map(li => li.sku)|filter(s => s)|unique
+	}) %}
+{% endif %}
+
+{# Logo map (by LOWERCASE handle). Files live under /webassets/ #}
+{% set gatewayLogosByHandle = {
+  'stripedev':            'Stripe-Logo.png',
+  'stripe':               'Stripe-Logo.png',
+  'stripepaymentintents': 'Stripe-Logo.png',
+  'paypalcheckout':       'paypal.png',
+  'paypal':               'paypal.png',
+  'bank-transfer':        'payid.png',
+  'banktransfer':         'payid.png'
+} %}
+
+{# Load all "Payment Percentage" entries once #}
+{% set pctEntries = craft.entries()
+  .section('paymentPercentage')   
+  .status(null)
+  .all() %}
+
+  
+
+{% block main %}
+{# {{dump(pctEntries)}} #}
+  <style>
+    .poppinsFont {
+      font-family: 'Poppins', sans-serif;
+    }
+  </style>
+  <div class="py-12 mx-auto max-w-7xl px-4 md:px-0 md:flex poppinsFont">
+    <div class="md:w-2/3 md:px-8">
+      <h1 class="mb-4 text-xl font-bold">{{ 'How would you like to pay?'|t }}</h1>
+
+      {# Stock issue warning banner #}
+      {% if hasStockIssues %}
+        <div class="mb-6 p-4 rounded-lg {{ outOfStockItems|length > 0 ? 'bg-red-50 border border-red-200' : 'bg-amber-50 border border-amber-200' }}" id="stock-warning-banner">
+          <div class="flex items-start gap-3">
+            <svg class="h-5 w-5 {{ outOfStockItems|length > 0 ? 'text-red-500' : 'text-amber-500' }} mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <div class="flex-1">
+              {% if outOfStockItems|length > 0 %}
+                <p class="font-medium text-red-800">{{ 'Some items in your cart are out of stock'|t }}</p>
+                <p class="text-sm text-red-700 mt-1">{{ 'Please return to your cart and remove the following items before checkout:'|t }}</p>
+                <ul class="mt-2 text-sm text-red-700 list-disc list-inside">
+                  {% for item in outOfStockItems %}
+                    <li>{{ item.title }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="font-medium text-amber-800">{{ 'Some items have limited availability'|t }}</p>
+                <p class="text-sm text-amber-700 mt-1">{{ 'Please return to your cart and adjust quantities for:'|t }}</p>
+                <ul class="mt-2 text-sm text-amber-700 list-disc list-inside">
+                  {% for item in insufficientStockItems %}
+                    <li>{{ item.title }} ({{ 'only %stock% available, you have %qty%'|t({ '%stock%': item.stock, '%qty%': item.qty }) }})</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              <a href="{{ siteUrl('shop/cart') }}{{ locationQuery }}" class="inline-flex items-center mt-3 text-sm font-medium {{ outOfStockItems|length > 0 ? 'text-red-800 hover:text-red-900' : 'text-amber-800 hover:text-amber-900' }}">
+                <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                {{ 'Return to cart'|t }}
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      {# Dynamic error message container #}
+      <div id="checkout-error-message" class="hidden mb-6 p-4 rounded-lg bg-red-50 border border-red-200">
+        <div class="flex items-start gap-3">
+          <svg class="h-5 w-5 text-red-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div>
+            <p class="font-medium text-red-800" id="checkout-error-title">{{ 'Cannot proceed to checkout'|t }}</p>
+            <p class="text-sm text-red-700 mt-1" id="checkout-error-detail"></p>
+          </div>
+        </div>
+      </div>
+
+      {% if not cart or cart.lineItems is empty %}
+        <div class="flex flex-col p-4 mb-6 alert-blue">
+          <p>{{ 'Your cart is empty…'|t }}</p>
+        </div>
+      {% else %}
+        <form
+          id="gatewayForm"
+          method="post"
+          action=""
+          class="pb-6 mb-6 border-b border-gray-300 form-group"
+        >
+          {{ csrfInput() }}
+          {{ redirectInput(siteUrl('shop/checkout/payment')) }}
+
+          {{ hiddenInput('last_cart_number', craft.app.session.get('last_cart_number')) }}
+          {{ hiddenInput('number', cart.number) }}
+          {{ hiddenInput('orderNumber', cart.number) }}
+          {{ hiddenInput('orderEmail', cart.email) }}
+
+          <div class="mt-6 space-y-4">
+            {% for gateway in orderedGateways %}
+              {% set handle     = gateway.handle ?? '' %}
+              {% set normHandle = handle|lower %}
+              {% set logo       = gatewayLogosByHandle[normHandle] ?? null %}
+
+              {# Find the percentage for this gateway (prefer match by ID, else by handle) #}
+              {% set pct = null %}
+              {% for e in pctEntries %}
+                {% if e.gatewayId and e.gatewayId == gateway.id %}
+                  {% set pct = e.percentage %}
+                {% elseif pct is null and e.gatewayHandle and e.gatewayHandle|lower == normHandle %}
+                  {% set pct = e.percentage %}
+                {% endif %}
+              {% endfor %}
+
+              <label
+                for="gateway-{{ handle }}"
+                class="gateway-option flex items-center p-4 border rounded-lg transition-colors
+                       {% if gateway.id == cart.gatewayId %}
+                         border-green-500 bg-green-50
+                       {% else %}
+                         border-gray-200 hover:border-green-300
+                       {% endif %}"
+              >
+                <input
+                  id="gateway-{{ handle }}"
+                  type="radio"
+                  name="gatewayId"
+                  value="{{ gateway.id }}"
+                  data-handle="{{ normHandle }}"
+                  class="mt-0.5 mr-4"
+                  {% if gateway.id == defaultGatewayId %}checked{% endif %}
+                >
+
+                <div class="flex gap-3 items-center w-full">
+                  <div class="flex-1">
+                    <span class="block font-semibold leading-5 text-gray-900">
+                      {{ gateway.name == "Bank Transfer" ? 'Pay By Bank </br> <span class="text-sm text-gray-600"><strong>NO Surcharge</strong></span>' : gateway.name  }} 
+                    </span>
+
+                    {% if normHandle in ['stripedev','stripe','stripepaymentintents'] %}
+                      <p class="mt-1 text-sm text-gray-600">
+                        {{ "Secure, 1-click checkout with Stripe"|t }}
+                      </p>
+                    {% elseif normHandle in ['paypalcheckout','paypal'] %}
+                      <p class="mt-1 text-sm text-gray-600">
+                        {{ "You’ll be redirected to PayPal to complete your purchase."|t }}
+                      </p>
+                    {% elseif normHandle in ['bank-transfer','banktransfer'] %}
+                      <p class="mt-1 text-sm text-gray-600">
+                        <a href="https://payid.com.au/" target="_blank" rel="noopener noreferrer" class="text-[#14D178] hover:text-[#12B968] underline font-medium">
+                        
+                        </a>
+                      </p>
+                    {% endif %}
+                  </div>
+
+                  <div class="flex gap-2 items-center ml-auto">
+                    {% if logo %}
+                      <img
+                        src="{{ siteUrl('webassets/' ~ logo) }}"
+                        alt="{{ gateway.name }} logo"
+                        class="object-contain w-auto h-10 shrink-0"
+                        loading="lazy"
+                        onerror="this.style.display='none'">
+                    {% endif %}
+
+
+
+                  {% set pctNum = pct is not null ? (pct + 0) : null %}
+
+                  {% if pctNum is not same as(null) %}
+                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-gray-700 whitespace-nowrap bg-gray-100 rounded-full">
+                      {% if pctNum == 0 %}
+                        Free
+                      {% else %}
+                        {{ pctNum|number_format(pctNum == pctNum|round(0) ? 0 : 2, '.', '') }}%
+                      {% endif %}
+                    </span>
+                  {% endif %}
+                  </div>
+                </div>
+              </label>
+            {% endfor %}
+          </div>
+
+          <div class="flex flex-col gap-4 mt-5 w-full sm:flex-row sm:justify-between">
+            <a href="{{ siteUrl('shop/cart') }}{{ locationQuery }}" class="btn btn-light">
+              {{ 'Back to cart'|t }}
+            </a>
+            <button
+              type="submit"
+              class="px-5 py-2.5 font-medium text-white bg-green-600 rounded-lg transition-colors duration-200 btn-green hover:bg-green-700"
+            >
+              {{ 'Next'|t }}
+            </button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+
+    <div class="mt-8 md:w-1/3 md:pr-8 md:mt-0">
+      {{ include('shop/checkout/_includes/order-summary', {
+        showShippingAddress: true,
+        showShippingMethod: true,
+        showPaymentFee: true,
+        cart: cart
+      }) }}
+    </div>
+  </div>
+
+  {# --- Toggle selected state on change so only the active gateway is green --- #}
+{% js %}
+(function(){
+  var form = document.getElementById('gatewayForm');
+  if(!form) return;
+
+  var radios = form.querySelectorAll('input[name="gatewayId"]');
+
+  // Stock issue flags from server
+  var hasStockIssues = {{ hasStockIssues ? 'true' : 'false' }};
+  var outOfStockCount = {{ outOfStockItems|length }};
+  var insufficientStockCount = {{ insufficientStockItems|length }};
+
+  function syncGatewayBorders(){
+    radios.forEach(function(radio){
+      var label = radio.closest('label.gateway-option');
+      if(!label) return;
+      label.classList.remove('border-green-500','bg-green-50');
+      label.classList.add('border-gray-200');
+      if(radio.checked){
+        label.classList.remove('border-gray-200');
+        label.classList.add('border-green-500','bg-green-50');
+      }
+    });
+  }
+
+  async function postGateway(radio){
+    var fd = new FormData(form);
+    // Remove redirect for AJAX gateway update - we're reloading the page anyway
+    fd.delete('redirect');
+    fd.set('gatewayId', radio.value);
+
+    try{
+      var response = await fetch('{{ url('actions/commerce/cart/update-cart') }}', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: fd
+      });
+
+      if (!response.ok) {
+        console.error('Gateway update failed:', response.status);
+      }
+
+      window.location.reload(); // refresh to show fee row/totals
+    }catch(e){
+      console.error('Gateway update error:', e);
+    }
+  }
+
+  // Helper functions for showing/hiding error messages
+  function showCheckoutError(title, message) {
+    var errorContainer = document.getElementById('checkout-error-message');
+    var errorTitle = document.getElementById('checkout-error-title');
+    var errorDetail = document.getElementById('checkout-error-detail');
+
+    if (errorContainer) {
+      errorTitle.textContent = title;
+      errorDetail.textContent = message;
+      errorContainer.classList.remove('hidden');
+      errorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function hideCheckoutError() {
+    var errorContainer = document.getElementById('checkout-error-message');
+    if (errorContainer) {
+      errorContainer.classList.add('hidden');
+    }
+  }
+
+  // Intercept form submission to check for stock issues
+  form.addEventListener('submit', function(e) {
+    e.preventDefault(); // Always prevent default form submission
+
+    // Check if there are stock issues
+    if (hasStockIssues) {
+      var errorMessage = '';
+      if (outOfStockCount > 0) {
+        errorMessage = '{{ "One or more items in your cart are out of stock. Please return to your cart and remove these items before proceeding to checkout."|t }}';
+      } else if (insufficientStockCount > 0) {
+        errorMessage = '{{ "Some items in your cart have insufficient stock available. Please return to your cart and adjust the quantities before proceeding."|t }}';
+      }
+
+      showCheckoutError('{{ "Cannot proceed to checkout"|t }}', errorMessage);
+      return false;
+    }
+
+    // If no stock issues, proceed with AJAX submission
+    hideCheckoutError();
+
+    var submitBtn = form.querySelector('button[type="submit"]');
+    var originalBtnText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '{{ "Processing..."|t }}';
+
+    var formData = new FormData(form);
+    // Remove redirect - we'll handle navigation in JavaScript
+    formData.delete('redirect');
+
+    fetch('{{ url('actions/commerce/cart/update-cart') }}', {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(function(response) {
+      return response.json().then(function(data) {
+        return { ok: response.ok, status: response.status, data: data };
+      });
+    })
+    .then(function(result) {
+      if (!result.ok) {
+        throw result;
+      }
+
+      // Success - redirect to payment page
+      window.location.href = '{{ siteUrl('shop/checkout/payment') }}{{ locationQuery }}';
+    })
+    .catch(function(error) {
+      // Re-enable button
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnText;
+
+      // Handle error
+      var errorMessage = '{{ "An error occurred. Please try again."|t }}';
+
+      if (error.status === 400) {
+        if (error.data && error.data.message) {
+          errorMessage = error.data.message;
+        } else if (error.data && error.data.error) {
+          errorMessage = error.data.error;
+        } else {
+          errorMessage = '{{ "One or more items in your cart are out of stock or have insufficient quantity available. Please return to your cart and update your items."|t }}';
+        }
+      } else if (error.status === 403) {
+        errorMessage = '{{ "Access forbidden. Please refresh the page and try again."|t }}';
+      }
+
+      showCheckoutError('{{ "Unable to proceed"|t }}', errorMessage);
+      console.error('Checkout error:', error);
+    });
+  });
+
+  radios.forEach(function(r){
+    r.addEventListener('change', function(){
+      syncGatewayBorders();
+      postGateway(this);
+    });
+  });
+
+  syncGatewayBorders();
+})();
+{% endjs %}
+
+
+
+
+
+
+{% endblock %}

@@ -1,0 +1,135 @@
+{# _vendor/coupon/index.twig #}
+{% requireLogin %}
+
+{# Use the common farm layout #}
+{% extends '_vendor/coupon/coupon_layout.twig' %}
+
+{# Tell the layout which page we are #}
+{% set page = 'coupons' %}
+
+{# Import dynamic table macros #}
+{% import '_includes/components/table.twig' as dtable %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button"
+          x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+          class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">
+    Coupon Management Dashboard
+  </h2>
+  {% if currentUser.admin and (farm.cpEditUrl ?? false) %}
+    <a class="btn-green py-1 px-2 text-xs" target="_blank" href="{{ farm.cpEditUrl }}">Craft Edit</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block page_content %}
+  {% set coupons = coupons ?? [] %}
+
+  {# ---------- Define table headers ---------- #}
+{% set _table_headers = [
+  { handle: 'code',     label: 'Code',     sortable: true,  width: 'w-32' },
+  { handle: 'type',     label: 'Type',     sortable: true,  width: 'w-24' },
+  { handle: 'amount',   label: 'Amount',   sortable: false, width: 'w-28' },
+  { handle: 'validity', label: 'Validity', sortable: false, width: 'w-56' },
+  { handle: 'status',   label: 'Status',   sortable: true,  width: 'w-24' },
+  { handle: 'created',  label: 'Created',  sortable: true,  width: 'w-32' },
+  { handle: 'actions',  label: 'Actions',  sortable: false, width: 'w-40' }
+] %}
+
+  {# ---------- Build table rows from coupons ---------- #}
+{# ---------- Build table rows from coupons ---------- #}
+{% set _table_rows = [] %}
+
+{% for c in coupons %}
+  {# Amount label #}
+  {% if (c.discountType ?? 'percent') == 'percent' %}
+    {% set amountLabel = c.discountAmount|number(2) ~ '%' %}
+  {% else %}
+    {% set amountLabel = '$' ~ c.discountAmount|number(2) %}
+  {% endif %}
+
+  {# Validity range #}
+  {% set validity %}
+    {{ c.validFrom ? c.validFrom|date('d M Y') : '—' }}
+    &nbsp;–&nbsp;
+    {{ c.validTo ? c.validTo|date('d M Y') : '—' }}
+  {% endset %}
+
+  {# Status badge #}
+  {% set statusHtml %}
+    {% if c.isActive %}
+      <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
+        Active
+      </span>
+    {% else %}
+      <span class="inline-flex items-center px-2 py-1 text-xs font-semibold text-gray-700 bg-gray-100 rounded-full">
+        Inactive
+      </span>
+    {% endif %}
+  {% endset %}
+
+  {# Edit/Delete actions #}
+  {% set editUrl = siteUrl('v/farms/' ~ farm.id ~ '/coupons/' ~ c.id ~ '/edit') %}
+
+  {% set actionsHtml %}
+    <div class="flex items-center justify-end space-x-2 md:justify-start">
+      <a
+        href="{{ editUrl }}"
+        class="px-2 py-1 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700"
+      >
+        Edit
+      </a>
+      <form method="post" onsubmit="return confirm('Delete this coupon?');">
+        {{ csrfInput() }}
+        {{ hiddenInput('action', 'hacmod/orders/delete-coupon') }}
+        {{ hiddenInput('couponId', c.id) }}
+        {{ hiddenInput('farmId',   farm.id) }}
+        <button
+          type="submit"
+          class="px-2 py-1 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700"
+        >
+          Delete
+        </button>
+      </form>
+    </div>
+  {% endset %}
+
+  {% set _table_rows = _table_rows|merge([{
+    code:     c.code,
+    type:     (c.discountType ?? 'percent')|capitalize,
+    amount:   amountLabel,
+    validity: validity|trim,
+    status:   statusHtml,
+    created:  c.dateCreated ? c.dateCreated|date('d M Y') : '',
+    actions:  actionsHtml
+  }]) %}
+{% endfor %}
+
+
+  {# ---------- Table config ---------- #}
+  {% set _table_orderby = 'code' %}           {# default sort column handle #}
+  {% set _table_sortby  = 'asc'  %}           {# 'asc' or 'desc'           #}
+  {% set _table_classes = '' %}               {# extra classes if needed   #}
+  {% set _table_header_content %}
+  <a
+    href="{{ siteUrl('v/farms/' ~ farm.id ~ '/coupons/new') }}"
+    class="inline-flex items-center px-3 py-2 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700"
+  >
+    {{ inlineSvg('plus','w-4 h-4 mr-1') }}
+    New Coupon
+  </a>
+  {% endset %}
+  {% set _empty_msg = 'No coupons found for this farm.' %}
+
+  <div class="relative flex w-full h-full min-h-0">
+    <div class="relative grow min-w-0 h-full overflow-auto p-4 lg:p-6">
+      {{ dtable.begin(_table_headers, _table_classes, _table_header_content) }}
+      {{ dtable.rows(_table_headers, _table_rows, _table_orderby, _table_sortby, _empty_msg) }}
+      {{ dtable.end() }}
+    </div>
+  </div>
+{% endblock %}

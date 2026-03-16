@@ -1,0 +1,419 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Management List" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Order Management List</h1>
+</div>
+
+{% endblock %}
+
+
+{% block dashboard_content %}
+<div class="topnav">
+  <a href="{{ siteUrl('v/orders/admin/importcsv') }}">Import Customer CSV</a>
+  <a class="active" href="{{ siteUrl('v/orders/admin/allorders') }}">All Customer Orders</a>
+  <a href="{{ siteUrl('v/orders/admin/alltickets') }}">All Tickets Messages</a>
+  {# <a href="{{ siteUrl('v/orders/admin/allmessages') }}">All Customer Send Message</a> #}
+  <a href="{{ siteUrl('v/orders/admin/allvendors') }}">All Vendors</a>
+  <a href="{{ siteUrl('v/orders/admin/allcustomers') }}">All Customers</a>
+</div>
+<div class="lg:flex_ dv">
+<div class="p-10">
+{% if not currentUser.admin %}
+{% redirect "v/orders" %}
+{% endif %}
+    <h2 class="my-4 text-4xl font-bold text-start">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}All Customer Orders</h2>
+    <div class="flex flex-col w-full lg:w-5/6" style="height: auto;max-height:600px;min-height:300px;overflow-y: scroll;table-layout:auto; border-collapse: collapse;">
+            <table class="table sortTable" id="table_orders{{ vendor.wc_vendor_id }}" style="height: auto;min-height:300px;overflow-y: scroll;overflow-x: scroll; max-height:600px;table-layout:auto; border:1px solid #ccc; border-collapse: collapse;">
+                <thead class="column-header">
+                    <tr>
+                        <th scope="col"  style="width:50px;"class="first-head"></th>
+                        <th style="text-align:center;"></th>
+                        <th>Customer Name</th>
+                        <th>Order Number</th>
+                        {# <th scope="col" style="width:250px;">Product</th> #}
+                        <th>Order Placed</th>
+                        <th>Order Status</th>
+                        {# <th scope="col" style="width:70px;">Price</th>
+                        <th scope="col" style="width:100px;">Weight/Quantity</th>
+                        <th scope="col" style="width:100px;">Total Amount</th> #}
+                        {# <th scope="col" style="width:100px;">Address</th>
+                        <th scope="col" style="width:100px;">City</th>
+                        <th scope="col" style="width:50px;">State</th>
+                        <th scope="col" style="width:70px;">Postcode</th>
+                        <th scope="col" style="width:200px;">Customer Notes</th> #}
+                        
+                        {# <th style="display:none;">Product ID</th>
+                        <th style="display:none_;">Email</th>
+                        <th style="display:none;">Rec ID</th> #}
+                        {# <th scope="col" style="width:200px;">Run Name</th> #}
+                    </tr>
+                </thead>
+                <tbody id="unallocatedOrders">
+                    {% set getAllCustomerOrder = craft.app.craftController.getAllVendorCustomerOrders()  %}
+                        {% for custorder in getAllCustomerOrder %}  
+                        <tr class="clickable-row" onclick="sendmessage('{{ custorder.id }}','{{ custorder.billing_email }}','{{ custorder.order_number }}','{{ custorder.billing_first_name }}','{{ custorder.billing_last_name }}','{{ custorder.order_date }}','{{ custorder.order_status }}');">
+                            <th scope="row"><input type="checkbox"  onclick="uncheckall('{{ vendor.wc_vendor_id }}');" class="checkbox{{ vendor.wc_vendor_id }}"/></th>
+                            <td style="width:100px;"><center><?xml version="1.0" ?>
+                                {# <svg class="feather feather-edit" fill="none" height="24" onclick="openEdit('{{ custorder.id }}');" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> #}
+                                <svg height="20px" style="display:inline-block;" id="sendmessage" href="{{ siteUrl('v/orders/admin/allorders#dv') }}" onclick="sendmessage('{{ custorder.id }}','{{ custorder.billing_email }}','{{ custorder.order_number }}','{{ custorder.billing_first_name }}','{{ custorder.billing_last_name }}','{{ custorder.order_date }}','{{ custorder.order_status }}');" style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg>
+                              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="margin-left:3px;display:inline-block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" class="Icon icon-search " aria-hidden="true"><path fill="none" d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21.35 21.35 17 17"></path></svg>
+                            <svg height="20px" style="margin-left:3px;display:inline-block;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" id="edit">
+                              <path d="M3.5,24h15A3.51,3.51,0,0,0,22,20.487V12.95a1,1,0,0,0-2,0v7.537A1.508,1.508,0,0,1,18.5,22H3.5A1.508,1.508,0,0,1,2,20.487V5.513A1.508,1.508,0,0,1,3.5,4H11a1,1,0,0,0,0-2H3.5A3.51,3.51,0,0,0,0,5.513V20.487A3.51,3.51,0,0,0,3.5,24Z"></path>
+                              <path d="M9.455,10.544l-.789,3.614a1,1,0,0,0,.271.921,1.038,1.038,0,0,0,.92.269l3.606-.791a1,1,0,0,0,.494-.271l9.114-9.114a3,3,0,0,0,0-4.243,3.07,3.07,0,0,0-4.242,0l-9.1,9.123A1,1,0,0,0,9.455,10.544Zm10.788-8.2a1.022,1.022,0,0,1,1.414,0,1.009,1.009,0,0,1,0,1.413l-.707.707L19.536,3.05Zm-8.9,8.914,6.774-6.791,1.4,1.407-6.777,6.793-1.795.394Z"></path>
+                            </svg></center>
+                            </td>
+                            <td class="name">
+                               <a href="{{ siteUrl('v/orders/admin/allorders#dv') }}" > {{ custorder.billing_first_name }} {{ custorder.billing_last_name }} </a>
+                            </td>
+                            <td class="order-number">{{ custorder.order_number }}</td>
+                            {# <td class="product">
+                                <span class="product-short">{{ custorder.item_name | join(', ') | slice(0, 60) }}
+                                    {% if custorder.item_name | join(', ') | length > 60 %}...
+                                    {% endif %}
+                                </span>
+                                <span class="product-full">{{ custorder.item_name | join(', ') }}</span>
+                            </td> #}
+                            <td class="order-date">{{ custorder.order_date}}</td>
+                            <td class="order-number">{{ custorder.order_status }}</td>
+
+                            {# <td class="price">${{ custorder.item_cost }}</td>
+                            <td class="weight">{{ custorder.quantity  | join(', ') }}</td>
+                            <td class="totprice{{ vendor.wc_vendor_id }}">
+                            {% set lineTotal = (custorder.item_cost|default(0)|float)
+                                + (custorder.shipping_cost|default(0)|float)
+                                - (custorder.discount_amount|default(0)|float)
+                                + (custorder.payment_fee_amount|default(0)|float) %}
+                            ${{ lineTotal|number_format(2, '.', ',') }}
+                            </td> #}
+                            {# <td class="address">{{ custorder.billing_address ? custorder.billing_address : custorder.shipping_address }}</td>
+                            <td class="address">{{ custorder.billing_city ? custorder.billing_city : custorder.shipping_city }}</td>
+                            <td class="address">{{ custorder.billing_state_code ? custorder.billing_state_code : custorder.shipping_state_code }}</td>
+                            <td class="address">{{ custorder.billing_postcode ? custorder.billing_postcode : custorder.shipping_postcode }}</td>
+                            <td class="notes">
+                                <span class="notes-short">{{ custorder.customer_note | slice(0, 60) }}
+                                    {% if custorder.customer_note | length > 60 %}...
+                                    {% endif %}
+                                </span>
+                                <span class="notes-full">{{ custorder.customer_note }}</span>
+                            </td> #}
+                            
+                            {# <td style="display:none;">{{ custorder.product_id }}</td>
+                            <td style="display:none_;">{{ custorder.billing_email }}</td> #}
+                            {# <td style="display:none;">{{ custorder.id }}</td> #}
+                            {# <td class="runname">{{ custorder.id }}</td> #}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+    </div>   
+
+    <div class="w-full my-6 w-5/6 dv" id="dv" style="">
+      {# Send Message #}
+      <div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-gray-900 mb-3">
+        <h1 class="font-bold text-white lg:text-2xl opacity-80">Order Details</h1>
+      </div>
+       
+      {# <h1 class="text-2xl mb-3 mt-6 font-bold w-full">{{inlineSvg('pencil-square','h-9 mr-2 text-blue-700')}}Send Email Message</h1> #}
+      <div class="w-full dvsend" style="margin-bottom:10px;">
+      <h2 class="justify-content: flex-end;" style="color: #000000;font-weight:bold;";>Vendor Name: ---    |    Vendor ID: ---</h2>
+        <div class="mb-3 mt-5">
+          <label class="form-label"><b><u>ORDER INFO</u></b></label><br><br>
+          <label class="form-label">Order Number: <b><span id="lblordernumber"></span></b></label><br>
+          <label class="form-label">Customer Name: <span id="lblcustname"></span></label><br>
+          <label class="form-label">Order Status: <span id="lblstatus"></span></label><br>
+          <label class="form-label">Date Order: <span id="lblorderdate"></span></label><br><br>
+        </div>
+      </div>
+    </div>
+
+
+    
+  </div>
+</div>
+
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Using the jQuery shim for DataTables
+  // DataTables requires jQuery, so we use the jQuery shim for compatibility
+  // This works with the jQuery shim loaded in _scripts.twig
+  $('.sortTable').DataTable({
+      paging: true,
+      "iDisplayLength": 25,
+      "aLengthMenu": [[25, 50, 100, 200, 250, -1], [25, 50, 100, 200, 250, "All"]],
+  });
+});
+
+function sendmessage(a1,a2,a3,a4,a5,a6,a7) {
+    document.querySelector("[name=idrec]").value = a1;
+    document.getElementById("msgemail").value = a2;
+    document.getElementById("lblordernumber").innerHTML = a3;
+    document.getElementById("lblcustname").innerHTML = a4+" "+a5;
+    document.getElementById("lblorderdate").innerHTML = a6;   
+    document.getElementById("lblstatus").innerHTML = a7; 
+    location.href="{{ siteUrl('v/orders/admin/allorders#dv') }}";       
+}
+
+function clearval(){
+    $("[name=idrec]").val('0');
+    $("#msgemail").val('');
+    $("#lblordernumber").html('---');
+    $("#lblcustname").html('---');
+    $("#lblorderdate").html('---');          
+}
+
+function getdetails(id){
+    showInfoAlert("Info", "Message ID: "+id);         
+}
+
+function sendMessageButton() {
+    const msgtext = document.getElementById("msgtext");
+    
+    if (msgtext.value === "") {
+        Swal.fire({
+            title: 'Error!',
+            text: 'Message cannot be empty',
+            icon: 'error',
+            confirmButtonText: 'OK'
+        });
+        return false;
+    }
+    
+    const formData = new FormData();
+    formData.append('idrec', document.querySelector("[name=idrec]").value);
+    formData.append('msgemail', document.getElementById("msgemail").value);
+    formData.append('lblordernumber', document.getElementById("lblordernumber").innerHTML);
+    formData.append('msgtext', msgtext.value);
+    
+    window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+    formData.append(csrfTokenName, csrfTokenValue);
+    
+    const msgres = document.getElementById("msgres");
+    msgres.innerHTML = 'Sending...';
+    
+    fetch("{{siteUrl}}v/message/vendor", {
+        method: "POST",
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        const success = data.success;
+        const message = data.message;
+        
+        msgres.innerHTML = message;
+        
+        if (success === 'done') {
+            setTimeout(() => {
+                Swal.fire({
+                    title: 'Success!',
+                    text: message,
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                });
+                document.getElementById("msgtext").value = '';
+            }, 2000);
+        } else {
+            setTimeout(() => {
+                Swal.fire({
+                    title: 'Error!',
+                    text: message,
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            }, 2000);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        msgres.innerHTML = 'Error sending message';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const rows = document.querySelectorAll('.clickable-row');
+  rows.forEach(row => {
+    row.addEventListener('click', function() {
+      const checkbox = row.querySelector('.checkbox');
+      checkbox.checked = !checkbox.checked;
+    });
+  });
+});
+</script>
+
+<style>
+
+        .table {
+            overflow-y: auto;
+        }
+
+        table {
+            border-collapse: collapse;
+            border: 0px solid rgb(140 140 140);
+            font-size: 0.8rem;
+            min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+        }
+        thead tr th {
+            border: none;
+        }
+
+        thead,
+        tfoot {
+            background-color: rgb(228 240 245);
+        }
+
+        tr {
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        th,
+        td {
+            border: 1px solid #e6e6e6;
+            padding: 8px 10px;
+        }
+
+        td:last-of-type {
+            text-align: center;
+        }
+
+        tbody > tr:nth-of-type(even) {
+            background-color: rgb(237 238 242);
+        }
+
+        tfoot th {
+            text-align: right;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        }
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.selected {
+			background-color: #f0f0f0; /* or any highlight color */
+		}
+
+select::-ms-expand {
+  display: none;
+}
+select {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0.5em 2em 0.5em 0.5em;
+  border: 1px solid #eee;
+  font: inherit;
+  line-height: inherit;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  -ms-appearance: none;
+  appearance: none;
+  background-repeat: no-repeat;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 15px top 1em, right 10px top 1em;
+  background-size: 5px 5px, 5px 5px;
+}
+
+  .product, .notes {
+    position: relative;
+  }
+  .product-full, .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+  }
+  .product:hover .product-full, .notes:hover .notes-full {
+    display: block;
+  }
+  
+  /* custom-padding.css */
+  
+   .ploading{display:none;}
+  .swal2-close {display:block !important;}
+  .swal2-deny{background-color:#ccc;display:none;}
+   .swal2-cancel{background-color:#ccc;}
+ .swal2-confirm{background-color:#4f99ff;}
+
+  .custom-padding.pb-0 {
+    @apply -mb-10; /* Adjust the value as required */
+  }
+  .main-styling.pt-0 {
+    @apply -pt-0;
+  }
+  .dvsend{
+    width: 700px;
+  }
+  @media screen and (max-width: 600px) {
+  .overflow-auto {
+    padding-right: 0px;
+  }
+  .p-10 {
+    padding: 1rem;
+  }
+  .dvsend{
+    width: 100%;
+  }
+}
+  div.dataTables_wrapper div.dataTables_length select {
+    width: 80px;
+}
+.topnav {
+  background-color: #333;
+  overflow: hidden;
+  width:100%;
+}
+
+/* Style the links inside the navigation bar */
+.topnav a {
+  float: left;
+  color: #f2f2f2;
+  text-align: center;
+  padding: 14px 16px;
+  text-decoration: none;
+  font-size: 17px;
+}
+
+/* Change the color of links on hover */
+.topnav a:hover {
+  background-color: #ddd;
+  color: black;
+}
+
+/* Add a color to the active/current link */
+.topnav a.active {
+  background-color: #04AA6D;
+  color: white;
+}
+  @media screen and (max-width: 600px) {
+    .topnav {
+    width:100%;
+    }
+    .topnav a {
+    display:block;
+    width:100%;
+    }
+  }
+  .overflow-auto {
+    padding-right: 0px;
+}
+	</style>
+
+{% endblock %}

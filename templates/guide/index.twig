@@ -1,0 +1,134 @@
+{% extends "_layout.twig" %}
+
+{% set category = category ?? null %}
+{% set postCategories = craft.categories().group('postCategories').all() %}
+{% set blogTags = craft.tags().group('blogTags').all() %}
+
+{% set page_title = (category == null) ? "Getting Started with Farmer to Fridge" : "Getting Started with Farmer to Fridge | " ~ ((postCategories|where(cat => cat.slug == category)|first).title ?? 'Category') %}
+
+
+{% block body_content %}
+
+
+
+{# {% cache %} #}
+
+{# <div class="relative bg-gradient-to-r from-green-800 to-green-600 overflow-hidden w-full"> #}
+  {# <div class="absolute inset-0 overflow-hidden">
+    <img 
+      src="{{ siteUrl('assets/images/contact-hero-bg.jpg') }}" 
+      alt="Contact Farmer to Fridge team" 
+      class="w-full h-full object-cover opacity-20">
+    <div class="absolute inset-0 bg-gradient-to-r from-green-900/90 to-green-700/70"></div>
+  </div>
+  
+  <div class="relative max-w-7xl mx-auto px-4 py-12 sm:px-6 sm:py-16 lg:py-24 lg:px-8">
+    <div class="max-w-3xl">
+      <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl mb-4">
+        Guides
+      </h1>
+      <p class="mt-4 text-xl text-green-50 max-w-2xl">
+       Stories, tips, and updates from Journal to plate
+      </p>
+    </div>
+  </div>
+</div> #}
+
+
+
+{# Apply filters if they exist #}
+{% set categoryFilter = craft.app.request.getQueryParam('category') %}
+{% set tagFilter = craft.app.request.getQueryParam('tag') %}
+{% set searchFilter = craft.app.request.getQueryParam('search') %}
+
+{% set blogQuery = craft.entries()
+  .section('blog')
+  .orderBy('postDate desc')
+%}
+
+{# --- Category filter by slug --- #}
+{% if categoryFilter %}
+  {% set catEl = craft.categories().slug(categoryFilter).one() %}
+  {% if catEl %}
+    {% set blogQuery = blogQuery.relatedTo({
+      targetElement: catEl,
+      field: 'postCategories'
+    }) %}
+  {% endif %}
+{% elseif category %}
+  {% set catEl = craft.categories().slug(category).one() %}
+  {% if catEl %}
+    {% set blogQuery = blogQuery.relatedTo({
+      targetElement: catEl,
+      field: 'postCategories'
+    }) %}
+  {% endif %}
+{% endif %}
+
+{# --- Tag filter by slug (change dropdown to use slug) --- #}
+{% if tagFilter %}
+  {% set tagEl = craft.tags().slug(tagFilter).one() %}
+  {% if tagEl %}
+    {% set blogQuery = blogQuery.relatedTo({
+      targetElement: tagEl,
+      field: 'blogTags'
+    }) %}
+  {% endif %}
+{% endif %}
+
+
+
+{# --- Search text --- #}
+{% if searchFilter %}
+  {% set blogQuery = blogQuery.search(searchFilter) %}
+{% endif %}
+
+
+{% paginate blogQuery.limit(12) as pageInfo, blogPosts %}
+
+{# Only show post reader on first page #}
+{% if pageInfo.currentPage == 1 %}
+  {# Get the first blog entry as default #}
+  {% set defaultEntry = craft.entries()
+    .section('blog')
+    .orderBy('postDate desc')
+    .one() %}
+
+  {% if defaultEntry %}
+    {# Get related posts for the default entry #}
+    {% set categoryIds = defaultEntry.postCategories.ids() %}
+    {% if categoryIds|length > 0 %}
+      {% set defaultRelatedPosts = craft.entries()
+        .section('blog')
+        .postCategories(categoryIds)
+        .id('not ' ~ defaultEntry.id)
+        .limit(2)
+        .all() %}
+    {% else %}
+      {% set defaultRelatedPosts = craft.entries()
+        .section('blog')
+        .id('not ' ~ defaultEntry.id)
+        .limit(2)
+        .all() %}
+    {% endif %}
+
+    {% include '_components/guide/post_reader_guide_details.twig' with {
+      entry: defaultEntry,
+      blogTitle: 'Guide',
+      blogType: 'guide',
+      relatedPosts: defaultRelatedPosts
+    } %}
+  {% endif %}
+{% endif %}
+
+{% include '_components/guide/post_list.twig' with {
+  blogPosts: blogPosts,
+  postCategories: postCategories,
+  blogTags: blogTags,
+  pageInfo: pageInfo,
+  blogType: 'guide'
+} %}
+
+{# {% endcache %} #}
+
+{% endblock %} 

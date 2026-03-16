@@ -1,0 +1,181 @@
+{% embed "_includes/components/modal.twig" with {'id': 'delete_zone_modal', 'width': 'max-w-2xl'} %}
+  {% block content %}
+    <div class="p-6 text-center">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to delete this zone?</h3>
+        <button type="button" x-on:click="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+{% if zoneId != "new" %}
+<form method="post" accept-charset="UTF-8" id="delete_zone">
+	{{ csrfInput() }}
+	{{ actionInput('elements/delete') }}
+	{{ redirectInput(base_url) }}
+	{{ hiddenInput('elementId', zone.id) }}
+</form>
+{% endif %}
+
+<div class="absolute w-full h-full flex flex-col overflow-auto">
+<form class="grow flex flex-col" method="post" accept-charset="UTF-8" x-data="zone">
+
+    {% embed "_includes/components/modal.twig" with {'id': 'import_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="p-6 text-center">
+            <p class="mb-5 text-sm font-normal">Enter a comma separated list of the postcodes you would like to import</li>(e.g. 5000,5048,5006)</p>
+            <div class="alert-red !p-2 text-sm mb-2" x-text="importerror" x-show="importerror!=''"></div>
+            <textarea x-ref="postcodeimport" class="mb-2"></textarea>
+            <button type="button" x-on:click="import_postcodes();" class="btn-red">Import</button>
+            <button type="button" x-on:click="close_modal()" class="btn-light">Cancel</button>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'help_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="text-sm p-4">
+            <p class="font-semibold mb-2 mt-2">About Zones</p>
+            <ul class="list-disc pl-4">
+            <li>Here you can define an area, or multiple areas where you'd like to deliver products. </li>
+            <li>These zones only define an <u>AREA</u> of delivery. You can set pricing, timeframes and costs in the next section called “Methods”. </li>
+            <li>Each Method can have multiple zones, and you can attach multiple methods to each product. </li>
+            <li>In this way you can easily structure deliveries that go to different areas (zones) on different days, for different products. </li>
+            <li>For example -  we do a sheep run to western Sydney on Tuesday, but we do Beef AND lamb on Thursday to the CBD. </li>
+            <li>Pickup Locations can also be attached to a method but you don't need to make a Zone. </li>
+            </ul>
+            <p class="font-semibold mb-2 mt-2">Adding a Zone</p>
+            <ul class="list-disc pl-4">
+            <li>You can add a zone manually by clicking on each postcode area individually and clicking "Add area" for each zone. </li> 
+            <li>Save your map, and then check all the areas you want covered are shown. You can add or removing a postcode by clicking on the map.</li>
+            </ul>
+            <div class="mt-2 flex justify-center">
+            <button type="button" class="btn-light" x-on:click="close_modal()">Close</button>
+            </div>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+	{{ csrfInput() }}
+	{{ actionInput('entries/save-entry') }}
+    {% if zoneId == "new" %}
+        {{ redirectInput(base_url ~ '{id}?saved') }}
+    {% else %}
+        {{ redirectInput(base_url ~ zone.id ~ '?saved') }}
+    {% endif %}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('shippingZones').id) }}
+    {{ hiddenInput('entryId', zone.id ?? '') }}
+
+	{% if zoneId == "new" %}
+	<input type="hidden" name="fields[vendorId][]" value={{vendor.id ?? null}}>
+	{% endif %}
+
+	<div class="flex flex-col md:flex-row justify-between sticky top-0 bg-white border-b border-gray-500 z-10 px-2 md:px-4 py-2">
+		<div class="flex items-center grow max-w-sm mb-2 md:mb-0">
+            <span class="field-label mb-0 mr-2">Zone&nbsp;Title</span>
+            <input type="text" class="" name="title" required value="{{zone.title ?? 'New Zone'}}">
+        </div>
+        
+		<div>
+        <button type="button" class="btn-red" {% if zoneId != 'new' %}x-on:click="deletezone()"{% else %}disabled="disabled"{% endif %}>Delete</button>
+		<button type="button" class="btn-light" x-on:click="open_modal('help_modal')">Help</button>
+		<button type="button" class="btn-green" x-on:click="open_modal('import_modal')">Import Postcodes</button>
+		<button type="submit" class="btn-green">Save</button>
+		</div>
+	</div>
+
+	<div class="grow flex flex-col md:flex-row">
+
+        <div class="w-full max-w-sm relative">
+            <div class="absolute w-full h-full top-0 left-0 flex flex-col p-4">
+
+            {% if craft.app.request.getQueryParam('saved') is not same as null %}
+                <div class="alert-blue !p-2 text-sm mb-4" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)">
+                    {{ inlineSvg('info', 'mr-3 h-5') }}
+                    <div>Zone Saved!</div>
+                </div>
+            {% endif %}
+
+            <div class="flex flex-col md:flex-row md:justify-between md:items-center">
+                
+            </div>
+
+            
+
+            <div>
+            {% if currentUser.admin and farm is defined %}
+            <p class="text-xs">
+            <a class="text-blue-500" href="https://dev.farmertofridge.com.au/farms/{{farmId}}/sz/{{zoneId}}">Share Link</a></p>
+            {% endif %}
+            </div>
+
+            
+                <input type="hidden" name="fields[zonePostcodes]" x-bind:value="JSON.stringify(postcodes)">
+                <div class="mb-2 flex justify-between items-center">
+                    <div class="text-sm font-semibold mb-1">Postcode:&nbsp;<span x-text="current_postcode == false ? 'None Selected' : current_postcode"></span></div>
+                    <button type="button" class="btn-green" x-on:click="add_postcodes([current_postcode])" x-bind:disabled="current_postcode == false" x-show="!(current_postcode in postcodes)">Add&nbsp;Area</button>
+                    <button type="button" class="btn-red" x-on:click="remove_postcodes([current_postcode]); current_postcode=false;" x-show="(current_postcode in postcodes)">Remove&nbsp;Area</button>
+                </div>
+                
+                <div class="flex justify-between mb-2 items-center"><p class="text-sm">Suburbs Included:</p><button x-bind:disabled="((current_postcode in postcodes) == false)" type="button" class="btn-light" x-on:click="select_all()" x-text="postcode_selected_suburbs(current_postcode).length == get_postcode_suburbs(current_postcode).length ? 'Deselect All' : 'Select All' "></button></div>
+                <div x-show="!postcode_has_suburbs && (current_postcode in postcodes)" class="alert-red mb-2">
+                    {{inlineSvg('exclamation-triangle','h-5 mr-2')}}You have no suburbs selected in the current area.
+                </div>
+                <div class="p-2 bg-gray-100 overflow-y-auto grow">
+                    <template x-for="sb in get_postcode_suburbs(current_postcode)">
+                    <label class="block p-1 bg-gray-100 rounded-md mb-2">
+                        <input class="suburb_checkbox" type="checkbox" x-bind:class="(current_postcode in postcodes) ? '' : '!w-0'" x-bind:disabled="!(current_postcode in postcodes)" x-bind:value="sb.name" x-bind:checked="suburb_is_enabled(current_postcode,sb.name)" x-on:input.change="postcode_toggle_suburb(current_postcode,sb.name,$el.checked)" class="mr-1"/>
+                        <span class="text-sm capitalize" x-text="sb.name"></span>
+                    </label>
+                    </template>
+                </div>
+                
+            
+
+        </div>
+        </div>
+
+        <div class="grow flex flex-col">
+            
+            <div class="grow w-full relative">
+            <div class="absolute z-10 top-0 left-0 right-0 pointer-events-none flex justify-center">
+                <div class="flex pointer-events-auto bg-white p-2 mt-2 rounded-lg shadow">
+                <button type="button" class="btn-green pr-2" x-show="!isDrawing" x-on:click="drawing_start()">Draw Area {{inlineSvg('pencil-square','h-5 ml-2')}}</button>
+                <div x-show="isDrawing">
+                    <button type="button" class="btn-light" x-on:click="drawing_end(0)">Cancel Draw</button>
+                    <button type="button" class="btn-green" x-on:click="drawing_end(1)">Add Areas</button>
+                    <button type="button" class="btn-red" x-on:click="drawing_end(2)">Remove Areas</button>
+                </div>
+                </div>
+            </div>
+            {{googleMaps.map([],{
+                id: 'zone_map',
+                mapOptions: {
+                    streetViewControl: false,
+                    fullscreenControl: false,
+                    mapTypeControl: false,
+                    zoom: 4,
+                    maxZoom: 12,
+                    minZoom: 3,
+                }
+            }).tag({'assets': false, 'init': false})}}
+            </div>
+        </div>
+
+    </div>
+    
+
+</form>
+</div>
+<style>
+#zone_map {
+    height: 100%;
+    min-height: 300px;
+}
+</style>
+
+{% include dirname(_self) ~ '_shipping_zone_js.twig' %}
+
+
+

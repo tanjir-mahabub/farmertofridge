@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 420px;
+            width: 100%;
+            padding: 40px;
+            text-align: center;
+        }
+        .icon {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 24px;
+        }
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1a1a2e;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #6b7280;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        .email-sent {
+            background: #ecfdf5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 24px;
+        }
+        .email-sent p {
+            color: #065f46;
+            font-size: 14px;
+            margin: 0;
+        }
+        .email-sent .email-address {
+            font-weight: 600;
+            color: #047857;
+        }
+        .warning-box {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+        }
+        .warning-box p {
+            color: #92400e;
+            font-size: 14px;
+            margin: 0;
+        }
+        .error-box {
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+        }
+        .error-box p {
+            color: #dc2626;
+            font-size: 14px;
+            margin: 0;
+        }
+        .success-box {
+            background: #ecfdf5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+        }
+        .success-box p {
+            color: #065f46;
+            font-size: 14px;
+            margin: 0;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 28px;
+            text-align: center;
+            letter-spacing: 10px;
+            font-family: monospace;
+            margin-bottom: 20px;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        input[type="text"]::placeholder {
+            letter-spacing: 10px;
+            color: #d1d5db;
+        }
+        button[type="submit"] {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button[type="submit"]:hover {
+            opacity: 0.9;
+        }
+        .help-text {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #6b7280;
+        }
+        .resend-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .resend-text {
+            font-size: 13px;
+            color: #6b7280;
+            margin-bottom: 12px;
+        }
+        .resend-btn {
+            background: transparent;
+            border: 2px solid #667eea;
+            color: #667eea;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .resend-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+        .back-link {
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .back-link a {
+            color: #6b7280;
+            text-decoration: none;
+            font-size: 13px;
+        }
+        .back-link a:hover {
+            color: #374151;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+        </div>
+
+        <h1>Check Your Email</h1>
+        <p class="subtitle">We've sent a verification code to</p>
+        
+        <div class="email-sent">
+            <p>Code sent to <span class="email-address">{{ userEmail }}</span></p>
+        </div>
+
+        {% set errorMessage = craft.app.session.getFlash('error') %}
+        {% set noticeMessage = craft.app.session.getFlash('notice') %}
+        
+        {% if errorMessage %}
+            <div class="error-box">
+                <p>{{ errorMessage }}</p>
+            </div>
+        {% endif %}
+
+        {% if noticeMessage %}
+            <div class="success-box">
+                <p>{{ noticeMessage }}</p>
+            </div>
+        {% endif %}
+
+        {% if remainingAttempts is defined and remainingAttempts < 5 %}
+            <div class="warning-box">
+                <p><strong>{{ remainingAttempts }}</strong> attempt{{ remainingAttempts != 1 ? 's' : '' }} remaining</p>
+            </div>
+        {% endif %}
+
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('twofactor/verify/check') }}
+            
+            <input type="text" 
+                   name="code" 
+                   id="code" 
+                   placeholder="000000"
+                   maxlength="6" 
+                   pattern="[0-9]{6}"
+                   autocomplete="one-time-code"
+                   inputmode="numeric"
+                   autofocus
+                   required>
+            
+            <button type="submit">Verify & Continue</button>
+        </form>
+
+        <p class="help-text">Enter the 6-digit code from your email</p>
+
+        <div class="resend-section">
+            <p class="resend-text">Didn't receive the code?</p>
+            <form method="post" accept-charset="UTF-8" style="display: inline;">
+                {{ csrfInput() }}
+                {{ actionInput('twofactor/verify/resend') }}
+                <button type="submit" class="resend-btn">Resend Code</button>
+            </form>
+        </div>
+
+        <div class="back-link">
+            <a href="{{ siteUrl('admin/login') }}">← Back to Login</a>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('code').addEventListener('input', function(e) {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+{% if not currentUser %}
+    {% exit 404 %}
+{% endif %}
+
+{# Get order by reference if orderNumber is defined and is string, if it is a number, get order by number #}
+{% if orderNumber is string %}
+    {% set order = craft.orders.reference(orderNumber).one() ?? null %}
+{% else %}
+    {% set order = craft.orders.number(orderNumber).one() ?? null %}
+{% endif %}
+
+{% if not order or (order.email|lower != currentUser.email|lower and not (order.customer and order.customerId == currentUser.id) and not currentUser.admin) %}
+    {% redirect 'shop/customer/orders' %}
+{% endif %}
+
+{# Fetch tracking codes from custom table #}
+{% set trackingRows = craft.app.db.createCommand()
+    .select(['tracking_code'])
+    .from('{{%hc_wc_orderlists}}')
+    .where(['order_number' => order.reference])
+    .andWhere(['not', ['tracking_code' => null]])
+    .andWhere(['<>', 'tracking_code', ''])
+    .all() %}
+
+{% set trackingCodes = [] %}
+{% for row in trackingRows %}
+    {% set code = row.tracking_code|trim %}
+    {% if code and code not in trackingCodes %}
+        {% set trackingCodes = trackingCodes|merge([code]) %}
+    {% endif %}
+{% endfor %}
+
+{# Define a recursive macro to render options safely #}
+{% macro renderOptions(options, level = 0) %}
+    {% if options is null %}
+        {# Do nothing for null values #}
+    {% elseif options is same as(true) %}
+        Yes
+    {% elseif options is same as(false) %}
+        No
+    {% elseif options is string %}
+        {{ options }}
+    {% elseif options is numeric %}
+        {{ options }}
+    {% elseif options is iterable %}
+        <ul style="margin: {{ level > 0 ? '4px 0 4px 15px' : '0' }}; padding: 0; list-style: {{ level > 0 ? 'circle' : 'disc' }};">
+            {% for key, value in options %}
+                {% if value is not null and value is not empty %}
+                    <li>
+                        {% if key is not same as(loop.index0) %}{{ key }}: {% endif %}
+                        {% if value is numeric or value is string or value is same as(true) or value is same as(false) %}
+                            {{ _self.renderOptions(value) }}
+                        {% elseif value.name is defined or value.option is defined or value.label is defined or value.title is defined or value.value is defined %}
+                            {# Handle object with common property names #}
+                            {% set displayName = value.name ?? value.option ?? value.label ?? value.title ?? null %}
+                            {% set displayValue = value.value ?? null %}
+                            
+                            {% if displayName is not null and displayValue is not null %}
+                                {{ displayName }}: {{ _self.renderOptions(displayValue) }}
+                            {% elseif displayName is not null %}
+                                {{ displayName }}
+                            {% elseif displayValue is not null %}
+                                {{ _self.renderOptions(displayValue) }}
+                            {% else %}
+                                {{ _self.renderOptions(value, level + 1) }}
+                            {% endif %}
+                        {% else %}
+                            {{ _self.renderOptions(value, level + 1) }}
+                        {% endif %}
+                    </li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    {% else %}
+        {# Fallback for unknown types #}
+        {{ options|json_encode(constant('JSON_PRETTY_PRINT')) }}
+    {% endif %}
+{% endmacro %}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order {{ order.shortNumber }} - Print View</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.5;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .print-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+        }
+        .logo {
+            max-width: 200px;
+        }
+        .logo-container {
+            width: 100px;
+            height: 100px;
+        }
+        .order-info {
+            text-align: right;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .flex-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .address-block {
+            width: 45%;
+        }
+        .totals {
+            text-align: right;
+            margin-top: 20px;
+        }
+        .totals div {
+            margin-bottom: 5px;
+        }
+        .total-price {
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .no-print {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            color: white;
+        }
+        .badge-green {
+            background-color: #4caf50;
+        }
+        .badge-red {
+            background-color: #f44336;
+        }
+        .badge-blue {
+            background-color: #2196f3;
+        }
+        @media print {
+            .no-print {
+                display: none;
+            }
+            body {
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">Print This Page</button>
+        <a href="{{ url('shop/customer/orders/' ~ order.shortNumber) }}">Back to Order</a>
+    </div>
+
+    <div class="print-header">
+        <div class="logo-container">
+            {% include "_includes/f2f_logo_square.svg" %}
+            {# <img src="{{ siteUrl }}assets/images/logo.png" alt="Logo" class="logo"> #}
+        </div>
+        <div class="order-info">
+            <h1>Order #{{ order.shortNumber }}</h1>
+            <div>Date: {{ order.dateOrdered ? order.dateOrdered|date('j F Y') : 'Not Yet Submitted' }}</div>
+            <div>Status: 
+                {% if order.isPaid %}
+                    <span class="badge badge-green">Paid</span>
+                {% else %}
+                    <span class="badge badge-red">Unpaid</span>
+                {% endif %}
+            </div>
+            {% if trackingCodes|length %}
+                <div style="margin-top: 8px;">
+                    <strong>Tracking:</strong>
+                    {% for trackingCode in trackingCodes %}
+                        <div style="font-family: monospace; font-size: 14px; margin-top: 2px;">{{ trackingCode }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="flex-container">
+        <div class="address-block">
+            <h3>Billing Address</h3>
+            {% if order.billingAddress %}
+                <p>{{ order.billingAddress|address }}</p>
+            {% else %}
+                <p>Not supplied.</p>
+            {% endif %}
+        </div>
+        <div class="address-block">
+            <h3>Shipping Address</h3>
+            {% if order.shippingAddress %}
+                <p>{{ order.shippingAddress|address }}</p>
+            {% else %}
+                <p>Not supplied.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <h3>Order Items</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>SKU</th>
+                <th>Price</th>
+                <th>Quantity</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order.lineItems %}
+                <tr>
+                    <td>
+                        {{ item.description }}
+                        {% if item.options|length %}
+                            <div style="font-size: 12px; margin-top: 4px;">
+                                <strong>Options:</strong>
+                                {% for key, subOptions in item.options %}
+                                    {% if subOptions is not null and subOptions is not empty %}
+                                        <div style="margin-top: 4px;">
+                                            <strong>{{ key }}:</strong> 
+                                            {{ _self.renderOptions(subOptions) }}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.sku }}</td>
+                    <td>{{ item.price|commerceCurrency }}</td>
+                    <td>{{ item.qty }}</td>
+                    <td>{{ item.subtotal|commerceCurrency }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if order.orderAdjustments|length %}
+        <h3>Adjustments</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adjustment in order.orderAdjustments %}
+                    <tr>
+                        <td>{{ adjustment.type }}</td>
+                        <td>{{ adjustment.name }}</td>
+                        <td>{{ adjustment.description }}</td>
+                        <td>{{ adjustment.amountAsCurrency }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <div class="totals">
+        <div>Item Subtotal: {{ order.itemSubtotalAsCurrency }}</div>
+        <div>Shipping: {{ order.totalShippingCostAsCurrency }}</div>
+        <div>Tax: {{ order.totalTaxAsCurrency }}</div>
+        {% if order.totalDiscount %}
+            <div>Discount: {{ order.totalDiscountAsCurrency }}</div>
+        {% endif %}
+        <div class="total-price">Total: {{ order.totalPriceAsCurrency }}</div>
+        <div>Amount Paid: {{ order.totalPaidAsCurrency }}</div>
+        <div>Outstanding Balance: {{ order.outstandingBalanceAsCurrency }}</div>
+    </div>
+
+    {% if order.transactions|length %}
+        <h3>Transactions</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Gateway</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Amount</th>
+                    <th>Reference</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in order.transactions %}
+                    <tr>
+                        <td>{{ transaction.dateCreated|date('j F Y') }}</td>
+                        <td>{{ transaction.gateway }}</td>
+                        <td>{{ transaction.type }}</td>
+                        <td>
+                            {% if transaction.status == 'success' %}
+                                <span class="badge badge-green">Success</span>
+                            {% else %}
+                                <span class="badge badge-red">Failed</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ transaction.amount|commerceCurrency }}</td>
+                        <td>{{ transaction.reference }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <script>
+        // Auto-print when the page loads
+        window.onload = function() {
+            // Short delay to ensure styles are loaded
+            setTimeout(function() {
+                // window.print();
+            }, 500);
+        };
+    </script>
+</body>
+</html> 

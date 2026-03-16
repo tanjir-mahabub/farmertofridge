@@ -1,0 +1,34 @@
+{% js %}
+
+driverObj = null;
+
+function driverInteract(_enable) {
+    window.driverObj.setConfig({...window.driverObj.getConfig(), disableActiveInteraction: !_enable });
+}
+
+window.addEventListener('load', () => {
+
+    const driver = window.driver.js.driver;
+
+    driverObj = driver({
+    showProgress: true,
+    allowClose: false,
+    steps: [
+        { popover: { title: 'This is the connections page', description: 'This page lets you establish connections between your farm and the butchers and processors you want to work with.', showButtons: ["next"] } },
+        { element: '#addconnectionbtn' , popover: { description: 'Let\'s create a new connection by clicking the "Add Connection" button.', showButtons: ['previous'] } },
+        { element: '#b14521' , popover: { description: 'Now select "Test Butcher".', showButtons: [] } },
+        { element: '#businessinfo' , popover: { description: 'This area shows us information about the business.', showButtons: ['next'] }, onHighlightStarted() { driverInteract(false) } },
+        { element: '#addbusinessbtn' , popover: { description: 'Let\'s add a connection to "Test Butcher" by clicking the "Add" button.', showButtons: ['previous'] }, onHighlightStarted() { driverInteract(true) } },
+        { element: '#closeconnectionsbtn' , popover: { description: 'Now we can close this window', showButtons: [] } },
+        { element: '#savebtn', popover: { description: 'Let\'s save and head to the next step.', showButtons: [] },  }
+    ]
+    });
+
+    driverObj.drive();
+
+}, false);
+
+
+
+
+{% endjs %}

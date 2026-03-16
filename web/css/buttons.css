@@ -1,0 +1,283 @@
+/* ============================================
+   BUTTON STYLES — Farm Admin / Vendor Panel
+   ============================================ */
+
+/* Base shared styles for ALL button classes */
+.btn,
+.btn-green,
+.btn-blue,
+.btn-light,
+.btn-red,
+.btn-dark,
+.btn-yellow,
+.btn-purple,
+button:not([class]),
+[type="button"]:not([class]),
+[type="submit"]:not([class]),
+[type="reset"]:not([class]) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 0.375rem !important;
+  line-height: 1.5;
+  border: none;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+/* Focus state */
+.btn:focus,
+.btn-green:focus,
+.btn-blue:focus,
+.btn-light:focus,
+.btn-red:focus,
+.btn-dark:focus,
+.btn-yellow:focus,
+.btn-purple:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+}
+
+/* Hover lift */
+.btn:hover,
+.btn-green:hover,
+.btn-blue:hover,
+.btn-light:hover,
+.btn-red:hover,
+.btn-dark:hover,
+.btn-yellow:hover,
+.btn-purple:hover {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Disabled state */
+.btn:disabled,
+.btn-green:disabled,
+.btn-blue:disabled,
+.btn-light:disabled,
+.btn-red:disabled,
+.btn-dark:disabled,
+.btn-yellow:disabled,
+.btn-purple:disabled,
+button:not([class]):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* SVG icon sizing */
+.btn svg,
+.btn-green svg,
+.btn-blue svg,
+.btn-light svg,
+.btn-red svg,
+.btn-dark svg,
+.btn-yellow svg,
+.btn-purple svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ============================================
+   COLOUR VARIANTS
+   ============================================ */
+
+.btn-green {
+  background-color: #22c55e;
+  color: #ffffff !important;
+}
+.btn-green:hover { background-color: #16a34a; }
+
+.btn-blue {
+  background-color: #3b82f6;
+  color: #ffffff !important;
+}
+.btn-blue:hover { background-color: #2563eb; }
+
+.btn-light {
+  background-color: #f3f4f6;
+  color: #374151 !important;
+}
+.btn-light:hover { background-color: #e5e7eb; }
+
+.btn-red {
+  background-color: #ef4444;
+  color: #ffffff !important;
+}
+.btn-red:hover { background-color: #dc2626; }
+
+.btn-dark {
+  background-color: #1f2937;
+  color: #ffffff !important;
+}
+.btn-dark:hover { background-color: #111827; }
+
+.btn-yellow {
+  background-color: #fbbf24;
+  color: #1f2937 !important;
+}
+.btn-yellow:hover { background-color: #f59e0b; }
+
+.btn-purple {
+  background-color: #8b5cf6;
+  color: #ffffff !important;
+}
+.btn-purple:hover { background-color: #7c3aed; }
+
+/* ============================================
+   SIZE MODIFIERS
+   ============================================ */
+
+.btn-sm {
+  padding: 0.375rem 0.75rem !important;
+  font-size: 0.75rem;
+  border-radius: 0.25rem !important;
+}
+
+.btn-lg {
+  padding: 0.75rem 1.5rem !important;
+  font-size: 1rem;
+}
+
+/* ============================================
+   VENDOR ADMIN — elevated design
+   ============================================ */
+
+.vendor-admin .btn,
+.vendor-admin .btn-green,
+.vendor-admin .btn-blue,
+.vendor-admin .btn-light,
+.vendor-admin .btn-red,
+.vendor-admin .btn-dark,
+.vendor-admin .btn-yellow,
+.vendor-admin .btn-purple {
+  padding: 0.625rem 1.25rem !important;
+  border-radius: 0.375rem !important;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.375rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.vendor-admin .btn:hover,
+.vendor-admin .btn-green:hover,
+.vendor-admin .btn-blue:hover,
+.vendor-admin .btn-light:hover,
+.vendor-admin .btn-red:hover,
+.vendor-admin .btn-dark:hover,
+.vendor-admin .btn-yellow:hover,
+.vendor-admin .btn-purple:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 12px -2px rgba(15, 23, 42, 0.15);
+}
+
+.vendor-admin .btn:active,
+.vendor-admin .btn-green:active,
+.vendor-admin .btn-blue:active,
+.vendor-admin .btn-light:active,
+.vendor-admin .btn-red:active,
+.vendor-admin .btn-dark:active,
+.vendor-admin .btn-yellow:active,
+.vendor-admin .btn-purple:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+/* Vendor admin — colour overrides */
+.vendor-admin .btn-green {
+  background-color: #16a34a;
+  border: 1px solid #16a34a;
+  color: #ffffff !important;
+}
+.vendor-admin .btn-green:hover { background-color: #15803d; border-color: #15803d; }
+
+.vendor-admin .btn-blue {
+  background-color: #2563eb;
+  border: 1px solid #2563eb;
+  color: #ffffff !important;
+}
+.vendor-admin .btn-blue:hover { background-color: #1d4ed8; border-color: #1d4ed8; }
+
+.vendor-admin .btn-red {
+  background-color: #dc2626;
+  border: 1px solid #dc2626;
+  color: #ffffff !important;
+}
+.vendor-admin .btn-red:hover { background-color: #b91c1c; border-color: #b91c1c; }
+
+.vendor-admin .btn-dark {
+  background-color: #1f2937;
+  border: 1px solid #1f2937;
+  color: #ffffff !important;
+}
+.vendor-admin .btn-dark:hover { background-color: #111827; border-color: #111827; }
+
+.vendor-admin .btn-light {
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  color: #374151 !important;
+}
+.vendor-admin .btn-light:hover { background-color: #f9fafb; border-color: #9ca3af; color: #111827 !important; }
+
+.vendor-admin .btn-yellow {
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
+  color: #111827 !important;
+}
+.vendor-admin .btn-yellow:hover { background-color: #d97706; border-color: #d97706; }
+
+.vendor-admin .btn-purple {
+  background-color: #7c3aed;
+  border: 1px solid #7c3aed;
+  color: #ffffff !important;
+}
+.vendor-admin .btn-purple:hover { background-color: #6d28d9; border-color: #6d28d9; }
+
+/* Vendor admin — size overrides */
+.vendor-admin .btn-sm {
+  padding: 0.375rem 0.75rem !important;
+  border-radius: 0.25rem !important;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.vendor-admin .btn-lg {
+  padding: 0.75rem 1.5rem !important;
+  border-radius: 0.375rem !important;
+  font-size: 1rem;
+}
+
+/* Vendor admin — focus ring */
+.vendor-admin .btn:focus-visible,
+.vendor-admin .btn-green:focus-visible,
+.vendor-admin .btn-blue:focus-visible,
+.vendor-admin .btn-light:focus-visible,
+.vendor-admin .btn-red:focus-visible,
+.vendor-admin .btn-dark:focus-visible,
+.vendor-admin .btn-yellow:focus-visible,
+.vendor-admin .btn-purple:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(187, 247, 208, 0.9), 0 0 0 5px rgba(22, 163, 74, 0.35);
+}
+
+/* Preserve explicit text-white utility */
+.btn.text-white,
+.btn.text-white:hover {
+  color: #ffffff !important;
+}
+
+/* Legacy shop page overrides */
+body.shop-page .btn,
+body.shop-page button,
+body.shop-page [type="button"],
+body.shop-page [type="submit"],
+body.shop-page [type="reset"] {
+  font-family: "Poppins", sans-serif;
+}

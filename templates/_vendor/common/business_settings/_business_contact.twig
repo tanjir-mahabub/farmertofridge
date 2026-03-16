@@ -1,0 +1,5 @@
+<h2 class="font-semibold mt-12">Primary Contact Information{{fieldInstructions('contactDetails',business)}}</h2>
+
+{% include '_includes/components/contact_details_input.twig' with {
+    field: business.contactDetails,
+} %}

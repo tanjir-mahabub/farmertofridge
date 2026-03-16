@@ -1,0 +1,186 @@
+<div class="w-full max-w-5xl">
+    <!-- Product Timeframe Heading (full width) -->
+    <div class="w-full mb-6">
+        <p class="font-semibold">Product Timeframe</p>
+        <p class="mb-2 field-label-desc">
+            If you want to offer customers a timeframe for their product you can do so here.<br>
+            This is shown as an estimated date only, and can be used by customers to filter for products that are ready around their desired timeframe. 
+        </p>
+    </div>
+
+    <!-- Order and Delivery Sections (side by side) -->
+    <div class="flex flex-col md:flex-row gap-10">
+        <!-- Order Window Section (Left Column) -->
+        <div class="flex-1">
+           <div class="mb-6"
+     x-data="{
+        orderOption: '{{ product.orderwindow is not empty
+            ? product.orderwindow
+            : (product.orderWindowStart ? "orderDate" : "orderAnytime") }}'
+     }">
+
+    <label class="block text-xl font-medium text-gray-700 mb-2">
+        Order Window
+        <span class="text-xs text-gray-500 ml-1">
+            Choose between ordering anytime or setting an order window,
+            which shows when the product will be available for purchase.
+        </span>
+    </label>
+
+    <div class="flex space-x-4 mb-3">
+        <label class="flex items-center space-x-2 cursor-pointer">
+            <input
+                type="radio"
+                name="fields[orderwindow]"
+                value="orderAnytime"
+                class="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                x-model="orderOption"
+            >
+            <span class="text-gray-700">Order Anytime</span>
+        </label>
+
+        <label class="flex items-center space-x-2 cursor-pointer">
+            <input
+                type="radio"
+                name="fields[orderwindow]"
+                value="orderDate"
+                class="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                x-model="orderOption"
+            >
+            <span class="text-gray-700">Order Window</span>
+        </label>
+    </div>
+
+    <!-- Date range picker -->
+    <div x-show="orderOption === 'orderDate'" x-transition
+         class="space-y-3 mt-3 p-3 bg-gray-50 rounded-lg">
+        <div class="flex items-center space-x-4">
+            <div class="flex-1">
+                {% include '_includes/components/date_input.twig' with {
+                    fieldname: 'fields[orderWindowStart]',
+                    date: product.orderWindowStart ? product.orderWindowStart|date('Y-m-d') : '',
+                    label: 'Start Date',
+                    classes: 'block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm'
+                } %}
+            </div>
+
+            <span class="text-gray-500 mt-5">to</span>
+
+            <div class="flex-1">
+                {% include '_includes/components/date_input.twig' with {
+                    fieldname: 'fields[orderWindowEnd]',
+                    date: product.orderWindowEnd ? product.orderWindowEnd|date('Y-m-d') : '',
+                    label: 'End Date',
+                    classes: 'block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm'
+                } %}
+            </div>
+        </div>
+    </div>
+</div>
+
+        </div>
+
+        <!-- Delivery Date Section (Right Column) -->
+        <div class="flex-1">
+            <div>
+                <label class="block text-xl font-medium text-gray-700 mb-2">
+                    Delivery Window
+                    <span class="text-xs text-gray-500 ml-1">Set when the product will be delivered to customers.</span>
+                </label>
+                
+                <!-- Radio Button Selection -->
+                <div class="flex space-x-4 mb-4">
+                    <div class="flex items-center">
+                        <input id="deliveryTypeDateRange" name="fields[deliveryWindow]" type="radio" value="deliverywindow" 
+                            class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500" 
+                            {{ (product.deliveryWindow is empty or product.deliveryWindow == 'deliverywindow') ? 'checked' : '' }}>
+                        <label for="deliveryTypeDateRange" class="ml-2 block text-sm font-medium text-gray-700">Date Range</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input id="deliveryTypeLeadTime" name="fields[deliveryWindow]" type="radio" value="deliveryleadtime" 
+                            class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500" 
+                            {{ (product.deliveryWindow == 'deliveryleadtime') ? 'checked' : '' }}>
+                        <label for="deliveryTypeLeadTime" class="ml-2 block text-sm font-medium text-gray-700">Order Lead Time</label>
+                    </div>
+                </div>
+                
+                <div class="space-y-3 p-3 bg-gray-50 rounded-lg">
+                    <!-- Date Range Option -->
+                    <div id="deliveryWindowSection" class="{{ (product.deliveryWindow == 'deliveryleadtime') ? 'hidden' : '' }}">
+                        <div class="flex items-center space-x-4">
+                            <div class="flex-1">
+                                {% include '_includes/components/date_input.twig' with {
+                                    fieldname: 'fields[deliveryWindowStart]',
+                                    date: product.deliveryWindowStart ? product.deliveryWindowStart|date('Y-m-d') : '',
+                                    label: 'Start Date',
+                                    classes: 'block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm  pr-0'
+                                } %}
+                            </div>
+
+                            <span class="text-gray-500 mt-5">to</span>
+
+                            <div class="flex-1">
+                                {% include '_includes/components/date_input.twig' with {
+                                    fieldname: 'fields[deliveryWindowEnd]',
+                                    date: product.deliveryWindowEnd ? product.deliveryWindowEnd|date('Y-m-d') : '',
+                                    label: 'End Date',
+                                    classes: 'block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm pr-0'
+                                } %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Relative Time Option -->
+                    <div id="leadTimeSection" class="{{ (product.deliveryWindow is empty or product.deliveryWindow == 'deliverywindow') ? 'hidden' : '' }}">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="deliveryLeadTimeValue" class="block text-sm font-medium text-gray-700">Lead Time</label>
+                                <div class="mt-1 relative rounded-md shadow-sm">
+                                    <input type="number" id="deliveryLeadTimeValue" name="fields[deliveryLeadTimeValue]" 
+                                        value="{{ product.deliveryLeadTimeValue ?? 1 }}"
+                                        class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="deliveryLeadTimeUnit" class="block text-sm font-medium text-gray-700">Time Unit</label>
+                                <div class="mt-1">
+                                    <select id="deliveryLeadTimeUnit" name="fields[deliveryLeadTimeUnit]" 
+                                            class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                        <option value="days" {{ (product.deliveryLeadTimeUnit == 'days') ? 'selected' : '' }}>Days</option>
+                                        <option value="weeks" {{ (product.deliveryLeadTimeUnit == 'weeks') ? 'selected' : '' }}>Weeks</option>
+                                        <option value="months" {{ (product.deliveryLeadTimeUnit == 'months') ? 'selected' : '' }}>Months</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">e.g., "Deliver approximately 2 weeks after ordering"</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const deliveryTypeDateRange = document.getElementById('deliveryTypeDateRange');
+    const deliveryTypeLeadTime = document.getElementById('deliveryTypeLeadTime');
+    const deliveryWindowSection = document.getElementById('deliveryWindowSection');
+    const leadTimeSection = document.getElementById('leadTimeSection');
+
+    function toggleSections() {
+        if (deliveryTypeDateRange.checked) {
+            deliveryWindowSection.classList.remove('hidden');
+            leadTimeSection.classList.add('hidden');
+        } else {
+            deliveryWindowSection.classList.add('hidden');
+            leadTimeSection.classList.remove('hidden');
+        }
+    }
+
+    // Initialize and add event listeners
+    toggleSections();
+    deliveryTypeDateRange.addEventListener('change', toggleSections);
+    deliveryTypeLeadTime.addEventListener('change', toggleSections);
+});
+</script>

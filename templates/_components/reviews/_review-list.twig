@@ -1,0 +1,217 @@
+{#
+  Main Reviews Display Component
+  Parameters:
+    - farmId: int
+    - farmEntry: the farm Craft entry (for ownership checks)
+#}
+
+{% set farmId = farmId|default(0) %}
+{% set prefix = craft.app.db.tablePrefix %}
+{% set initialVisible = initialVisible|default(null) %}
+{% set loadStep = loadStep|default(5) %}
+
+{# Fetch approved public reviews #}
+{% set reviews = craft.app.db.createCommand(
+  "SELECT * FROM " ~ prefix ~ "farm_reviews WHERE farmId = :farmId AND status = 'approved' AND isPublic = 1 ORDER BY dateCreated DESC",
+  { ':farmId': farmId }
+).queryAll() %}
+
+{# Also include private reviews if the viewer is the review author #}
+{% if currentUser %}
+  {% set ownPrivateReviews = craft.app.db.createCommand(
+    "SELECT * FROM " ~ prefix ~ "farm_reviews WHERE farmId = :farmId AND customerId = :uid AND isPublic = 0 AND status = 'approved' ORDER BY dateCreated DESC",
+    { ':farmId': farmId, ':uid': currentUser.id }
+  ).queryAll() %}
+  {% set reviews = ownPrivateReviews|merge(reviews) %}
+{% endif %}
+
+{# Fetch all replies for these reviews #}
+{% set reviewIds = reviews|map(r => r.id)|filter(id => id) %}
+{% set replies = {} %}
+{% if reviewIds|length > 0 %}
+  {% set replyRows = craft.app.db.createCommand(
+    "SELECT * FROM " ~ prefix ~ "farm_review_replies WHERE reviewId IN (" ~ reviewIds|join(',') ~ ")"
+  ).queryAll() %}
+  {% for r in replyRows %}
+    {% set replies = replies|merge({ ('' ~ r.reviewId): r }) %}
+  {% endfor %}
+{% endif %}
+
+{# Calculate averages #}
+{% set totalReviews = reviews|length %}
+{% set avgOverall = 0 %}
+{% set avgQuality = 0 %}
+{% set avgShipping = 0 %}
+{% set qualityCount = 0 %}
+{% set shippingCount = 0 %}
+{% set starDist = { 's5': 0, 's4': 0, 's3': 0, 's2': 0, 's1': 0 } %}
+
+{% for r in reviews %}
+  {% set avgOverall = avgOverall + r.ratingOverall %}
+  {% set starKey = 's' ~ (r.ratingOverall|integer) %}
+  {% if starDist[starKey] is defined %}
+    {% set starDist = starDist|merge({ (starKey): (starDist[starKey] + 1) }) %}
+  {% endif %}
+  {% if r.ratingQuality %}
+    {% set avgQuality = avgQuality + r.ratingQuality %}
+    {% set qualityCount = qualityCount + 1 %}
+  {% endif %}
+  {% if r.ratingShipping %}
+    {% set avgShipping = avgShipping + r.ratingShipping %}
+    {% set shippingCount = shippingCount + 1 %}
+  {% endif %}
+{% endfor %}
+
+{% if totalReviews > 0 %}
+  {% set avgOverall = (avgOverall / totalReviews)|round(1) %}
+  {% set avgQuality = qualityCount > 0 ? (avgQuality / qualityCount)|round(1) : 0 %}
+  {% set avgShipping = shippingCount > 0 ? (avgShipping / shippingCount)|round(1) : 0 %}
+{% endif %}
+
+{# Check if current user is farm owner #}
+{% set isFarmOwner = false %}
+{% if currentUser and farmEntry is defined %}
+  {% set vendorRel = currentUser.vendorId.one() ?? null %}
+  {% if vendorRel %}
+    {% set ownedFarm = craft.entries().section('businesses').type('farm').id(farmId).relatedTo(vendorRel.id).one() %}
+    {% set isFarmOwner = ownedFarm is not null %}
+  {% endif %}
+  {% if currentUser.admin %}
+    {% set isFarmOwner = true %}
+  {% endif %}
+{% endif %}
+
+{# Check if current user can write a review #}
+{% set canReview = false %}
+{% set hasExistingReview = false %}
+{% if currentUser %}
+  {# Check verified purchase #}
+  {% set hasPurchase = craft.app.db.createCommand(
+    "SELECT 1 FROM " ~ prefix ~ "hc_wc_orderlists ol
+     INNER JOIN " ~ prefix ~ "commerce_orders o ON o.id = ol.orderId
+     WHERE ol.farm_id = :farmId AND o.customerId = :uid AND o.isCompleted = 1
+     LIMIT 1",
+    { ':farmId': farmId, ':uid': currentUser.id }
+  ).queryScalar() %}
+
+  {# Check existing review #}
+  {% set existingReview = craft.app.db.createCommand(
+    "SELECT 1 FROM " ~ prefix ~ "farm_reviews WHERE farmId = :farmId AND customerId = :uid LIMIT 1",
+    { ':farmId': farmId, ':uid': currentUser.id }
+  ).queryScalar() %}
+
+  {% set canReview = hasPurchase and not existingReview %}
+  {% set hasExistingReview = existingReview ? true : false %}
+{% endif %}
+
+<section class="py-12 w-full" id="farm-reviews">
+  <div class="px-4 mx-auto w-full max-w-7xl sm:px-6">
+    <h2 class="text-2xl font-bold text-gray-900 mb-8">Customer Reviews</h2>
+
+    {% if totalReviews > 0 %}
+      {# Rating Summary #}
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10 p-6 bg-white rounded-xl ring-1 ring-gray-200 shadow-sm">
+        {# Overall score #}
+        <div class="text-center">
+          <div class="text-5xl font-bold text-gray-900 mb-1">{{ avgOverall }} star</div>
+          <div class="mb-1">
+            {% include '_components/reviews/_star-rating.twig' with { rating: avgOverall, size: 'lg' } %}
+          </div>
+          <p class="text-sm text-gray-500">Based on {{ totalReviews }} review{{ totalReviews != 1 ? 's' : '' }}</p>
+          {% if avgQuality > 0 or avgShipping > 0 %}
+            <div class="mt-3 text-xs text-gray-500 space-y-1">
+              {% if avgQuality > 0 %}
+                <div class="flex items-center justify-center gap-2">
+                  <span>Quality:</span>
+                  {% include '_components/reviews/_star-rating.twig' with { rating: avgQuality, size: 'sm', showNumber: true } %}
+                </div>
+              {% endif %}
+              {% if avgShipping > 0 %}
+                <div class="flex items-center justify-center gap-2">
+                  <span>Shipping:</span>
+                  {% include '_components/reviews/_star-rating.twig' with { rating: avgShipping, size: 'sm', showNumber: true } %}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        {# Star distribution bars #}
+        <div class="col-span-2 space-y-2">
+          {% for star in 5..1 %}
+            {% set count = starDist['s' ~ star] ?? 0 %}
+            {% set pct = totalReviews > 0 ? ((count / totalReviews) * 100)|round(0) : 0 %}
+            <div class="flex items-center gap-3 text-sm">
+              <span class="w-8 text-right text-gray-600 font-medium">{{ star }}</span>
+              <svg class="w-4 h-4 text-yellow-400 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+              </svg>
+              <div class="flex-1 h-3 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-green-400 rounded-full transition-all" style="width: {{ pct }}%"></div>
+              </div>
+              <span class="w-8 text-gray-500 text-xs">{{ count }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {# Write a Review button / message #}
+    <div class="mb-8">
+      {% if not currentUser %}
+        <p class="text-sm text-gray-500">
+          <a href="{{ siteUrl('login') }}" class="text-green-600 hover:text-green-700 font-medium">Log in</a> to leave a review.
+        </p>
+      {% elseif canReview %}
+        <div x-data="{ showForm: false }">
+          <button type="button"
+                  x-on:click="showForm = !showForm"
+                  class="px-5 py-2.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors">
+            Write a Review
+          </button>
+          <div x-show="showForm" x-cloak class="mt-4 p-6 bg-white rounded-xl ring-1 ring-gray-200 shadow-sm">
+            {% include '_components/reviews/_review-form.twig' with { farmId: farmId } %}
+          </div>
+        </div>
+      {% elseif hasExistingReview %}
+        <p class="text-sm text-gray-500">You have already reviewed this farm. You can edit or delete your review below.</p>
+      {% else %}
+        <p class="text-sm text-gray-500">Only verified purchasers can leave reviews for this farm.</p>
+      {% endif %}
+    </div>
+
+    {# Review list #}
+    {% if totalReviews > 0 %}
+      {% set visibleInit = initialVisible is not null ? initialVisible : totalReviews %}
+      <div x-data="{ visibleCount: {{ visibleInit }}, step: {{ loadStep }} }" class="space-y-4">
+        {% for review in reviews %}
+          <div x-show="{{ loop.index }} <= visibleCount">
+            {% include '_components/reviews/_review-card.twig' with {
+              review: review,
+              reply: replies['' ~ review.id] ?? null,
+              currentUser: currentUser,
+              isFarmOwner: isFarmOwner
+            } %}
+          </div>
+        {% endfor %}
+
+        {% if totalReviews > visibleInit %}
+          <div x-show="visibleCount < {{ totalReviews }}" class="text-center pt-2">
+            <button type="button"
+                    x-on:click="visibleCount = Math.min(visibleCount + step, {{ totalReviews }})"
+                    class="px-5 py-2.5 bg-white text-gray-700 text-sm font-medium rounded-lg ring-1 ring-green-300 hover:bg-gray-50 transition-colors">
+              Load More Reviews
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="text-center py-12 bg-white rounded-xl ring-1 ring-gray-200">
+        <svg class="mx-auto w-12 h-12 text-gray-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/>
+        </svg>
+        <p class="text-gray-500 text-sm">No reviews yet. Be the first to review this farm!</p>
+      </div>
+    {% endif %}
+  </div>
+</section>

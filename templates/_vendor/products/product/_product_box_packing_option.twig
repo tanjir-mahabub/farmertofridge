@@ -1,0 +1,96 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+  <div class="grow">
+    <div class="flex flex-col sm:flex-row grow sm:space-x-3">
+      <div class="flex mb-3">
+        <label>
+          <span class="field-label">Name</span>
+          <input type="text" x-bind:name="matrix_item_field+'[fields][packingName]'" class="" placeholder="Enter Name" value="{{ matrix_item.packingName ?? 'New Packing Option' }}" />
+        </label>
+      </div>
+      <div class="flex flex-col mb-3">
+        <span class="field-label">Packing Type</span>
+        <input type="hidden" x-bind:name="matrix_item_field+'[fields][packingType]'" value="" />
+        {% for ptype in getfield('cutsheetPacking.packingType').options %}
+          {% set checked = matrix_item.packingType.contains(ptype.value) ?? false %}
+          <div>
+            <input {% if checked %}checked="checked"{% endif %} type="checkbox" value="{{ptype.value}}" x-bind:name="matrix_item_field+'[fields][packingType][]'"/>
+            <span class="text-sm ml-2">{{ptype.label}}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex flex-col max-w-sm" 
+         x-data="{ 
+           quill: null, 
+           content: '{{ matrix_item.packingDescription|default('')|e('js') }}', 
+           limit: 200, 
+           charCount: 0, 
+           initQuill() {
+             this.quill = new Quill(this.$refs.quillEditor, {
+               modules: { toolbar: [['bold', 'italic'], ['clean']] },
+               theme: 'snow',
+               placeholder: 'Enter a description...'
+             });
+             
+             if (this.content) {
+               this.quill.root.innerHTML = this.content;
+               this.charCount = this.quill.getText().trim().length;
+             }
+             
+             this.quill.on('text-change', () => {
+               this.enforceLimit();
+               this.content = this.quill.root.innerHTML;
+               this.charCount = this.quill.getText().trim().length;
+             });
+           },
+           enforceLimit() {
+             const text = this.quill.getText().trim();
+             this.charCount = text.length;
+             if (text.length <= this.limit) return;
+             
+             const delta = this.quill.getContents();
+             let length = 0;
+             let opsToKeep = [];
+             
+             for (const op of delta.ops) {
+               if (length >= this.limit) break;
+               if (typeof op.insert === 'string') {
+                 const remaining = this.limit - length;
+                 if (op.insert.length <= remaining) {
+                   opsToKeep.push(op);
+                   length += op.insert.length;
+                 } else {
+                   opsToKeep.push({ ...op, insert: op.insert.substring(0, remaining) });
+                   length = this.limit;
+                 }
+               } else {
+                 opsToKeep.push(op);
+               }
+             }
+             
+             this.quill.setContents({ ops: opsToKeep });
+             this.quill.setSelection(this.quill.getLength(), 0);
+           }
+         }" 
+         x-init="initQuill()">
+      <label class="field-label">Description</label>
+      <div x-ref="quillEditor" class="min-h-[70px] bg-white border border-gray-300 rounded"></div>
+      <p class="text-xs text-gray-400 mt-1">You have <span x-text="limit - charCount"></span> characters remaining</p>
+      <input type="hidden" x-bind:name="matrix_item_field+'[fields][packingDescription]'" x-model="content">
+    </div>
+  </div>
+
+  <div class="flex flex-col mb-4 ml-2">
+    <span class="field-label">Image</span>
+    {% include "_includes/components/file_input.twig" with { 
+      'fieldname': "matrix_item_field+'[fields][packingImage]'",
+      'accepted_types': ['image'],
+      'allow_existing': true,
+      'volumes': ['cutImages'],
+      'files': matrix_item.packingImage.all() ?? []
+    } %}
+  </div>
+{% endblock %}

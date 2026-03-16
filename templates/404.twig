@@ -1,0 +1,9 @@
+{% extends "_layout.twig" %}
+
+{% block body_content %}
+    <div class="w-full h-full flex flex-col justify-center items-center px-4 py-8 bg-gray-100">
+    <img src="{{siteUrl('/assets/404-page-not-found.svg')}}" class="max-w-full w-96">
+    <p class="mb-4 text-center">Sorry, the page you're looking for could not be found.</p>
+    <a class="btn-green" href="{{siteUrl}}">Return to Homepage</a>
+    </div>
+{% endblock %}

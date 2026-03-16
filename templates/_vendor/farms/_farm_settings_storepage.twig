@@ -1,0 +1,8 @@
+{% include '_vendor/common/business_settings/_business_settings_storepage.twig' with {
+    business: farm,
+} %}
+{#}
+{% if wizard_mode %}
+    {% include dirname(_self) ~ '_farm_settings_storepage_wizard.twig' %}
+{% endif %}
+#}

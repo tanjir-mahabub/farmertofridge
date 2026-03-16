@@ -1,0 +1,142 @@
+{% css %}
+/* Payment form base styles */
+.gateway-payment-form label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.gateway-payment-form input[type="text"],
+.gateway-payment-form input[type="number"],
+.gateway-payment-form input[type="tel"],
+.gateway-payment-form select {
+  padding: 0.5rem 1rem;
+  width: 100%;
+  margin-bottom: 1rem;
+  line-height: 1.25;
+  border: 1px solid rgb(209, 213, 219);
+  border-radius: 0.25rem;
+}
+
+.gateway-payment-form input:hover,
+.gateway-payment-form select:hover {
+  border-color: rgb(107, 114, 128);
+}
+
+/* Column containers */
+.gateway-payment-form .grid,
+.gateway-payment-form .row,
+.gateway-payment-form .form-row {
+  display: flex;
+  margin-right: -0.75rem;
+  margin-left: -0.75rem;
+}
+
+/* Columns */
+.gateway-payment-form .grid > *,
+.gateway-payment-form .row > *,
+.gateway-payment-form .form-row > * {
+  width: 50%;
+  margin-right: 0.75rem;
+  margin-left: 0.75rem;
+}
+
+/* Stripe Elements styles */
+.StripeElement {
+  background-color: white;
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 1rem;
+}
+
+.StripeElement--focus {
+  border-color: #66afe9;
+  box-shadow: 0 0 0 3px rgba(102, 175, 233, 0.25);
+}
+
+.StripeElement--invalid {
+  border-color: #ef4444;
+}
+
+/* Modern Stripe Elements */
+#payment-element-container {
+  width: 100%;
+  margin-bottom: 1.5rem;
+}
+
+/* Stripe Element Tabs */
+.Tab {
+  background: white !important;
+  border-radius: 4px !important;
+  transition: all 0.15s ease !important;
+}
+
+.Tab:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
+}
+
+.Tab--selected {
+  background: white !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Stripe Elements built-in form */
+.p-FormBase {
+  font-family: inherit !important;
+}
+
+.p-FormBase-group {
+  margin-bottom: 1rem !important;
+}
+
+.p-FormBase-fieldset {
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 0 1.5rem 0 !important;
+}
+
+.p-FormBase-fieldsetContent {
+  padding: 0 !important;
+}
+
+.p-FormBase-fieldsetHeader {
+  margin-bottom: 0.5rem !important;
+}
+
+.p-FormBase-buttons {
+  margin-top: 1.5rem !important;
+}
+
+.gateway-payment-form .error {
+  color: #ef4444;
+  font-size: 0.875rem;
+  margin-top: -0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* PayPal button container */
+.paypal-button-container {
+  width: 100%;
+  max-width: 450px;
+  margin-top: 1rem;
+}
+
+/* Spinner for payment processing */
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: white;
+  animation: spin 1s ease-in-out infinite;
+  margin-right: 0.5rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+{% endcss %}

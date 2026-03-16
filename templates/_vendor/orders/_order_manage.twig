@@ -1,0 +1,459 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Manage Order" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="text-lg font-bold text-white lg:text-2xl opacity-80">Manage Individual Order</h1>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+<div class="p-10">
+
+    <div class="flex justify-between">
+        <h2 class="my-4 mb-10 text-3xl font-bold">Order - 2345 - 3 Days Old</h2>
+        <div class="flex gap-5">
+          <div class="buttons">
+              <a class="mx-auto my-4 btn-green" href="{{siteUrl('v/orders/order-list', { vendorId: (vendor.wc_vendor_id ?: vendor.id) })}}">View All Orders</a>
+          </div>
+          <div class="buttons">
+              <a class="mx-auto my-4 btn-green" href="{{siteUrl('v/orders/order-message-run')}}">View Current Runs</a>
+          </div>
+          <div class="buttons">
+              <a class="mx-auto my-4 btn-red" href="{{siteUrl('v/runs/list')}}">View All Runs</a>
+          </div>
+        </div>
+    </div>
+    
+    <h2 class="my-4 text-3xl">{{inlineSvg('receipt-percent','h-8 text-blue-700')}}Order Info</h2>
+    <div class="flex gap-4">
+      <div class="flex flex-col w-2/4 gap-4">
+          <div class="left-table">
+              <table class="table">
+                  <thead class="bg-yellow-400">
+                      <tr>
+                        <th scope="col">Order Status</th>
+                        <th scope="col">Internal Status</th>
+                        <th scope="col">Order Number</th>
+                        <th scope="col">Order Date</th>
+                        <th scope="col">Payment Method</th>
+                        <th scope="col">Total</th>
+                        <th scope="col">Order Run # / name</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <td>Good</td>
+                          <td>Urgent</td>
+                          <td>2345</td>
+                          <td>May 11 2024</td>
+                          <td>PayPal</td>
+                          <td>$3400</td>
+                          <td>Run #3518</td>
+                      </tr>
+                  </tbody>
+              </table>
+          </div>
+          <h2 class="my-4 text-3xl">{{inlineSvg('user-circle','h-8 text-blue-700')}}Customer Info</h2>
+          <div class="left-table">
+              <table class="table">
+                  <thead class="bg-yellow-400">
+                      <tr>
+                        <th scope="col">First Name</th>
+                        <th scope="col">Last Name</th>
+                        <th scope="col">Number</th>
+                        <th scope="col">Address</th>
+                        <th scope="col">Postcode</th>
+                        <th scope="col">State</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <td>John</td>
+                          <td>Smith</td>
+                          <td>+1 678 2234</td>
+                          <td>1234 Lemon street</td>
+                          <td>29080</td>
+                          <td>Queensland</td>
+                      </tr>
+                  </tbody>
+              </table>
+          </div>
+          <h2 class="my-4 text-3xl">{{inlineSvg('clipboard','h-8 text-blue-700')}}Customer Notes</h2>
+          <textarea id="story" name="story" rows="10" cols="35" class="caret-zinc-800" placeholder="Notes from the customer will show here..."></textarea>   
+      </div>
+      <div class="flex flex-col w-2/4 px-8 py-0 shadow-xl right-table bg-slate-300 rounded-2xl">
+              <p class="px-0 pt-8 pb-4 text-base font-semibold">Message Order</p>
+              <textarea id="story" name="story" rows="10" cols="35" class="caret-zinc-800" placeholder="Enter your message here..."></textarea>
+              <div class="flex items-center">
+                  <h3 class="w-full">Order Status: <span class="text-red-700">*</span></h3>
+                  <select name="select" id="status-select" class="px-1 py-2">
+                          <option value="">--Please choose an option--</option>
+                          <option value="Pending Payment">Pending Payment</option>
+                          <option value="At Farm">At Farm</option>
+                          <option value="At Butcher">At Butcher</option>
+                          <option value="Ready for Courier">Ready for Courier</option>
+                          <option value="Collected by Courier">Collected by Courier</option>
+                          <option value="Out for Delivery">Out for Delivery</option>
+                          <option value="Delayed">Delayed</option>
+                          <option value="Delivered">Delivered</option>
+                          <option value="Cancelled">Cancelled</option>
+                  </select>
+              </div>
+              <div class="flex justify-between gap-6">
+                  <div class="buttons">
+                      <button id="privateNoteButton" class="mx-auto my-4 btn-green">Private Note</button>
+                  </div>
+                  <div class="buttons">
+                      <a class="mx-auto my-4 btn-green" href="#" id="sendMessageButton">Send Message</a>
+                  </div>
+              </div>
+              <table class="table mb-10">
+                  <thead class="bg-yellow-400">
+                      <tr>
+                        <th scope="col">Time/Date</th>
+                        <th scope="col">Sender</th>
+                        <th scope="col">Last Message</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <th scope="row">
+                            May 10, 2024 - 10:34 PM
+                          </th>
+                          <td>Big Chicken</td>
+                          <td>I love the meat and it's sooo tender and fresh!</td>
+                      </tr>
+                  </tbody>
+              </table>
+      </div>
+    </div>
+    <div class="flex flex-col gap-4">
+        <h2 class="my-4 text-3xl">Order Details</h2>
+        <div class="left-table">
+              <table class="table">
+                  <thead class="bg-yellow-400">
+                      <tr>
+                        <th scope="col">Sub Orders</th>
+                        <th scope="col">Farm / Butcher Name</th>
+                        <th scope="col">Product</th>
+                        <th scope="col">Quantity</th>
+                        <th scope="col">Discounts</th>
+                        <th scope="col">Price</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <th scope="row">
+                            Order #2345 - 1
+                          </th>
+                          <td>Big Momma</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row">
+                            Order #3389 - 2
+                          </th>
+                          <td>Medium Momma</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$2000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row">
+                            Order #7771 - 3
+                          </th>
+                          <td>Small Momma</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$1000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td class="font-medium">Total</td>
+                          <td class="font-medium text-blue-600">15</td>
+                          <td></td>
+                          <td></td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td class="font-medium">Subtotal</td>
+                          <td>$6000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td class="font-medium">Shipping</td>
+                          <td>$75</td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td class="font-medium">Discounts</td>
+                          <td>-$33.00</td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td class="font-medium">Tax</td>
+                          <td></td>
+                      </tr>
+                      <tr>
+                          <th scope="row"></th>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td class="font-medium">Total</td>
+                          <td>$6042.00</td>
+                      </tr>          
+                  </tbody>
+              </table>
+          </div>
+    </div>
+    <div class="flex flex-col gap-4 mt-5">
+        <h2 class="my-4 text-3xl">Run List (Move Order To)</h2>
+        <div class="left-table">
+              <table class="table">
+                  <thead class="bg-yellow-400">
+                      <tr>
+                        <th scope="col">Select</th>
+                        <th scope="col">Runs</th>
+                        <th scope="col">Farm / Butcher Name</th>
+                        <th scope="col">Product</th>
+                        <th scope="col">Quantity</th>
+                        <th scope="col">Discounts</th>
+                        <th scope="col">Price</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button id="privateNoteButton" class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+                      <tr>
+                          <th scope="row" class="text-center">
+                            <button   class="btn-green">Move Here</button>
+                          </th>
+                          <td>Order #2345 - 1</td>
+                          <td>Jenny Kins</td>
+                          <td>Whole Cow</td>
+                          <td>5</td>
+                          <td>10%</td>
+                          <td>$3000</td>
+                      </tr>
+
+                  </tbody>
+              </table>
+          </div>
+    </div>
+    <div class="w-full text-start"><a class="mx-auto my-4 btn-green" href="{{siteUrl('v/orders/order-message-run')}}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+</div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', () => {
+    const privateNoteButton = document.querySelector('#privateNoteButton');
+    privateNoteButton.addEventListener('click', async () => {
+        const savedNote = localStorage.getItem('privateNote') || '';
+
+        const { value: note } = await Swal.fire({
+            title: 'Private Note',
+            input: 'textarea',
+            inputLabel: 'Enter your note',
+            inputPlaceholder: 'Type your note here...',
+            inputValue: savedNote,
+            showCancelButton: true,
+            allowOutsideClick: false
+        });
+        // Save the note to local storage regardless of its content
+        localStorage.setItem('privateNote', note || '');
+        Swal.fire('Saved!', 'Your note has been saved.', 'success');
+    });
+});
+
+document.getElementById('sendMessageButton').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const customerName = "John Smith"; // Example name, replace with your dynamic value
+    const selectedStatus = document.getElementById('status-select').value;
+
+    // Check if a status option is selected
+    if (selectedStatus === "") {
+        Swal.fire({
+            title: 'No status selected',
+            text: 'Please select a status before sending a message.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This will message one order under ${customerName}.<br><br>Status: <span style="color: blue;">${selectedStatus}</span>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your message is being sent.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            // Simulate the redirection delay
+            setTimeout(() => {              
+                // Show a confirmation message after redirecting
+                Swal.fire({
+                    title: 'Message Sent!',
+                    text: `Your message to ${customerName} has been sent successfully.`,
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    allowOutsideClick: false
+                });
+            }, 2000); // Adjust the timeout as needed
+        }
+    });
+});
+</script>
+
+<style>
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-confirm {
+    --tw-bg-opacity: 1;
+    background-color: rgb(21 128 61 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-cancel {
+    --tw-bg-opacity: 1;
+    background-color: rgb(185 28 28 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+.right-table {
+  box-shadow: var(--shadow-elevation-high);
+}
+
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th,
+td {
+  border: 1px solid rgb(160 160 160);
+  padding: 8px 10px;
+}
+
+{# td:last-of-type {
+  text-align: center;
+} #}
+
+tbody > tr:nth-of-type(even) {
+  background-color: rgb(237 238 242);
+}
+
+tfoot th {
+  text-align: right;
+}
+
+tfoot td {
+  font-weight: bold;
+}
+</style>
+
+
+{% endblock %}

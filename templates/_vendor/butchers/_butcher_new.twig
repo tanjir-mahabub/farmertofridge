@@ -1,0 +1,40 @@
+<div class="absolute flex flex-col items-center justify-center w-full h-full">
+		
+	<form method="post" accept-charset="UTF-8" class="w-full max-w-sm">
+		{{ csrfInput() }}
+		{{ actionInput('entries/save-entry') }}
+		{{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+		{{ hiddenInput('entryId', '') }}
+		{{ hiddenInput('typeId', (craft.app.sections.getEntryTypesByHandle('butcher')|first).id) }}
+		{% if not currentUser.admin %}
+		{{ hiddenInput('fields[vendorId][]', vendor.id ?? false) }}
+		{% endif %}
+		{{ redirectInput('v/butchers/{id}/settings') }}
+
+		<div class="p-4 text-center">
+
+			{% if currentUser.admin %}
+				<div class="flex flex-col my-4">
+				<span class="field-label">ADMIN FIELD: Vendor</span>
+				<select class="max-w-sm p-2" name="fields[vendorId][]">
+					{% set vendors = craft.entries().section('vendors').all() %} %}
+						<option value="">Select a Vendor</option>
+					{% for vendor in vendors %}
+						<option value="{{vendor.id}}">{{vendor.title}} - {{vendor.id}}</option>
+					{% endfor %}
+				</select>
+			</div>
+
+			{% endif %}
+
+			<p class="mb-4 text-lg font-semibold">Enter the name of the butcher</p>
+			<input type="text" class="max-w-sm mb-8" name="title" placeholder="New Butcher Name" value="">
+
+			<div>
+			<a class="mr-4 btn-red" href="{{siteUrl('v/butchers')}}">Cancel</a>
+			<button type="submit" class="btn-green">Create</button>
+			</div>
+		</div>
+
+	</form>
+</div>

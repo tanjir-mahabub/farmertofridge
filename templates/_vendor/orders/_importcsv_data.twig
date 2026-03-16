@@ -1,0 +1,1026 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Archived Runs" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg font-bold text-white lg:text-3xl opacity-80">Import CSV Data</h2>
+</div>
+
+{% endblock %}
+
+
+{% block dashboard_content %}
+<div class="topnav">
+  <a class="active" href="{{ siteUrl('v/orders/admin/importcsv') }}">Import Customer CSV</a>
+  <a href="{{ siteUrl('v/orders/admin/allorders') }}">All Customer Orders</a>
+  <a href="{{ siteUrl('v/orders/admin/alltickets') }}">All Tickets Messages</a>
+  {# <a href="{{ siteUrl('v/orders/admin/allmessages') }}">All Customer Send Message</a> #}
+  <a href="{{ siteUrl('v/orders/admin/allvendors') }}">All Vendors</a>
+  <a href="{{ siteUrl('v/orders/admin/allcustomers') }}">All Customers</a>
+
+
+
+  {# <a href="{{ siteUrl('v/orders/admin/allmessages') }}">All Customer Send Message</a> #}
+</div>
+<div class="p-10">
+{% if not currentUser.admin %}
+{% redirect "v/orders" %}
+{% endif %}
+    <h2 class="text-3xl font-bold">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}List of Customer Orders from CSV Data.</h2>  
+        <div style="">
+        <input type="file" class="mb-2 mt-5" style="width: 100%;" id="fileUploadCSV"/><br>
+        <button type="button" value="Upload CSV" class="btn-green" style="width:250px;" id="btnUpload" />{{inlineSvg('plus-circle','h-6')}}&nbsp;Upload CSV File</button>
+          <div class="mt-6 flex flex-col w-full lg:w-5/6 dv" style="height: auto;max-height:500px;overflow-x: scroll;min-height:200px;overflow-y: scroll;table-layout:auto; border-collapse: collapse;">
+          <table class="table" border = "1" id="tblOrders" style="height: auto; max-height:500px; overflow-y: scroll;table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;" >
+            <thead class="">
+            <tr>
+                <th  style="width:80px;">Row ID# 1 </th>
+                <th style="width:80px;">Vendor ID</th>
+                <th style="width:140px;">Product Seller</th>
+                <th style="width:120px;">Number of Box</th>
+                <th style="width:120px;">FirsName</th>
+                <th style="width:120px;">Lastname</th>
+                <th style="width:120px;">Order Number</th>
+                <th style="width:100px;">Order Status</th>
+                <th style="width:100px;">Order Date</th>
+                <th style="width:150px;">Customer Note</th>
+                <th style="width:120px;">Product Id</th>
+                <th style="width:150px;">Item Name</th>																	
+                <th style="width:150px;">Quantity</th>
+                <th style="width:150px;">Item Cost</th>
+                <th style="width:150px;">Shipping Method Title</th>
+                <th style="width:150px;">Order Total Amount</th>
+                <th style="width:150px;">Company (Billing)</th>
+                <th style="width:150px;">Address 1&2 (Billing)</th>
+                <th style="width:150px;">City (Billing)</th>
+                <th style="width:150px;">State Code (Billing)</th>
+                <th style="width:150px;">Postcode (Billing)</th>
+                <th style="width:180px;">Country Code (Billing)</th>
+                <th style="width:150px;">Email (Billing)</th>
+                <th style="width:150px;">Phone (Billing)</th>
+                <th style="width:150px;">First Name (Shipping)</th>
+                <th style="width:150px;">Last Name (Shipping)</th>
+                <th style="width:180px;">Address 1&2 (Shipping)</th>
+                <th style="width:150px;">City (Shipping)</th>
+                <th style="width:150px;">State Code (Shipping)</th>
+                <th style="width:150px;">Postcode (Shipping)</th>
+                <th style="width:180px;">Country Code (Shipping)</th>
+                <th style="width:180px;">MetaData</th>
+            </tr>
+            </thead>
+            <tbody id="tbodyLeads">
+            </tbody>
+            </table>
+          
+      </div>
+</div> 
+
+<div>
+      <p id="totrec">Total Records: 0</p>
+      <p id="totinsert"></p>
+      <p id="totexist"></p>
+      </div>
+      <div class="w-2/4 my-5 text-start"><a onclick="removeselected();" class="mx-auto btn-red" href="javascriot:(0);">{{inlineSvg('trash','h-5')}}&nbsp; Remove Selected</a></div>     
+     <div class="w-2/4 my-5 text-start"><p style="display:none;">Enter Password to Import Records:</p> <input type="password" id="pass" style="width:170px;display:none;" placeholder="Password Hint: abcd" value="abcd" /> 
+        <button onclick="importcsv();" class="mx-auto btn-green" >{{inlineSvg('check','h-6')}}&nbsp; Import All Customer Orders Now</button>
+        <button style="display:none;" onclick="updatecsv();" class="mx-auto btn-green" >{{inlineSvg('check','h-6')}}&nbsp; Update CSV</button>
+        <button style="display:none;" onclick="updatecsvmetadata();" class="mx-auto btn-green" >{{inlineSvg('check','h-6')}}&nbsp; Update CSV MetaData</button>
+     </div>
+      <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-info" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}&nbsp; Go Back</a></div>
+
+
+
+{# <script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script> #}
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script type="text/javascript">
+// Global CSRF token variables - set once when page loads
+var csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+var csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+
+function createFormData(formData, key, data) {
+  if (typeof data === 'object' && !Array.isArray(data)) {
+    for (const prop in data) {
+      if (data.hasOwnProperty(prop)) {
+        createFormData(formData, `${key}[${prop}]`, data[prop]);
+      }
+    }
+  } else if (Array.isArray(data)) {
+    data.forEach((item, index) => {
+      createFormData(formData, `${key}[${index}]`, item);
+    });
+  } else {
+    formData.append(key, data);
+  }
+}
+
+    function removeselected(id){
+        var rowCount = $("#tblOrders input[type=checkbox]:checked").length;
+        if(rowCount==0){
+            alert("No selected items in CSV Table Customer Orders List!");
+        }else{
+            var tr = $("#tblOrders input:checked").parents("tr").remove().clone();
+            //$("#table_orders"+id+ " tbody").append(tr);
+            alert(tr);
+        }
+        var cnt = $('#tblOrders tbody tr').length;
+        document.getElementById('totrec').innerHTML = "Total Records: "+cnt;
+    }
+
+
+ // Proper CSV parser that handles quoted fields with newlines and commas
+        function parseCSV(csvText) {
+            var rows = [];
+            var currentRow = [];
+            var currentCell = '';
+            var insideQuotes = false;
+
+            for (var i = 0; i < csvText.length; i++) {
+                var char = csvText[i];
+                var nextChar = csvText[i + 1] || '';
+
+                if (insideQuotes) {
+                    if (char === '"') {
+                        if (nextChar === '"') {
+                            // Escaped quote
+                            currentCell += '"';
+                            i++; // Skip next quote
+                        } else {
+                            // End of quoted field
+                            insideQuotes = false;
+                        }
+                    } else {
+                        currentCell += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        insideQuotes = true;
+                    } else if (char === ',') {
+                        currentRow.push(currentCell);
+                        currentCell = '';
+                    } else if (char === '\r' && nextChar === '\n') {
+                        currentRow.push(currentCell);
+                        currentCell = '';
+                        if (currentRow.length > 1 || currentRow[0] !== '') {
+                            rows.push(currentRow);
+                        }
+                        currentRow = [];
+                        i++; // Skip \n
+                    } else if (char === '\n') {
+                        currentRow.push(currentCell);
+                        currentCell = '';
+                        if (currentRow.length > 1 || currentRow[0] !== '') {
+                            rows.push(currentRow);
+                        }
+                        currentRow = [];
+                    } else {
+                        currentCell += char;
+                    }
+                }
+            }
+
+            // Handle last cell and row
+            if (currentCell !== '' || currentRow.length > 0) {
+                currentRow.push(currentCell);
+                if (currentRow.length > 1 || currentRow[0] !== '') {
+                    rows.push(currentRow);
+                }
+            }
+
+            return rows;
+        }
+
+        // Normalize header names to handle HTML entities and variations
+        function normalizeHeader(header) {
+            return header
+                .replace(/&amp;/g, '&')
+                .replace(/&lt;/g, '<')
+                .replace(/&gt;/g, '>')
+                .trim();
+        }
+
+        // Get value from row object, trying multiple possible key names
+        function getVal(obj, keys) {
+            if (!Array.isArray(keys)) keys = [keys];
+            for (var k = 0; k < keys.length; k++) {
+                if (obj[keys[k]] !== undefined) return obj[keys[k]];
+            }
+            return '';
+        }
+
+        $(function () {
+            var csv = $("#fileUploadCSV").val();
+            $("#btnUpload").on("click", function () {
+                var regex = /^([a-zA-Z0-9\s_\\.\-:])+(.csv|.txt)$/;
+
+                if (regex.test($("#fileUploadCSV").val().toLowerCase())) {
+                    if (typeof (FileReader) != "undefined") {
+                        var reader = new FileReader();
+                        reader.onload = function (e) {
+                            var csvData = parseCSV(e.target.result);
+
+                            if (csvData.length > 0) {
+                                // Get and normalize headers
+                                var headers = csvData[0].map(normalizeHeader);
+
+                                var jsonArray = [];
+                                for (var i = 1; i < csvData.length; i++) {
+                                    var cells = csvData[i];
+                                    var obj = {};
+                                    for (var j = 0; j < cells.length; j++) {
+                                        if (headers[j]) {
+                                            obj[headers[j]] = cells[j] || '';
+                                        }
+                                    }
+                                    // Only add rows that have at least an order number
+                                    if (obj["Order Number"] || obj["_vendor_id"]) {
+                                        jsonArray.push(obj);
+                                    }
+                                }
+
+                                console.log(jsonArray);
+                                var html = "";
+                                var cnt = 1;
+                                for (var i = 0; i < jsonArray.length; i++) {
+                                    cnt = cnt + 1;
+                                    var $clr='';
+                                    var $vid = getVal(jsonArray[i], "_vendor_id");
+                                    if($vid ==''){
+                                        $clr='background-color: #fb6262;';
+                                    }
+                                    var $boxnum = getVal(jsonArray[i], "Boxes") || '0';
+
+                                    html += "<tr id=\"rowitem\"" + i + "><td style=\"width:60px;display:none_;\"><input type='checkbox' class='chkbox' /> " + cnt + "</td>";
+                                    html += "<td style='width:100px;"+ $clr +"'>" + $vid  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Product Seller")  + "</td>";
+                                    html += "<td>" + $boxnum  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "First Name (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Last Name (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Order Number")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Order Status")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Order Date")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Customer Note")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Product Id")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Item Name")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Quantity")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Item Cost")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Shipping Method Title")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Order Total Amount")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Company (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Address 1&2 (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "City (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "State Code (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Postcode (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Country Code (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Email (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Phone (Billing)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "First Name (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Last Name (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], ["Address 1&2 (Shipping)", "Address 1&amp;2 (Shipping)"])  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "City (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "State Code (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Postcode (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Country Code (Shipping)")  + "</td>";
+                                    html += "<td>" + getVal(jsonArray[i], "Order Item Metadata")  + "</td>";
+                                }
+                                document.getElementById('tbodyLeads').innerHTML = html;
+                                var cnt = $('#tblOrders tbody tr').length;
+                                document.getElementById('totrec').innerHTML = "Total Records: "+cnt;
+                            }
+                        }
+                        reader.readAsText($("#fileUploadCSV")[0].files[0]);
+                    }
+                    else {
+                        alert("This browser does not support HTML5.");
+                    }
+                } else {
+                    alert("Select a valid CSV File.");
+                }
+            });
+        });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.clickable-row');
+    rows.forEach(row => {
+      row.addEventListener('click', function() {
+        const checkbox = row.querySelector('.checkbox');
+        checkbox.checked = !checkbox.checked;
+      });
+    });
+  });
+
+
+function importcsv2(){
+
+alert("ok");
+    const formData = new FormData();
+
+    formData.append('rid', '01110');
+    // var formData = {
+    //arr: array,
+    // rid: '01110'
+    // };
+
+    formData.append(csrfTokenName, csrfTokenValue);
+    // formData[csrfTokenName] = csrfTokenValue;
+
+    fetch("{{siteUrl}}v/importdata", {
+        method: "POST",
+        body: formData
+    })
+        .catch(error => {
+            console.error('Error:', error);
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log(data);
+            alert(data);
+        });
+    // $.ajax({  
+    //     url:"{{siteUrl}}v/importdata",  
+    //     method:"POST",  
+    //     data: formData,  
+    //     //data: "aaa=vvv",
+    //     //dataType:"json", 
+    //     beforeSend:function(){  
+    //         //  $("#processloading").show(); 
+    //     },  
+    //     success:function(data){  
+
+    //         alert(data);
+    
+    //     }  
+    // });  
+
+}
+
+{# updatecsv #}
+
+function importcsv() {
+  const val = document.getElementById("pass")?.value || "";
+
+  if (val !== "abcd") {
+    alert("Password not matched, Please Try Again.");
+    return;
+  }
+
+  const rowCount = $("#tblOrders tbody tr").length;
+
+  if (rowCount <= 0) {
+    alert("No Customer Order Records Found in List!");
+    return;
+  }
+
+  Swal.fire({
+    title: "Are you sure?",
+    html: `All Customer Orders in Table List will Import to Database`,
+    icon: "info",
+    showCancelButton: true,
+    confirmButtonText: "Yes, proceed",
+    cancelButtonText: "Cancel",
+    allowOutsideClick: false,
+  }).then(async (result) => {
+    if (!result.isConfirmed) return;
+
+    try {
+      // Optional: show loading
+      Swal.fire({
+        title: "Importing...",
+        text: "Please wait while we import your CSV rows.",
+        icon: "info",
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading(),
+      });
+
+      const array = [];
+
+      $("#tblOrders tbody tr").each(function () {
+        const row = $(this).closest("tr")[0];
+
+        // Safety: skip if row doesn't have enough cells
+        if (!row || !row.cells || row.cells.length < 32) return;
+
+        const getCell = (idx) => (row.cells[idx]?.innerText ?? "").trim();
+
+        array.push({
+          id: getCell(0),
+          vendorid: getCell(1),
+          productseller: getCell(2),
+          numbox: getCell(3),
+          firstname: getCell(4),
+          lastname: getCell(5),
+          ordernumber: getCell(6),
+          orderstatus: getCell(7),
+          orderdate: getCell(8),
+          custnote: getCell(9),
+          productid: getCell(10),
+          itemname: getCell(11),
+          quantity: getCell(12),
+          itemcost: getCell(13),
+          shippingmethod: getCell(14),
+          ordertotal: getCell(15),
+          billingcompany: getCell(16),
+          billingaddress: getCell(17),
+          billingcity: getCell(18),
+          billingstatecode: getCell(19),
+          billingpostcode: getCell(20),
+          billingcountry: getCell(21),
+          billingemail: getCell(22),
+          billingphone: getCell(23),
+          shippingfirstname: getCell(24),
+          shippinglastname: getCell(25),
+          shippingaddress: getCell(26),
+          shippingcity: getCell(27),
+          shippingstatecode: getCell(28),
+          shippingpostcode: getCell(29),
+          shippingcountry: getCell(30),
+          metadata: getCell(31),
+        });
+      });
+
+      if (!array.length) {
+        Swal.close();
+        Swal.fire({
+          title: "No rows to import",
+          text: "Table has no valid rows (missing columns).",
+          icon: "warning",
+        });
+        return;
+      }
+
+      // ✅ Use relative same-origin URL to avoid 301/302 redirect issues
+      const endpoint = "/v/importdata";
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRF-Token": csrfTokenValue, // Craft CSRF
+        },
+        body: JSON.stringify({ arr: array }),
+      });
+
+      const raw = await res.text(); // safer than res.json() for debugging
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        throw new Error(`Server returned non-JSON response.\nHTTP ${res.status}\n${raw}`);
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${data?.message || raw}`);
+      }
+
+      console.log("Import response:", data);
+
+      if (data.success === "done") {
+        $("#totinsert").html("Total Insert: " + (data.insert ?? 0));
+        $("#totexist").html("Total Exist: " + (data.exist ?? 0));
+
+        Swal.fire({
+          title: "Import Success!",
+          html: `All Data Imported Successfully<br>${data.message || ""}`,
+          icon: "success",
+          confirmButtonText: "OK",
+          allowOutsideClick: false,
+        });
+
+        // Clear table body safely (keep headers)
+        $("#tbodyLeads").empty();
+        $("#totrec").html("Total Records: 0");
+      } else {
+        Swal.fire({
+          title: "Failed to Import Data!",
+          text: data.message || "Unable to save the data to database!",
+          icon: "error",
+          confirmButtonText: "OK",
+          allowOutsideClick: false,
+        });
+      }
+    } catch (err) {
+      console.error(err);
+
+      Swal.fire({
+        title: "Request Failed",
+        text: err.message || "Unknown error",
+        icon: "error",
+        confirmButtonText: "OK",
+      });
+    }
+  });
+}
+
+
+  function updatecsv(){
+    var val = document.getElementById("pass").value;
+    if  (val === "abcd"){
+        var rowCount = $("#tblOrders tbody tr").length;
+        if(rowCount<=1){
+            alert("No Customer Order Records Found in List!");
+        } else {
+            Swal.fire({
+                    title: 'Are you sure?',
+                    html: `All Customer Orders in Table List will Import to Database`,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, proceed',
+                    cancelButtonText: 'Cancel',
+                    allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Show a loading message while redirecting
+                    // Swal.fire({
+                    //     title: 'Import Customer Orders...',
+                    //     text: 'Data List is currently importing.',
+                    //     icon: 'info',
+                    //     allowOutsideClick: false,
+                    //     showConfirmButton: false,
+                    //     willOpen: () => {
+
+                            //Swal.showLoading();
+
+                    var array = [];
+                    $("#tblOrders tbody tr").each(function () {
+                    var row = $(this).closest("tr")[0];
+                    array.push( {
+                        id:  row.cells[0].innerHTML,
+                        vendorid:  row.cells[1].innerHTML,
+                        productseller:  row.cells[2].innerHTML,
+                        numbox:  row.cells[3].innerHTML,
+                        firstname:  row.cells[4].innerHTML,
+                        lastname:  row.cells[5].innerHTML,
+                        ordernumber:  row.cells[6].innerHTML,
+                        orderstatus:  row.cells[7].innerHTML,
+                        orderdate:  row.cells[8].innerHTML,
+                        custnote:  row.cells[9].innerHTML,
+                        productid:  row.cells[10].innerHTML,
+                        itemname:  row.cells[11].innerHTML,
+                        quantity:  row.cells[12].innerHTML,
+                        itemcost:  row.cells[13].innerHTML,
+                        shippingmethod:  row.cells[14].innerHTML,
+                        ordertotal:  row.cells[15].innerHTML,
+                        billingcompany:  row.cells[16].innerHTML,
+                        billingaddress:  row.cells[17].innerHTML,
+                        billingcity:  row.cells[18].innerHTML,
+                        billingstatecode:  row.cells[19].innerHTML,
+                        billingpostcode:  row.cells[20].innerHTML,
+                        billingcountry:  row.cells[21].innerHTML,
+                        billingemail:  row.cells[22].innerHTML,
+                        billingphone:  row.cells[23].innerHTML,
+                        shippingfirstname:  row.cells[24].innerHTML,
+                        shippinglastname:  row.cells[25].innerHTML,
+                        shippingaddress:  row.cells[26].innerHTML,
+                        shippingcity:  row.cells[27].innerHTML,
+                        shippingstatecode:  row.cells[28].innerHTML,
+                        shippingpostcode:  row.cells[29].innerHTML,
+                        shippingcountry:  row.cells[30].innerHTML,
+                        metadata:  row.cells[31].innerHTML
+                    });
+                    });
+
+                    const formData = new FormData();
+                    createFormData(formData, 'arr', array);
+                    formData.append(csrfTokenName, csrfTokenValue);
+
+                    fetch("{{siteUrl}}v/updateimportdata", {
+                        method: "POST",
+                        body: formData
+                    })
+                        .catch(error => {
+                            console.error('Error:', error);
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            console.log(data);
+                        var success = data.success;
+                        var message = data.message;
+                        var insert = data.insert;
+                        var exist = data.exist;
+
+                        if(success=='done'){
+                            $("#totinsert").html("Total Insert: "+insert);
+                            $("#totexist").html("Total Exist: "+exist);
+
+                                setTimeout(() => {              
+                                    Swal.fire({
+                                        title: 'Import Success!',
+                                        //text: "All Data is Imported Successfully",
+                                        html: `All Data Imported Successfully<br>${message}`,
+                                        icon: 'info',
+                                        confirmButtonText: 'OK',
+                                        allowOutsideClick: false
+                                    });
+                                }, 2000);
+                                $("#tblOrders").empty();
+                                //window.location='{{siteUrl}}v/importcsv'
+                        }else{
+                            setTimeout(() => {              
+                                Swal.fire({
+                                    title: 'Failed to Import Data!',
+                                    text: "Unabled to save the data to database!",
+                                    icon: 'error',
+                                    confirmButtonText: 'OK',
+                                    allowOutsideClick: false
+                                });
+                            }, 2000);
+                        }
+                })
+                    // $.ajax({  
+                    //     url:"{{siteUrl}}v/updateimportdata",  
+                    //     method:"POST",  
+                    //     data: formData,  
+                    //     dataType:"json", 
+                    //     beforeSend:function(){  
+                    //         //  $("#processloading").show(); 
+                    //     },  
+                    //         success: function (data, textStatus, jqXHR) {
+                    //     var success = data.success;
+                    //     var message = data.message;
+                    //     var insert = data.insert;
+                    //     var exist = data.exist;
+
+                    //     if(success=='done'){
+                    //         $("#totinsert").html("Total Insert: "+insert);
+                    //         $("#totexist").html("Total Exist: "+exist);
+
+                    //             setTimeout(() => {              
+                    //                 Swal.fire({
+                    //                     title: 'Import Success!',
+                    //                     //text: "All Data is Imported Successfully",
+                    //                     html: `All Data Imported Successfully<br>${message}`,
+                    //                     icon: 'info',
+                    //                     confirmButtonText: 'OK',
+                    //                     allowOutsideClick: false
+                    //                 });
+                    //             }, 2000);
+                    //             $("#tblOrders").empty();
+                    //             //window.location='{{siteUrl}}v/importcsv'
+                    //     }else{
+                    //         setTimeout(() => {              
+                    //             Swal.fire({
+                    //                 title: 'Failed to Import Data!',
+                    //                 text: "Unabled to save the data to database!",
+                    //                 icon: 'error',
+                    //                 confirmButtonText: 'OK',
+                    //                 allowOutsideClick: false
+                    //             });
+                    //         }, 2000);
+                    //     }
+                    //     }  
+                    // }); 
+                    //    }
+                    //});
+                }
+            }); 
+        }
+    }
+    else {
+        alert("Password not matched, Please Try Again.");
+    }
+  }
+
+function updatecsvmetadata(){
+    var val = document.getElementById("pass").value;
+    if  (val === "abcd"){
+        var rowCount = $("#tblOrders tbody tr").length;
+        if(rowCount<=1){
+            alert("No Customer Order Records Found in List!");
+        } else {
+            Swal.fire({
+                    title: 'Are you sure?',
+                    html: `All Customer Orders in Table List will Import to Database`,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, proceed',
+                    cancelButtonText: 'Cancel',
+                    allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+
+                    var array = [];
+                    $("#tblOrders tbody tr").each(function () {
+                    var row = $(this).closest("tr")[0];
+                    array.push( {
+                            id:  row.cells[0].innerHTML,
+                            vendorid:  row.cells[1].innerHTML,
+                            numbox:  row.cells[3].innerHTML,
+                            ordernumber:  row.cells[6].innerHTML,
+                            productid:  row.cells[10].innerHTML,
+                            itemcost:  row.cells[13].innerHTML,
+                            metadata:  row.cells[31].innerHTML
+                    });
+                    });
+
+                    const formData = new FormData();
+                    createFormData(formData, 'arr', array);
+                    formData.append(csrfTokenName, csrfTokenValue);
+
+                    fetch("{{siteUrl}}v/updateimportmetadata", {
+                        method: "POST",
+                        body: formData
+                    })
+                        .catch(error => {
+                            console.error('Error:', error);
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            console.log(data);
+                        var success = data.success;
+                        var message = data.message;
+                        var insert = data.insert;
+                        var exist = data.exist;
+
+                        if(success=='done'){
+                            $("#totinsert").html("Total Meta Insert: "+insert);
+                            $("#totexist").html("Total Meta Exist: "+exist);
+
+                                setTimeout(() => {              
+                                    Swal.fire({
+                                        title: 'Import Success!',
+                                        //text: "All Data is Imported Successfully",
+                                        html: `All Data Imported Successfully<br>${message}`,
+                                        icon: 'info',
+                                        confirmButtonText: 'OK',
+                                        allowOutsideClick: false
+                                    });
+                                }, 2000);
+                                $("#tblOrders").empty();
+                                //window.location='{{siteUrl}}v/importcsv'
+                        }else{
+                            setTimeout(() => {              
+                                Swal.fire({
+                                    title: 'Failed to Import Data!',
+                                    text: "Unabled to save the data to database!",
+                                    icon: 'error',
+                                    confirmButtonText: 'OK',
+                                    allowOutsideClick: false
+                                });
+                            }, 2000);
+                        }
+                    })
+                    // $.ajax({  
+                    //     url:"{{siteUrl}}v/updateimportmetadata",  
+                    //     method:"POST",  
+                    //     data: formData,  
+                    //     dataType:"json", 
+                    //     beforeSend:function(){  
+                    //     },  
+                    //         success: function (data, textStatus, jqXHR) {
+                    //     var success = data.success;
+                    //     var message = data.message;
+                    //     var insert = data.insert;
+                    //     var exist = data.exist;
+
+                    //     if(success=='done'){
+                    //         $("#totinsert").html("Total Meta Insert: "+insert);
+                    //         $("#totexist").html("Total Meta Exist: "+exist);
+
+                    //             setTimeout(() => {              
+                    //                 Swal.fire({
+                    //                     title: 'Import Success!',
+                    //                     //text: "All Data is Imported Successfully",
+                    //                     html: `All Data Imported Successfully<br>${message}`,
+                    //                     icon: 'info',
+                    //                     confirmButtonText: 'OK',
+                    //                     allowOutsideClick: false
+                    //                 });
+                    //             }, 2000);
+                    //             $("#tblOrders").empty();
+                    //             //window.location='{{siteUrl}}v/importcsv'
+                    //     }else{
+                    //         setTimeout(() => {              
+                    //             Swal.fire({
+                    //                 title: 'Failed to Import Data!',
+                    //                 text: "Unabled to save the data to database!",
+                    //                 icon: 'error',
+                    //                 confirmButtonText: 'OK',
+                    //                 allowOutsideClick: false
+                    //             });
+                    //         }, 2000);
+                    //     }
+                    //     }  
+                    // }); 
+                    //    }
+                    //});
+                }
+            });
+        }
+    }
+    else {
+        alert("Password not matched, Please Try Again.");
+    }
+  }
+  
+
+
+
+</script>
+
+<style>
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-confirm {
+    --tw-bg-opacity: 1;
+    background-color: rgb(21 128 61 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-cancel {
+    --tw-bg-opacity: 1;
+    background-color: rgb(185 28 28 / var(--tw-bg-opacity));
+    color: #fff;
+}
+
+.right-table {
+  box-shadow: var(--shadow-elevation-high);
+}
+
+td.dates {
+  padding: 0 10px;
+}
+  .table {
+            overflow-y: auto;
+        }
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th,
+td {
+  border: 1px solid rgb(160 160 160);
+  padding: 8px 10px;
+}
+
+td:last-of-type {
+  text-align: center;
+}
+
+  .clickable-row {
+    cursor: pointer;
+  }
+  
+  .clickable-row:hover {
+    background-color: rgb(219 234 254);
+  }
+
+
+
+
+  		.table {
+			overflow-y: auto;
+		}
+
+		table {
+			border-collapse: collapse;
+			border: 1px solid rgb(140 140 140);
+			font-size: 0.8rem;
+			min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+		}
+
+		caption {
+			caption-side: bottom;
+			padding: 10px;
+			font-weight: bold;
+		}
+		thead tr th {
+			border: none;
+		}
+
+		thead,
+		tfoot {
+			background-color: rgb(228 240 245);
+		}
+
+		tr {
+			text-align: center;
+			cursor: pointer;
+      font-size: 12px;
+		}
+
+		th,
+		td {
+			border: 1px solid rgb(160 160 160);
+			padding: 8px 10px;
+		}
+
+		td:last-of-type {
+			text-align: center;
+		}
+
+		tbody > tr:nth-of-type(even) {
+			background-color: rgb(237 238 242);
+		}
+
+		tfoot th {
+			text-align: right;
+		}
+
+		tfoot td {
+			font-weight: bold;
+		}
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.selected {
+			background-color: #f0f0f0; /* or any highlight color */
+		}
+
+  .product, .notes {
+    position: relative;
+  }
+  .product-full, .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+  }
+  .product:hover .product-full, .notes:hover .notes-full {
+    display: block;
+  }
+  
+  /* custom-padding.css */
+  
+  .custom-padding.pb-0 {
+    @apply -mb-10; /* Adjust the value as required */
+  }
+  .main-styling.pt-0 {
+    @apply -pt-0;
+  }
+.topnav {
+  background-color: #333;
+  overflow: hidden;
+}
+
+/* Style the links inside the navigation bar */
+.topnav a {
+  float: left;
+  color: #f2f2f2;
+  text-align: center;
+  padding: 14px 16px;
+  text-decoration: none;
+  font-size: 17px;
+}
+
+/* Change the color of links on hover */
+.topnav a:hover {
+  background-color: #ddd;
+  color: black;
+}
+
+/* Add a color to the active/current link */
+.topnav a.active {
+  background-color: #04AA6D;
+  color: white;
+}
+.dv {
+    width:95%;
+}
+  @media screen and (max-width: 600px) {
+    .topnav {
+    width:100%;
+    }
+    .topnav a {
+    display:block;
+    width:100%;
+    }
+    .dv {
+    width:100%;
+    }
+    .p-10 {
+    padding: 1rem;
+    }
+    .w-2\/4 {
+    width: 100%;
+    }
+  }
+.overflow-auto {
+    padding-right: 0px;
+}
+</style>
+
+{% endblock %}

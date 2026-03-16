@@ -1,0 +1,21 @@
+<div class="relative flex justify-center w-full px-8 py-16 bg-black overflow-hidden">
+    {% set bg = craft.assets().id(fields.storeGallery|first).one() ?? business.storeGallery.one() %}
+    <div class="absolute top-0 left-0 right-0 bottom-0 bg-center bg-cover" style="background-image: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.2) 100%), url({{bg.getUrl('medium') ?? ''}})"></div>
+
+    <div class="z-10 flex flex-col w-full h-full max-w-4xl justify-center items-center">
+        {% set logo = craft.assets().id(fields.businessLogo).one() ?? business.businessLogo.one() %}
+        {% if logo|length %}
+            <img class="max-h-40 mb-4" src="{{logo.getUrl('medium')}}">
+        {% endif %}
+ 
+        <div class="text-2xl text-white font-semibold mb-16">{{business.title}}</div>
+
+        <div class="text-white grow text-lg text-center max-w-2xl">
+            {% set sd = fields.shortDescription ?? business.shortDescription %}
+            {{(sd ?? '')|nl2br}}
+        </div>
+        <button type="button" class="text-white font-medium border-2 border-white text-sm px-4 py-2 mt-8 hover:bg-white hover:text-black" x-on:click="document.querySelector('.pageblock').scrollIntoView({ block: 'start',  behavior: 'smooth' });">Explore This Farm</button>
+
+    </div>
+
+</div>

@@ -1,0 +1,346 @@
+{% include "_includes/components/asset_selector.twig" %}
+
+{% embed "_includes/components/modal.twig" with {'id': 'page-preview', 'width': 'max-w-7xl h-full px-6'} %}
+  {% block content %}
+    {{ sprig(dirname(_self) ~ '_business_settings_storepage_previewsprig.twig',{_businessId: business.id},{'class': 'w-full h-full'}) }}
+  {% endblock %}
+{% endembed %}
+
+<form
+  method="post"
+  accept-charset="UTF-8"
+  x-data="storepage('{{ business.slug }}')"
+  x-ref="form"
+  x-on:submit.prevent="saveNow(true)"
+
+  x-on:input.debounce.1000ms="onFieldInput($event)"     {# debounce autosave on typing #}
+  x-on:change="onFieldChange($event)"                    {# immediate autosave on toggles/selects #}
+>
+  {{ csrfInput() }}
+  {{ actionInput('entries/save-entry') }}
+  {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+  {{ hiddenInput('entryId', business.id) }}
+  <input type="hidden" value="{{ business.enabled ? 1 : '' }}" name="enabled"/>
+
+  <div class="mb-4 flex justify-between sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2 items-center gap-4">
+    <div class="flex items-center gap-3">
+      <button type="button" x-on:click="previewpage()" class="btn-green">View as Customer</button>
+      <button type="submit" class="btn-green" :disabled="isSaving">Save</button>
+    </div>
+
+    <!-- Save status -->
+    <div class="text-sm" x-cloak>
+      <template x-if="isSaving">
+        <span class="text-gray-600">Saving…</span>
+      </template>
+      <template x-if="!isSaving && lastSavedAt">
+        <span class="text-green-700">All changes saved <span x-text="lastSavedAt"></span></span>
+      </template>
+      <template x-if="!isSaving && isDirty">
+        <span class="text-amber-700">Unsaved changes</span>
+      </template>
+      <template x-if="saveError">
+        <span class="text-red-600" x-text="saveError"></span>
+      </template>
+    </div>
+  </div>
+
+  <div class="p-4">
+
+    <div class="flex flex-col md:flex-row">
+      <div class="flex flex-col grow mb-4 md:mr-4"
+           x-data="quillPolicy(`{{ business.shortDescription | e('js') }}`, 'fields[shortDescription]', 250)"
+           x-init="initQuill()">
+        <label class="field-label">
+          Short Description{{ fieldInstructions('shortDescription', business) }}
+        </label>
+        <div x-ref="editor" class="min-h-[100px] bg-white border border-gray-300 rounded"></div>
+        <p class="text-xs text-gray-400 mt-1">
+          You have <span x-text="limit - charCount"></span> characters remaining
+        </p>
+        <input type="hidden" :name="fieldName" x-model="content">
+      </div>
+
+      <div class="flex flex-col mb-4">
+        <span class="field-label">Logo</span>
+        {% include "_includes/components/file_input.twig" with {
+          'fieldname' : "'fields[businessLogo]'",
+          'accepted_types' : ['image'],
+          'allow_existing' : true,
+          'volumes': ['images'],
+          'files': business.businessLogo.all() ?? [],
+          'max_files': 1
+        }%}
+      </div>
+    </div>
+
+    <div class="flex flex-col mb-4">
+      <span class="field-label">Store Gallery{{ fieldInstructions('storeGallery', business) }}</span>
+      {% include "_includes/components/file_input.twig" with {
+        'fieldname' : "'fields[storeGallery]'",
+        'accepted_types' : ['image'],
+        'allow_existing' : true,
+        'volumes': ['images'],
+        'files': business.storeGallery.all() ?? [],
+        'max_files': 4
+      }%}
+    </div>
+
+    {# Store Page Blocks #}
+    {% set businessPageBlocks = getfield('businessPageBlocks') %}
+    {% set _blockmax = {} %}
+    {% for bt in businessPageBlocks.blocktypes %}
+      {% set _blockmax = _blockmax|merge({ (bt.handle) : 1 }) %}
+    {% endfor %}
+
+    {% embed '_includes/components/expander.twig' with { expander_title: "Store Page Blocks" } %}
+      {% block expander_content %}
+        <div>
+          {% include '_includes/components/matrix_input.twig' with {
+            matrix_field: businessPageBlocks,
+            matrix_data: business.businessPageBlocks,
+            matrix_blocktypes_max: _blockmax,
+            matrix_field_name: 'fields[businessPageBlocks]',
+            matrix_item_twig: dirname(_self) ~ '_business_settings_storepage_blockitem.twig',
+            matrix_item_delete_text: "Are you sure you want to delete this page block?",
+          } %}
+        </div>
+      {% endblock %}
+    {% endembed %}
+
+    {# Product Attributes #}
+    {% embed '_includes/components/expander.twig' with { expander_title: "Product Attributes" } %}
+      {% block expander_content %}
+        <div class="space-y-6">
+          {% set selectedAttributes = (business is defined and business.pAttributes is defined) ? business.pAttributes.ids() : [] %}
+          {% set attributeCategories = craft.entries().section('productAttributesCategory').orderBy('title asc').all() %}
+          {% set categorizedIds = [] %}
+
+          {% for category in attributeCategories %}
+            {% set categoryAttributes = craft.entries().section('productAttributes').relatedTo(category).orderBy('title asc').all() %}
+            {% if categoryAttributes|length %}
+              <div class="filter-group">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">{{ category.title }}</label>
+                <div class="rounded-lg border border-gray-200 overflow-hidden">
+                  <table class="w-full">
+                    <thead class="bg-gray-50">
+                      <tr>
+                        <th class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-2">Attribute</th>
+                        <th class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-2">Include</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                      {% for attribute in categoryAttributes %}
+                        {% set categorizedIds = categorizedIds|merge([attribute.id]) %}
+                        <tr>
+                          <td class="px-3 py-2">{{ attribute.title }}</td>
+                          <td class="px-3 py-2">
+                            <input type="checkbox"
+                                   name="fields[pAttributes][]"
+                                   value="{{ attribute.id }}"
+                                   {% if attribute.id in selectedAttributes %}checked{% endif %}/>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+
+          {% set allAttributes = craft.entries().section('productAttributes').orderBy('title asc').all() %}
+          {% set uncategorized = allAttributes|filter(a => a.id not in categorizedIds) %}
+          {% if uncategorized|length %}
+            <div class="filter-group">
+              <label class="block text-sm font-semibold text-gray-700 mb-2">Uncategorized</label>
+              <div class="rounded-lg border border-gray-200 overflow-hidden">
+                <table class="w-full">
+                  <thead class="bg-gray-50">
+                    <tr>
+                      <th class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-2">Attribute</th>
+                      <th class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider px-3 py-2">Include</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">
+                    {% for attribute in uncategorized %}
+                      <tr>
+                        <td class="px-3 py-2">{{ attribute.title }}</td>
+                        <td class="px-3 py-2">
+                          <input type="checkbox"
+                                 name="fields[pAttributes][]"
+                                 value="{{ attribute.id }}"
+                                 {% if attribute.id in selectedAttributes %}checked{% endif %}/>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      {% endblock %}
+    {% endembed %}
+
+  </div>
+</form>
+
+<script>
+function quillPolicy(initialValue, name, maxLength = 2000) {
+  return {
+    quill: null,
+    content: initialValue,
+    charCount: 0,
+    limit: maxLength,
+    fieldName: name,
+    initQuill() {
+      this.quill = new Quill(this.$refs.editor, {
+        modules: { toolbar: [['bold', 'italic'], ['clean']] },
+        theme: 'snow',
+        placeholder: 'Enter short description...'
+      });
+
+      if (this.content) {
+        this.quill.root.innerHTML = this.content;
+        this.charCount = this.quill.getText().trim().length;
+      }
+
+      this.quill.on('text-change', () => {
+        const text = this.quill.getText().trim();
+        this.charCount = text.length;
+        if (text.length > this.limit) this.truncateToLimit();
+        this.content = this.quill.root.innerHTML;
+
+        // notify parent form to mark dirty & autosave
+        document.body.dispatchEvent(new CustomEvent('store:dirty'));
+      });
+    },
+    truncateToLimit() {
+      const delta = this.quill.getContents();
+      let length = 0, ops = [];
+      for (let op of delta.ops) {
+        if (length >= this.limit) break;
+        if (typeof op.insert === 'string') {
+          let remaining = this.limit - length;
+          if (op.insert.length <= remaining) { ops.push(op); length += op.insert.length; }
+          else { ops.push({ ...op, insert: op.insert.substring(0, remaining) }); length = this.limit; }
+        } else ops.push(op);
+      }
+      this.quill.setContents({ ops });
+      this.quill.setSelection(this.quill.getLength(), 0);
+    }
+  }
+}
+</script>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+  Alpine.data('storepage', (farmSlug) => ({
+    farmSlug,
+    isDirty: false,
+    isSaving: false,
+    saveError: '',
+    lastSavedAt: '',
+    autosaveTimer: null,
+    pendingSave: false,
+
+    init() {
+      // mark dirty when Quill tells us
+      document.body.addEventListener('store:dirty', () => {
+        this.markDirty();
+        this.scheduleAutosave();
+      });
+
+      // beforeunload prompt if unsaved changes
+      window.addEventListener('beforeunload', (e) => {
+        if (this.isDirty) {
+          e.preventDefault();
+          e.returnValue = ''; // required for Chrome
+        }
+      });
+    },
+
+    // UI events from form
+    onFieldInput(e) {
+      // ignore typing in hidden fields
+      if (e?.target?.type === 'hidden') return;
+      this.markDirty();
+      this.scheduleAutosave();
+    },
+    onFieldChange(e) {
+      this.markDirty();
+      // save immediately for toggles/selects/checkboxes
+      this.saveNow();
+    },
+
+    markDirty() {
+      this.saveError = '';
+      this.isDirty = true;
+    },
+
+    scheduleAutosave() {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = setTimeout(() => this.saveNow(), 1200);
+    },
+
+    async previewpage() {
+      // ensure latest content is saved before opening preview
+      if (this.isDirty) await this.saveNow();
+      const url = '/farms/' + this.farmSlug;
+      window.open(url, '_blank');
+    },
+
+    async saveNow(showToast = false) {
+      if (this.isSaving) { this.pendingSave = true; return; }
+
+      this.isSaving = true;
+      this.saveError = '';
+
+      try {
+        const formEl = this.$refs.form;
+        const fd = new FormData(formEl);
+
+        // Craft prefers Accept: application/json for AJAX
+        const res = await fetch('{{ url('actions/entries/save-entry') }}', {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' }
+        });
+
+        // Try to parse JSON; Craft returns {success:bool, errors?:...}
+        let payload = {};
+        const text = await res.text();
+        try { payload = JSON.parse(text); } catch (_) { /* not JSON: treat as OK if 200 */ }
+
+        if (!res.ok || (payload.success === false)) {
+          const errMsg = (payload && payload.errors) ? 'Save failed' : 'Network/Server error';
+          throw new Error(errMsg);
+        }
+
+        // success
+        this.isDirty = false;
+        this.lastSavedAt = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+        // let Sprig/HTMX listeners refresh themselves
+        document.body.dispatchEvent(new CustomEvent('store:refresh'));
+
+        if (showToast) {
+          // quick visual acknowledgment (optional)
+          // no-op: status text already updates
+        }
+
+      } catch (err) {
+        this.saveError = err?.message || 'Save failed';
+      } finally {
+        this.isSaving = false;
+        if (this.pendingSave) {
+          this.pendingSave = false;
+          // perform the queued save
+          this.saveNow();
+        }
+      }
+    }
+  }))
+});
+{% endjs %}

@@ -1,0 +1,108 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify Your Email | Farmer to Fridge</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f0f4f0;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0f4f0;">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+
+      <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+        {# Green header #}
+        <tr>
+          <td align="center" style="background-color:#2d6a35;border-radius:12px 12px 0 0;padding:28px 40px;">
+            <img src="{{ siteUrl('webassets/f2f_logo_horizontal_white.svg') }}" width="180" alt="Farmer to Fridge" style="display:block;width:180px;max-width:180px;">
+          </td>
+        </tr>
+
+        {# White body #}
+        <tr>
+          <td style="background-color:#ffffff;padding:40px 48px;border-radius:0 0 12px 12px;">
+
+            <p style="margin:0 0 6px 0;font-size:22px;font-weight:700;color:#1a3320;text-align:center;">
+              Verify your email address
+            </p>
+            <p style="margin:0 0 30px 0;font-size:14px;color:#6b7280;text-align:center;line-height:1.6;">
+              Welcome to Farmer to Fridge — fresh from the farm, straight to your fridge.
+            </p>
+
+            <p style="margin:0 0 12px 0;font-size:15px;color:#374151;line-height:1.7;">
+              Hi <strong>{{ email }}</strong>,
+            </p>
+            <p style="margin:0 0 28px 0;font-size:15px;color:#374151;line-height:1.7;">
+              Thanks for signing up! Enter the verification code below to activate your account.
+            </p>
+
+            {# Code box #}
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+              <tr>
+                <td align="center">
+                  <table cellpadding="0" cellspacing="0" border="0" style="background-color:#f2faf3;border:2px dashed #2d6a35;border-radius:12px;">
+                    <tr>
+                      <td align="center" style="padding:24px 48px;font-family:'Courier New',Courier,monospace;font-size:42px;font-weight:700;letter-spacing:14px;color:#2d6a35;line-height:1;">
+                        {{ code }}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td align="center" style="padding:0 48px 16px;font-size:12px;color:#6b7280;">
+                        Your one-time verification code
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+            {# Warning #}
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;">
+              <tr>
+                <td style="background-color:#fffbeb;border-left:4px solid #f59e0b;border-radius:0 6px 6px 0;padding:12px 16px;">
+                  <p style="margin:0;font-size:13px;color:#92400e;line-height:1.6;">
+                    ⏱ This code expires in <strong>15 minutes</strong>. Request a new one from the registration page if it expires.
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:0 0 28px 0;font-size:13px;color:#9ca3af;line-height:1.6;">
+              If you didn't create a Farmer to Fridge account, you can safely ignore this email.
+            </p>
+
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;">
+              <tr><td style="border-top:1px solid #e5e7eb;"></td></tr>
+            </table>
+
+            <p style="margin:0;font-size:14px;color:#374151;line-height:1.8;">
+              Happy shopping,<br>
+              <strong style="color:#2d6a35;">The Farmer to Fridge Team</strong>
+            </p>
+
+          </td>
+        </tr>
+
+        {# Footer #}
+        <tr>
+          <td align="center" style="padding:24px 16px;">
+            <p style="margin:0 0 6px 0;font-size:12px;color:#9ca3af;">
+              &copy; {{ "now"|date("Y") }} Half A Cow Online PTY LTD &nbsp;&middot;&nbsp; All rights reserved.
+            </p>
+            <p style="margin:0;font-size:12px;color:#9ca3af;">
+              <a href="{{ siteUrl() }}" style="color:#2d6a35;text-decoration:underline;">farmertofridge.com.au</a>
+              &nbsp;&middot;&nbsp;
+              <a href="https://facebook.com/localmeatlocalfarmers" style="color:#2d6a35;text-decoration:underline;">Facebook</a>
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+
+</body>
+</html>

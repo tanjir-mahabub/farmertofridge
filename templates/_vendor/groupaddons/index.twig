@@ -1,0 +1,358 @@
+
+{% set page_title = "Group Addons" %}
+
+{# Resolve farmId from URL/params #}
+{% set farmId =
+  farmId
+  ?? craft.app.request.getParam('farmId')
+  ?? craft.app.request.getParam('id')
+  ?? craft.app.request.getSegment(3)
+%}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Group Addons</h2>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="mx-auto max-w-7xl px-4 py-6 mt-10">
+  <div class="mb-4 flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-semibold text-gray-900">Group Addons</h1>
+      <p class="text-sm text-gray-500">Pick a product to create/manage its addon group.</p>
+    </div>
+
+    <!-- Open modal button -->
+    <button type="button"
+            x-data
+            x-on:click="$dispatch('open-create-addon')"
+            class="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-400">
+      {{ inlineSvg('plus', 'w-4 h-4') }}
+      <span>Create Addon Group</span>
+    </button>
+  </div>
+</div>
+
+{# --- Beautiful, information-rich table --- #}
+<div class="mx-auto max-w-7xl px-4 py-6">
+<div class="overflow-x-auto rounded-xl bg-white ring-1 ring-gray-200 shadow-sm">
+  <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+      <tr class="text-gray-700">
+        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Group</th>
+        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Product</th>
+        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">TotalUnit</th>
+        {# <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Active</th> #}
+        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Add-ons</th>
+        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider">Created / Updated</th>
+        <th scope="col" class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider">Actions</th>
+      </tr>
+    </thead>
+
+    <tbody class="divide-y divide-gray-100 bg-white">
+      {% set rows = groupAddons|default([]) %}
+
+      {% if rows|length %}
+        {% for ga in rows %}
+          {# --- Normalize fields from payload --- #}
+          {% set groupId      = ga.id ?? ga.groupId ?? null %}
+          {% set groupName    = ga.group_name ?? ga.groupName ?? '—' %}
+          {% set productId    = ga.productId ??  null %}
+          {% set productTitle = ga.productTitle ?? '—' %}
+          {% set portionLabels = [] %}
+          {% if ga.portion_8 == '1' or ga.portion_8 == 1 %}{% set portionLabels = portionLabels|merge(['1/8']) %}{% endif %}
+          {% if ga.portion_4 == '1' or ga.portion_4 == 1 %}{% set portionLabels = portionLabels|merge(['1/4']) %}{% endif %}
+          {% if ga.portion_2 == '1' or ga.portion_2 == 1 %}{% set portionLabels = portionLabels|merge(['1/2']) %}{% endif %}
+          {% if ga.portion_1 == '1' or ga.portion_1 == 1 %}{% set portionLabels = portionLabels|merge(['Whole']) %}{% endif %}
+          {% set subtitle     = ga.subtitle ?? null %}
+          {% set groupUnit    = ga.group_unit ?? ga.groupUnit ?? ga.unit ?? 1 %}
+          {% set isActive     = ga.active ?? false %}
+          {% set createdAt    = ga.dateCreated ?? null %}
+          {% set updatedAt    = ga.dateUpdated ?? null %}
+
+          {# Add-ons list could be under different keys; prefer `add_ons` like your sample #}
+          {% set addons       = ga.add_ons ??  [] %}
+          {% set addonsCount  = addons|length %}
+          {% set showChips    = addons|slice(0, 3) %}
+
+          <tr class="hover:bg-gray-50">
+            {# Group #}
+            <td class="px-4 py-3 align-top">
+              <div class="flex flex-col gap-1">
+                <div class="font-medium text-gray-900">
+                  {{ groupName }}
+                </div>
+                {% if groupId %}
+                  <div class="text-xs text-gray-500">Group ID: {{ groupId }}</div>
+                {% endif %}
+              </div>
+            </td>
+
+            {# Product (title + slug + ID + subtitle chip) #}
+            <td class="px-4 py-3 align-top">
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-gray-900">{{ productTitle }}</span>
+                  
+                </div>
+                <div class="text-xs text-gray-500 flex items-center gap-3">
+                
+                  {% if productId %}
+                    <span class="inline-flex items-center gap-1">
+                      <span class="text-gray-400">ID:</span>
+                      <span>{{ productId }}</span>
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="inline-flex items-center gap-1">
+                 {% if subtitle %}
+                    <p class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 border border-gray-200">
+              {{ subtitle }}
+              {% if portionLabels|length %}
+                <span class="text-gray-400">•</span>
+                {{ portionLabels|join(', ') }}
+              {% endif %}
+            </p>
+                  {% endif %}
+                </div>
+               
+              </div>
+            </td>
+
+            {# Unit #}
+            <td class="px-4 py-3 align-top">
+              <span class="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-sm text-gray-800 border border-gray-200">
+                {{ groupUnit }}
+              </span>
+            </td>
+
+            {# Active #}
+            {# <td class="px-4 py-3 align-top">
+              {% if isActive %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 border border-green-200">
+                  <span class="h-1.5 w-1.5 rounded-full bg-green-600"></span> Active
+                </span>
+              {% else %}
+                <span class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600 border border-gray-200">
+                  <span class="h-1.5 w-1.5 rounded-full bg-gray-500"></span> Inactive
+                </span>
+              {% endif %}
+            </td> #}
+
+            {# Add-ons preview (chips + count) #}
+            <td class="px-4 py-3 align-top">
+              {% if addonsCount %}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  {% for a in showChips %}
+                  
+                    {% set aTitle = a.productTitle ?? a.title ?? ('Addon ' ~ (a.productAddonId ?? a.id ?? loop.index)) %}
+                   
+                    <span class="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs text-gray-700">
+                      {{ aTitle }} <span class="text-black font-semibold">{{a.unit}}</span>
+                    
+                    </span>
+                  {% endfor %}
+
+                  {% if addonsCount > showChips|length %}
+                    <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 border border-gray-200">
+                      +{{ addonsCount - showChips|length }} more
+                    </span>
+                  {% endif %}
+                </div>
+              {% else %}
+                <span class="text-sm text-gray-500">—</span>
+              {% endif %}
+            </td>
+
+            {# Created / Updated #}
+            <td class="px-4 py-3 align-top">
+              <div class="flex flex-col text-xs text-gray-600">
+                <div>
+                  <span class="text-gray-400">Created:</span>
+                  <time datetime="{{ createdAt }}">{{ createdAt ? createdAt|date('Y-m-d H:i') : '—' }}</time>
+                </div>
+                <div>
+                  <span class="text-gray-400">Updated:</span>
+                  <time datetime="{{ updatedAt }}">{{ updatedAt ? updatedAt|date('Y-m-d H:i') : '—' }}</time>
+                </div>
+              </div>
+            </td>
+
+            {# Actions #}
+           <td class="px-4 py-3 align-top text-right">
+          <div class="inline-flex items-center gap-2">
+            {% if groupId %}
+              <a
+                href="{{ url('v/farms/group-addons-update/' ~ groupId) }}"
+                class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600 transition"
+                title="Create or manage add-ons for this product"
+              >
+                {{ inlineSvg('pencil-square', 'w-4 h-4') }}
+                <span>Manage&nbsp;Add-ons</span>
+              </a>
+            {% endif %}
+          </div>
+        </td>
+          </tr>
+        {% endfor %}
+      {% else %}
+        <tr>
+          <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">
+            No group addons found.
+          </td>
+        </tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+</div>
+
+</div>
+
+<div
+  x-data="productPicker({
+    farmId: {{ farmId|default(0) }},
+    fetchUrl: '{{ url('api/product') ~ '/' ~ farmId }}'
+  })"
+  x-on:open-create-addon.window="open()"
+>
+  <!-- Overlay -->
+  <div x-show="openModal"
+       x-transition.opacity
+       class="fixed inset-0 z-40 bg-black/40"
+       x-cloak
+       @click="close()"></div>
+
+  <!-- Dialog -->
+  <div x-show="openModal"
+       x-trap="openModal"
+       x-transition
+       class="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6"
+       x-cloak>
+    <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl ring-1 ring-black/5">
+      <!-- Header -->
+      <div class="flex items-center justify-between border-b px-5 py-4">
+        <h3 class="text-lg font-semibold text-gray-900">Select a Product</h3>
+        <button class="rounded-md p-2 text-gray-500 hover:bg-gray-100" @click="close()">
+          {{ inlineSvg('x-mark','w-5 h-5') }}
+        </button>
+      </div>
+
+      <!-- Search -->
+      <div class="px-5 py-3 flex items-center gap-3">
+        <div class="relative flex-1">
+          <input x-model.debounce.300ms="q"
+                 @input.debounce.300ms="reload()"
+                 type="search" placeholder="Search farmer products…"
+                 style="padding-left: 30px"
+                 class="w-full rounded-md border-gray-300 pl-9 pr-3 py-2 shadow-sm focus:border-green-600 focus:ring-green-600" />
+          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400">
+            {{ inlineSvg('magnifying-glass','w-5 h-5') }}
+          </span>
+        </div>
+        <button type="button" class="rounded-md border px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                @click="q=''; reload()">Clear</button>
+      </div>
+
+      <!-- Product list -->
+      <div class="px-5 pb-5">
+        <div class="max-h-80 w-full rounded-md border overflow-y-auto">
+          <template x-if="loading && products.length === 0">
+            <div class="p-6 text-center text-gray-500">Loading products…</div>
+          </template>
+
+          <template x-if="!loading && products.length === 0">
+            <div class="p-6 text-center text-gray-500">No products found.</div>
+          </template>
+
+          <ul class="w-full divide-y divide-gray-100" role="list">
+            <template x-for="p in products" :key="p.id">
+              <li class="flex items-center gap-4 px-4 py-3">
+                <img :src="p.imageUrl || ''" alt="" class="h-10 w-10 rounded object-cover bg-gray-100" x-show="p.imageUrl">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between">
+                    <p class="truncate text-sm font-medium text-gray-900" x-text="p.title"></p>
+                    <span class="ml-4 text-xs text-gray-500">ID: <span x-text="p.id"></span></span>
+                  </div>
+                  <p class="truncate text-xs text-gray-500" x-text="p.subtitle || ''"></p>
+                </div>
+
+                <!-- REDIRECT exactly to: /v/farms/{farmId}/group-addons-create/{productId} -->
+                <a
+                  :href="`/v/farms/${farmId}/group-addons-create/${p.id}`"
+                  class="shrink-0 rounded-md border px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  Select Addons
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.data('productPicker', ({ farmId, fetchUrl }) => ({
+    openModal: false,
+    farmId,
+    fetchUrl,
+    q: '',
+    page: 1,
+    nextPage: null,
+    loading: false,
+    products: [],
+
+    open() {
+      this.openModal = true;
+      if (this.products.length === 0) this.reload();
+    },
+    close() {
+      this.openModal = false;
+    },
+
+    async reload() {
+      this.page = 1;
+      this.products = [];
+      this.nextPage = null;
+      await this.load();
+    },
+
+    async load(append = false) {
+      this.loading = true;
+      try {
+        const url = new URL(this.fetchUrl, window.location.origin);
+        url.searchParams.set('page', this.page);
+        if (this.q) url.searchParams.set('q', this.q);
+
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+        const json = await res.json();
+
+        const items = (json.products || [])
+          .filter(p => p.type == null) // keep only type null (as per your original filter)
+          .map(p => ({
+            id: p.id,
+            title: p.title || p.name || `Product ${p.id}`,
+            subtitle: p.subtitle || '',
+            imageUrl: p.imageUrl || p.image || null,
+          }));
+
+        this.products = append ? this.products.concat(items) : items;
+        this.nextPage = json.nextPage || null;
+      } catch (e) {
+        console.error('Load products failed', e);
+      } finally {
+        this.loading = false;
+      }
+    },
+  }));
+});
+</script>
+{% endblock %}
+

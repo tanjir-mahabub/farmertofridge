@@ -1,0 +1,17 @@
+{# Fetch all enabled Top Bar entries #}
+{% set topbars = craft.entries.section('websiteTopBar').all() %}
+
+{% for topbar in topbars %}
+  {% if topbar.topbarText is defined and topbar.topbarText %}
+    {% set bgColor = topbar.topbarColor ?? '#0000FF' %}
+    {% if topbar.topbarUrl %}
+    <a href="{{ topbar.topbarUrl }}" class="block w-full text-center py-2 px-4 text-sm font-bold uppercase text-white hover:opacity-80 transition-opacity" style="background-color: {{ bgColor }};">
+      {{ topbar.topbarText }}
+    </a>
+    {% else %}
+    <div class="w-full text-center py-2 px-4 text-sm font-bold uppercase text-white" style="background-color: {{ bgColor }};">
+      {{ topbar.topbarText }}
+    </div>
+    {% endif %}
+  {% endif %}
+{% endfor %}

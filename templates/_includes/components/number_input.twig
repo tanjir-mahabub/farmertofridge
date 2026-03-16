@@ -1,0 +1,37 @@
+{% set fieldname = fieldname ?? '' %}
+{% set value = value ?? 0 %}
+{% set min = min ?? 'null' %}
+{% set max = max ?? 'null' %}
+
+<div class="" x-data="numberinput({{fieldname}}, {{value}}, {{min}}, {{max}})" {% if xmodel is defined %}x-modelable="nivalue" x-model="{{xmodel}}"{% endif %}>
+  <div class="w-full flex">
+    <input class="!rounded-r-none !w-32" type="text" x-bind:name="fieldname" x-model="nivalue">
+    <button type="button" class="btn-light !rounded-l-none !rounded-r-none px-2" x-on:click="ni_decrease()">
+    {{inlineSvg('minus','h-5')}}
+    </button>
+    <button type="button" class="btn-light !rounded-l-none px-2" x-on:click="ni_increase()">
+    {{inlineSvg('plus','h-5')}}
+    </button>
+  </div>
+</div>
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('numberinput', (_fieldname, _value, _min, _max) => ({
+        fieldname: _fieldname,
+        nivalue: _value,
+        min: _min,
+        max: _max,
+        ni_increase() {
+            this.nivalue++;
+            this.nivalue = Math.min(this.nivalue, this.max);
+        },
+        ni_decrease() {
+            this.nivalue--;
+            this.nivalue = Math.max(this.nivalue, this.min);
+        }
+    }));
+});
+
+{% endjs %}

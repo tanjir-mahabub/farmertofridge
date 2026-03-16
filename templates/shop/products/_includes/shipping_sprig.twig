@@ -1,0 +1,15 @@
+{% if sprig.isInclude %}
+    <div class="w-full max-w-4xl" sprig s-trigger="shippingmethod_query from:window" s-target="#methodresults" s-swap="innerHTML">
+    <input type="hidden" name="suburb" x-bind:value="shippingAddress?.address?.locality ?? ''">
+    <input type="hidden" name="postcode" x-bind:value="shippingAddress?.address?.postalCode ?? ''">
+    <div id="methodresults" class="relative">
+{% endif %}
+    {% if suburb is defined %}
+        {% set product = craft.products.id(_productId).one()  %}
+        {% set shippingMethods = productGetSuburbDeliveryMethods(product, postcode, suburb) %}
+        <div x-init="shippingMethods = {{shippingMethods|json_encode}}; loadingmethods = false;"></div>
+    {% endif %}
+{% if sprig.isInclude %} 
+    </div>
+    </div>
+{% endif %}

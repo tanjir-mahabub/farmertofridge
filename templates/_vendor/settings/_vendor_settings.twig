@@ -1,0 +1,61 @@
+{% include "_includes/components/asset_selector.twig" %}
+
+<div class="absolute flex flex-col w-full h-full overflow-auto text-center justify-center text-xl">
+
+{% if currentUser.admin %}
+
+  Please login as a vendor to view vendor settings.
+
+{% else %}
+
+<form method="post" accept-charset="UTF-8">
+	{{ csrfInput() }}
+	{{ actionInput('hacmod/vendor/save') }}
+	{{ hiddenInput('id', vendor.id) }}
+
+	<div class="mb-4 flex justify-between sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+		<button type="submit" class="btn-green">Save</button>
+	</div>
+
+	<div class="p-4">
+		<div class="mb-4 w-full">
+			<span class="field-label">Vendor Name{{fieldInstructions('hacVerified',vendor)}}</span>
+			<input type="text" class="max-w-sm" name="title" value="{{vendor.title}}">
+		</div>
+
+		<h2 class="font-semibold">ID Verification</h2>
+
+		{% include '_includes/components/contact_details_input.twig' with {
+    		field: vendor.contactDetails,
+		} %}
+
+		<div class="md:flex">
+			<div class="flex flex-col my-4 md:mr-4">
+				<span class="field-label">ID Document Type</span>
+				<select class=" max-w-sm" name="fields[idDocumentType][]">
+					{% for option in getfield('idDocumentType').options %}
+						<option value="{{option.value}}" {{option.value == (vendor.idDocumentType.value ?? 0) ? 'selected' : ''}}>{{option.label}}</option>
+					{% endfor %}
+				</select>
+			</div>
+			<div class="my-4 w-full max-w-sm">
+				<span class="field-label">ID Document Number</span>
+				<input type="text" class="" name="fields[idDocumentNumber]" value="{{vendor.idDocumentNumber}}">
+			</div>
+		</div>
+
+		<div class="md:flex">
+			<div class="my-4 w-full max-w-sm">
+				<span class="field-label">WooCommerce Vendor ID</span>
+				<input type="text" class="" name="fields[id]" value="{{vendor.id}}">
+			</div>
+		</div>
+
+
+	</div>
+
+</form>
+
+{% endif %}
+
+</div>

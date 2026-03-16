@@ -1,0 +1,399 @@
+{% import "_vendor/dashboard/_dashboard_macros.twig" as DASH %}
+
+<div class="p-2 sm:p-4 bg-gray-100 w-full h-full overflow-y-auto">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    
+    {% set cell_item_class = "text-black text-md border-b first:border-t border-gray-400 px-2 py-2 flex justify-between items-center" %}
+{{ DASH.cell_start() }}
+  {{ DASH.heading(inlineSvg('chart','h-8 mr-2 text-green-700') ~ 'Monthly Sales (Delivered)') }}
+  <div>
+    {% set table    = craft.app.db.tablePrefix ~ 'hc_wc_orderlists' %}
+    {% set vendorId = vendor.wc_vendor_id %}
+
+    {# Last 12 months revenue for this vendor, status = Delivered #}
+    {% set sql %}
+      SELECT
+        DATE_FORMAT(order_date, '%Y-%m-01') AS month_start,
+        DATE_FORMAT(order_date, '%b %Y')    AS label,
+        COUNT(*)                             AS orders,
+        SUM(CAST(REPLACE(order_total_amount, ',', '') AS DECIMAL(12,2))) AS revenue
+      FROM {{ table }}
+      WHERE vendor_id = :vendorId
+        AND order_status = 'Delivered'
+        AND order_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+        AND farm_id IS NOT NULL
+      GROUP BY month_start
+      ORDER BY month_start DESC
+    {% endset %}
+
+    {% set rows = craft.app.db.createCommand(sql, { vendorId: vendorId }).queryAll() %}
+
+    {% if rows is empty %}
+      <div class="alert-blue w-full flex-col">
+        <span>No delivered orders in the last 12 months.</span>
+      </div>
+    {% else %}
+      {# Totals #}
+      {% set totalRevenue = rows|reduce((c, r) => c + (r.revenue ?? 0), 0) %}
+      <div class="mb-2 text-sm text-gray-700">
+        <strong>Total (12 mo):</strong> ${{ totalRevenue|number_format(2, '.', ',') }}
+      </div>
+
+      {# Chart container #}
+      <div id="salesChart{{ vendorId }}" class="w-full" style="height:320px;"></div>
+
+      <script>
+      (function() {
+        var data = {{ rows|json_encode|raw }};
+        // Put oldest first for nicer left-to-right timeline
+        data = data.slice().reverse();
+
+        var categories = data.map(function(r){ return r.label; });
+        var revenue    = data.map(function(r){ return parseFloat(r.revenue || 0); });
+        var orders     = data.map(function(r){ return parseInt(r.orders || 0, 10); });
+
+        function ready(fn){
+          if (document.readyState !== 'loading') fn();
+          else document.addEventListener('DOMContentLoaded', fn);
+        }
+
+        function renderChart(){
+          if (!window.ApexCharts) {
+            var s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/apexcharts';
+            s.onload = renderChart;
+            document.head.appendChild(s);
+            return;
+          }
+
+          var el = document.querySelector('#salesChart{{ vendorId }}');
+          if (!el) return;
+
+          var chart = new ApexCharts(el, {
+            chart: { type: 'line', height: 320, toolbar: { show: false } },
+            series: [
+              { name: 'Revenue', type: 'column', data: revenue },
+              { name: 'Orders',  type: 'line',   data: orders  }
+            ],
+            xaxis: { categories: categories },
+            yaxis: [
+              {
+                title: { text: 'Revenue ($)' },
+                labels: { formatter: function(v){ return '$' + Number(v).toLocaleString(); } }
+              },
+              {
+                opposite: true,
+                title: { text: 'Orders' },
+                labels: { formatter: function(v){ return Number(v).toLocaleString(); } }
+              }
+            ],
+            dataLabels: { enabled: false },
+            stroke: { width: [0, 3] },
+            plotOptions: { bar: { columnWidth: '50%', borderRadius: 4 } },
+            grid: { strokeDashArray: 4 },
+            tooltip: {
+              shared: true,
+              y: [
+                { formatter: function(v){ return '$' + Number(v).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); } },
+                { formatter: function(v){ return Number(v).toLocaleString(); } }
+              ]
+            },
+            legend: { position: 'top' }
+          });
+
+          chart.render();
+        }
+
+        ready(renderChart);
+      })();
+      </script>
+
+      {# (Optional) keep the monthly list under the chart #}
+      {{ DASH.list(
+        rows|map(r =>
+          DASH.business_list_item(
+            r.label ~ ' — ' ~ r.orders ~ ' orders · $' ~ (r.revenue|number_format(2, '.', ',')),
+            null
+          )
+        )
+      ) }}
+    {% endif %}
+  </div>
+{{ DASH.cell_end() }}
+
+{{ DASH.cell_start() }}
+  {{ DASH.heading(inlineSvg('farm','h-8 mr-2 text-green-700') ~ 'Open Tickets') }}
+  <div>
+    {# 1) Farm IDs for this vendor #}
+    {% set farmEntries = craft.entries()
+      .section('businesses')
+      .type('farm')
+      .status(null)
+      .vendorId(vendor.id ?? -1)
+      .ids() %}
+
+    {% if farmEntries is empty %}
+      <div class="alert-blue w-full flex-col">
+        <span>No farms found for your account.</span>
+      </div>
+    {% else %}
+      {# Build db table name safely (avoid {{%table}} in Twig strings) #}
+      {% set table = craft.app.db.tablePrefix ~ 'hc_wc_orderlists' %}
+
+      {# 2) Orderlist rows for those farms (latest status per order_number) #}
+      {% set rowsSql %}
+        SELECT t.order_number,
+               MAX(t.farm_id)    AS farm_id,
+               MAX(t.order_date)  AS last_date,
+               SUBSTRING_INDEX(
+                 GROUP_CONCAT(COALESCE(t.ticket_status,'') ORDER BY t.order_date DESC SEPARATOR '||'),
+                 '||', 1
+               ) AS ticket_status
+        FROM `{{ table }}` t
+        WHERE t.farm_id IN ({{ farmEntries|join(',') }})
+        GROUP BY t.order_number
+        ORDER BY last_date DESC, t.order_number DESC
+      {% endset %}
+      {% set orderRows = craft.app.db.createCommand(rowsSql).queryAll() %}
+
+      {# Build quick lookups #}
+      {% set orderNumbers     = orderRows|map(r => r.order_number)|filter(n => n)|unique %}
+      {% set statusByOrderNum = {} %}
+      {% set farmIdByOrderNum = {} %}
+      {% for r in orderRows %}
+        {% set statusByOrderNum = statusByOrderNum|merge({ (r.order_number): (r.ticket_status ?? null) }) %}
+        {% set farmIdByOrderNum = farmIdByOrderNum|merge({ (r.order_number): (r.farm_id ?? null) }) %}
+      {% endfor %}
+
+      {# 3) Fetch tickets #}
+      {% set tickets = craft.entries()
+        .section('ticket')
+        .status(null)
+        .site('*')
+        .orderBy('postDate DESC')
+        .all() %}
+
+      {# 4) Derive open tickets matched to known order numbers #}
+      {% set openTickets = [] %}
+      {% for t in tickets %}
+        {# Prefer field value #}
+        {% set num = t.orderNumber is defined and t.orderNumber ? t.orderNumber|trim : null %}
+
+        {# Otherwise, grab the first known order number appearing in the title (no break needed) #}
+        {% if not num %}
+          {% set match = (orderNumbers|filter(on => on in t.title)|first) %}
+          {% set num = match ? match : num %}
+        {% endif %}
+
+        {% if num and (num in orderNumbers) %}
+          {% set st = statusByOrderNum[num] ?? null %}
+          {% set stLower = st ? st|lower : '' %}
+          {# consider "open" if status not closed/resolved (or null/empty) #}
+          {% if stLower is empty or (stLower not in ['closed','resolved']) %}
+            {% set resolvedFarmId = farmIdByOrderNum[num]|default(null) %}
+            {% if not resolvedFarmId %}
+              {% set resolvedFarmId = farmEntries|first %}
+            {% endif %}
+            {% set openTickets = openTickets|merge([{
+              ticket: t,
+              orderNumber: num,
+              status: st,
+              farmId: resolvedFarmId
+            }]) %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+
+      {% if openTickets is empty %}
+        <div class="alert-blue w-full flex-col">
+          <span>No open tickets found.</span>
+        </div>
+      {% else %}
+        {{ DASH.list(
+          openTickets|map(it =>
+            DASH.business_list_item(
+              it.ticket.title ~ (it.orderNumber ? ' — #' ~ it.orderNumber : '') ~ (it.status ? ' · ' ~ it.status : ''),
+              it.farmId
+                ? siteUrl('v/farms/' ~ it.farmId ~ '/ticket-details', { id: it.ticket.id })
+                : siteUrl('v/ticket-details', { id: it.ticket.id })
+            )
+          )
+        ) }}
+        {# <div class="w-full text-center">
+          <a class="btn-green mt-2" href="{{ siteUrl('v/tickets') }}">
+            {{ inlineSvg('plus','h-5 mr-2') }}View All Tickets
+          </a>
+        </div> #}
+      {% endif %}
+    {% endif %}
+  </div>
+{{ DASH.cell_end() }}
+
+{{ DASH.cell_start() }}
+  {{ DASH.heading(inlineSvg('truck','h-8 mr-2 text-green-700') ~ 'Unallocated Orders') }}
+  <div>
+    {% set getAllCustomerOrder = craft.app.craftController.getAllCustomerOrders(vendor.wc_vendor_id) %}
+
+    {# Filter only unallocated (no ticket), sort newest first, limit 5 #}
+    {% set unallocatedOrders = getAllCustomerOrder
+        |filter(o => o.isticket != '1')
+        |sort((a, b) => b.order_date <=> a.order_date)
+        |slice(0, 5)
+    %}
+
+    {% if unallocatedOrders is empty %}
+      <div class="alert-blue w-full flex-col">
+        <span>No unallocated orders found.</span>
+      </div>
+    {% else %}
+      {{ DASH.list(
+        unallocatedOrders|map(o =>
+          DASH.business_list_item(
+            o.billing_first_name ?? o.shipping_first_name ~ ' ' ~ o.billing_last_name ~ ' — #' ~ o.order_number ~ ' · $' ~ o.order_total_amount,
+            siteUrl('v/orders/new/ticket/' ~ o.id)
+          )
+        )
+      ) }}
+      <div class="w-full text-center">
+        <a class="btn-green mt-2" href="{{ siteUrl('v/orders/my-run') }}">
+          {{ inlineSvg('plus','h-5 mr-2') }}View All Orders
+        </a>
+      </div>
+    {% endif %}
+  </div>
+{{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+        {{ DASH.heading(inlineSvg('farm','h-8 mr-2 text-green-700') ~ 'Your Farms') }}
+        <div>
+        {% set v_farms = craft.entries().section('businesses').type('farm').status(null).vendorId(vendor.id ?? -1).all() %}
+        {% if v_farms|length == 0 %}
+          <div class="alert-blue w-full flex-col">
+            <span>You have not created any farms, click the button below to add one.</span>
+          </div>
+        {% else %}
+          {{ DASH.list(v_farms|map(_f => 
+            DASH.business_list_item(_f.title, siteUrl('v/farms/' ~ _f.id)))) 
+          }}
+        {% endif %}
+        <div class="w-full text-center"><a class="btn-green mt-2" href="{{siteUrl('v/farms/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Add New Farm</a></div>
+        </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('butcher','h-8 mr-2 text-red-700') ~ 'Your Butchers') }}
+      <div>
+      {% set v_butchers = craft.entries().section('businesses').type('butcher').status(null).vendorId(vendor.id ?? -1).all() %}
+      {% if v_butchers|length == 0 %}
+        <div class="alert-blue w-full flex-col">
+          <span>You have not created any butchers, click the button below to add one.</span>
+        </div>
+      {% else %}
+        {{ DASH.list(v_butchers|map(_b => 
+          DASH.business_list_item(_b.title, siteUrl('v/butchers/' ~ _b.id)))) 
+        }}
+      {% endif %}
+      <div class="w-full text-center"><a class="btn-green mt-2" href="{{siteUrl('v/butchers/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Add New Butcher</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+{{ DASH.cell_start() }}
+  {{ DASH.heading(inlineSvg('truck','h-8 mr-2 text-gray-700') ~ 'Shipping Methods') }}
+  <div>
+    {% set v_shippingmethods = craft.entries()
+      .section('shippingMethods')
+      .status(null)
+      .vendorId(vendor.id ?? -1)
+      .all()
+    %}
+
+    {% if v_shippingmethods|length == 0 %}
+      <div class="alert-blue w-full flex-col">
+        <span>You have not created any shipping methods, click the button below to add one.</span>
+      </div>
+    {% else %}
+
+      {# we'll build a list of row html snippets #}
+      {% set rows = [] %}
+
+      {% for _sm in v_shippingmethods %}
+
+        {% if 'Becool Integration' in _sm.title %}
+          {# custom row WITHOUT the View button #}
+          {% set row_html %}
+            <div class="flex items-center justify-between w-full">
+              <span class="text-sm text-gray-900">{{ _sm.title }}</span>
+              {# intentionally no button here #}
+            </div>
+          {% endset %}
+        {% else %}
+          {# normal row WITH button by using the macro #}
+          {% set row_html = DASH.business_list_item(
+            _sm.title,
+            siteUrl('v/shipping/methods/' ~ _sm.id)
+          ) %}
+        {% endif %}
+
+        {% set rows = rows|merge([row_html]) %}
+      {% endfor %}
+
+      {{ DASH.list(rows) }}
+
+    {% endif %}
+
+    <div class="w-full text-center">
+      <a class="btn-green mt-2 inline-flex items-center" href="{{ siteUrl('v/shipping/methods/new') }}">
+        {{ inlineSvg('plus','h-5 mr-2') }}Add New Shipping Method
+      </a>
+    </div>
+  </div>
+{{ DASH.cell_end() }}
+
+
+    {% macro product_list_heading(p) %}
+        <div>
+        <span>{{p.title}}</span>
+        <span class="text-xs block font-normal">{{p.type.name}} : {{(p.productOwner == "farm" ? p.farmId.one() : p.butcherId.one()).title ?? ''}}</span>
+        </div>
+    {% endmacro %}
+
+    {% macro product_list_url(p) %}
+        {{ siteUrl('v/products/' ~ p.id) }}
+    {% endmacro %}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('shopping-bag','h-8 mr-2 text-gray-700') ~ 'Products') }}
+      <div>
+      {% set v_products = craft.products.vendorId(vendor.id ?? -1).status(null).orderBy('id desc').all() %}
+      {% if v_products|length == 0 %}
+        <div class="alert-blue w-full flex-col">
+          <span>You have not created any products, click the button below to add one.</span>
+        </div>
+      {% else %}
+        {{ DASH.list(v_products|map(_p => 
+          DASH.business_list_item(_self.product_list_heading(_p),_self.product_list_url(_p)) 
+        ))}}
+      {% endif %}
+      
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('list-bullet','h-8 mr-2 text-gray-700') ~ 'Sales &amp; Order Runs') }}
+      <div>
+        <div class="alert-blue w-full flex-col">
+          <span>Coming soon.</span>
+        </div>      
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('gift','h-8 mr-2 text-gray-700') ~ 'Advertise &amp; Promotion') }}
+      <div>
+        <div class="alert-blue w-full flex-col">
+          <span>Coming soon.</span>
+        </div>      
+      </div>
+    {{ DASH.cell_end() }}
+</div>
+</div>

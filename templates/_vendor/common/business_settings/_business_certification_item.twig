@@ -1,0 +1,33 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+
+    <div class="grow mr-2">
+    <div class="flex flex-col my-4" x-data="{cert_type: '{{matrix_item.certificationType[0].id ?? -1}}'}">
+        <span class="field-label">Certification Type</span>
+        <select class="max-w-sm" x-bind:name="matrix_item_field+'[fields][certificationType][]'" x-model="cert_type">
+                <option value="" {{((matrix_item.certificationType[0].id ?? false) == true) ? 'selected' : ''}}>Select a Certification</option>
+            {% for cert in certs %}
+                <option value="{{cert.id}}" {{cert.id == (matrix_item.certificationType[0].id ?? 0) ? 'selected' : ''}}>{{cert.title}}</option>
+            {% endfor %}
+        </select>
+        <span class="text-xs mt-2" x-text="(_.findWhere(certs,{id: cert_type}) ?? {}).shortDescription ?? 'none'"></span>
+    </div>
+    <div class="mb-3">
+        <span class="field-label">Certification Number</span>
+        <input type="text" x-bind:name="matrix_item_field+'[fields][certificationNumber]'" class="" placeholder="Enter Number" value="{{ matrix_item.certificationNumber ?? '' }}" />
+    </div>          
+    </div>
+
+    <div class="flex flex-col mb-4">
+        <span class="field-label">Certification Document</span>
+
+        {% include "_includes/components/file_input.twig" with {
+            'fieldname' : "matrix_item_field+'[fields][certificationDocument]'",
+            'accepted_types' : ['image'],
+            'allow_existing' : true,
+            'volumes': ['images'],
+            'files': matrix_item.certificationDocument.all() ?? []
+        }%}
+    </div>
+{% endblock %}

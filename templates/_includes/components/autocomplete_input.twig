@@ -1,0 +1,107 @@
+{# ---- Defaults ---- #}
+{% set placeholder = placeholder is defined ? placeholder : 'Search...' %}
+{% set value       = value is defined ? value : '' %}
+{% set showIcon    = showIcon is defined ? showIcon : true %}
+{% set iconName    = iconName is defined ? iconName : 'magnifying-glass' %}
+{% set darkTheme   = darkTheme is defined ? darkTheme : false %}
+{% set minChars    = minChars is defined ? minChars : 2 %}
+{% set maxItems    = maxItems is defined ? maxItems : 8 %}
+{% set autoFirst   = autoFirst is defined ? autoFirst : true %}
+{% set container   = container is defined ? container : true %}
+{% set id          = id is defined ? id : fieldname %}
+
+{% set inputClass  = 'w-full ' ~ (container and showIcon ? 'pl-10 ' : '') ~ (class is defined ? class : '') %}
+
+{# ---- Render ---- #}
+{% if container %}
+  <div class="w-full autocomplete-container"
+       x-data="{searchValue: '{{ value }}'}"
+       {% if xmodel is defined %}x-effect="{{ xmodel }} = searchValue;"{% endif %}>
+    
+    {% if label is defined %}
+      <label for="{{ id }}" class="field-label {{ labelClass is defined ? labelClass : '' }}">{{ label }}</label>
+    {% endif %}
+
+    <div class="relative w-full">
+      <input
+        type="text"
+        id="{{ id }}"
+        name="{{ fieldname }}"
+        value="{{ value }}"
+        placeholder="{{ placeholder }}"
+        class="{{ inputClass }}"
+        x-model="searchValue"
+        data-autocomplete
+        autocomplete="off"
+        {% if required is defined and required %}required{% endif %}
+        {% if xref is defined %}x-ref="{{ xref }}"{% endif %}
+      />
+      {% if showIcon %}
+        <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+          {{ inlineSvg(iconName, 'h-5 w-5 ' ~ (iconClass is defined ? iconClass : 'text-gray-400')) }}
+        </div>
+      {% endif %}
+    </div>
+
+    {% if description is defined %}
+      <p class="text-sm mt-1 {{ descriptionClass is defined ? descriptionClass : 'text-gray-500' }}">{{ description }}</p>
+    {% endif %}
+  </div>
+{% else %}
+  {# Container == false: just the input, no wrapper, no styles #}
+  <input
+    type="text"
+    id="{{ id }}"
+    name="{{ fieldname }}"
+    value="{{ value }}"
+    placeholder="{{ placeholder }}"
+    class="mb-[5px] {{ inputClass }}"
+    x-data="{searchValue: '{{ value }}'}"
+    x-model="searchValue"
+    {% if xmodel is defined %}x-effect="{{ xmodel }} = searchValue;"{% endif %}
+    data-autocomplete
+    autocomplete="off"
+    {% if required is defined and required %}required{% endif %}
+    {% if xref is defined %}x-ref="{{ xref }}"{% endif %}
+  />
+{% endif %}
+
+{# ---- Awesomplete hookup ---- #}
+{% if dataList is defined %}
+{% js %}
+document.addEventListener('DOMContentLoaded', function() {
+  const input = document.querySelector('#{{ id|e('js') }}') || document.querySelector('input[name="{{ fieldname|e('js') }}"]');
+  if (input && window.Awesomplete) {
+  
+    // Inject styles only when container=true
+    const style = document.createElement('style');
+    style.textContent = `
+      .awesomplete { width: 100% !important; display:block; }
+      .awesomplete > ul {
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0, {{ darkTheme ? '0.3' : '0.15' }});
+        margin-top: 4px !important; padding: 8px 0; border: none;
+        background-color: {{ darkTheme ? '#1F2937' : 'white' }};
+        color: {{ darkTheme ? '#E5E7EB' : '#1F2937' }}; z-index: 100;
+      }
+      .awesomplete > ul > li { text-align:left; padding:10px 16px; transition: background-color .2s ease; }
+      .awesomplete > ul > li:hover { background-color: {{ darkTheme ? '#374151' : '#f3f9f3' }}; }
+      .awesomplete > ul > li[aria-selected="true"] { background-color: {{ darkTheme ? '#065F46' : '#e7f4e7' }}; color: {{ darkTheme ? 'white' : '#2b6c2b' }}; }
+      .awesomplete mark { background-color: transparent; color: {{ darkTheme ? '#10B981' : '#16a34a' }}; font-weight: bold; }
+    `;
+    document.head.appendChild(style);
+ 
+
+    new Awesomplete(input, {
+      list: {{ dataList|json_encode|raw }},
+      minChars: {{ minChars }},
+      maxItems: {{ maxItems }},
+      autoFirst: {{ autoFirst ? 'true' : 'false' }},
+      filter: (text, q) => Awesomplete.FILTER_CONTAINS(text, q.match(/[^,]*$/)[0]),
+      item:   (text, q) => Awesomplete.ITEM(text, q.match(/[^,]*$/)[0]),
+      replace: function(text){ this.input.value = text; }
+    });
+  }
+});
+{% endjs %}
+{% endif %}

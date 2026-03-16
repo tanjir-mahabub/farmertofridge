@@ -1,0 +1,170 @@
+{% extends 'login/_layout.twig' %}
+
+{% if currentUser %}
+    {% redirect "/" %}
+{% endif %}
+
+{% set page_title = "Vendor Registration" %}
+
+{% macro errorList(errors) %}
+  {% if errors %}
+    <div class="p-3 mt-2 text-sm text-red-800 border border-red-300 rounded-lg bg-red-50">
+        {{ errors|join(', ') }}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+    <h1 class="text-xl text-center font-bold leading-tight tracking-tight text-gray-900 md:text-2xl">
+        Register as a Vendor
+    </h1>
+    <p class="mb-6 text-sm text-center text-gray-600">For farms, butchers, stores, and couriers</p>
+    
+    <form class="space-y-6" method="post" accept-charset="UTF-8">
+        {{ csrfInput() }}
+        {{ actionInput('users/save-user') }}
+        {{ redirectInput('login/register/success') }}
+        <input type="hidden" name="grp" value="vendors">
+
+        {% set user = user ?? null %}
+
+        <div class="space-y-1.5">
+            <label for="fullName" class="block text-sm font-medium text-gray-900">Full name</label>
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                    {{inlineSvg('user','h-5 w-5 text-gray-500')}}
+                </div>
+                <input type="text" name="fullName" value="" 
+                    class="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-blue-600 focus:border-blue-600 block w-full pl-10 p-2.5"
+                    autocomplete="name" id="fullName" placeholder="John Smith" required>
+            </div>
+            <p class="mt-1 text-xs text-gray-500">Enter your first and last name</p>
+            {{ user ? _self.errorList(user.getErrors('fullName')) }}
+        </div>
+
+        <div class="space-y-1.5">
+            <label for="businessName" class="block text-sm font-medium text-gray-900">Business Name</label>
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                    {{inlineSvg('building-storefront','h-5 w-5 text-gray-500')}}
+                </div>
+                <input type="text" name="businessName" value="" 
+                    class="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-blue-600 focus:border-blue-600 block w-full pl-10 p-2.5"
+                    autocomplete="organization" id="businessName" placeholder="Your Farm or Business" required>
+            </div>
+            {{ user ? _self.errorList(user.getErrors('businessName')) }}
+        </div>
+
+        <div class="space-y-1.5">
+            <label for="email" class="block text-sm font-medium text-gray-900">Email address</label>
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                    {{inlineSvg('envelope','h-5 w-5 text-gray-500')}}
+                </div>
+                <input type="email" name="email" value="" 
+                    class="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-blue-600 focus:border-blue-600 block w-full pl-10 p-2.5"
+                    autocomplete="email" id="email" placeholder="name@company.com" required>
+            </div>
+            {{ user ? _self.errorList(user.getErrors('email')) }}
+        </div>
+        
+            <div class="space-y-1.5">
+    <label for="password" class="block text-sm font-medium text-gray-900">Password</label>
+    <div class="relative">
+        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+            {{ inlineSvg('lock-closed','h-5 w-5 text-gray-500') }}
+        </div>
+        <input type="password" name="password" id="password" 
+            class="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-blue-600 focus:border-blue-600 block w-full pl-10 p-2.5" 
+            placeholder="••••••••" required>
+
+        <!-- Toggle eye button -->
+        <button type="button" id="togglePassword" class="absolute inset-y-0 right-0 flex items-center pr-3 cursor-pointer">
+           <span class="toggle-show">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                stroke-width="1.5" stroke="currentColor" class="size-6">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.362 4.5 12 4.5c4.638 0 8.577 3.01 9.964 7.183.07.207.07.432 0 .639C20.577 16.49 16.638 19.5 12 19.5c-4.638 0-8.577-3.01-9.964-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            </span>
+
+            <!-- Eye closed icon -->
+            <span class="toggle-hide hidden">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                stroke-width="1.5" stroke="currentColor" class="size-6">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 01-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+            </svg>
+            </span>
+        </button>
+    </div>
+</div>
+
+        <div class="pt-2">
+            <button type="submit" class="w-full text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center transition-colors duration-200">
+                Create Vendor Account
+            </button>
+        </div>
+        
+        <div class="text-center">
+            <a href="{{siteUrl('login')}}" class="inline-flex items-center text-sm font-medium text-blue-600 hover:underline">
+                <span class="mr-2">{{inlineSvg('arrow-left','h-4 w-4')}}</span>
+                Back to Login
+            </a>
+        </div>
+    </form>
+
+ <script>
+        // Toggle password visibility
+     document.getElementById('togglePassword').addEventListener('click', function () {
+    const passwordField = document.getElementById('password');
+    const showIcon = this.querySelector('.toggle-show');
+    const hideIcon = this.querySelector('.toggle-hide');
+
+    // Toggle input type
+    if (passwordField.type === 'password') {
+        passwordField.type = 'text';
+        showIcon.classList.add('hidden');
+        hideIcon.classList.remove('hidden');
+    } else {
+        passwordField.type = 'password';
+        showIcon.classList.remove('hidden');
+        hideIcon.classList.add('hidden');
+    }
+});
+        // Password strength meter
+        document.getElementById('password').addEventListener('input', function() {
+            var password = this.value;
+            var strength = 0;
+            var strengthBar = document.getElementById('password-strength');
+            var strengthText = document.getElementById('password-strength-text');
+            
+            if (password.length >= 8) strength += 25;
+            if (password.match(/[a-z]+/)) strength += 25;
+            if (password.match(/[A-Z]+/)) strength += 25;
+            if (password.match(/[0-9]+/) || password.match(/[^a-zA-Z0-9]+/)) strength += 25;
+            
+            strengthBar.style.width = strength + '%';
+            
+            if (strength <= 25) {
+                strengthBar.className = 'h-full bg-red-500 transition-all duration-300';
+                strengthText.textContent = 'Password strength: Weak';
+                strengthText.className = 'mt-1 text-xs text-red-500';
+            } else if (strength <= 50) {
+                strengthBar.className = 'h-full bg-orange-500 transition-all duration-300';
+                strengthText.textContent = 'Password strength: Fair';
+                strengthText.className = 'mt-1 text-xs text-orange-500';
+            } else if (strength <= 75) {
+                strengthBar.className = 'h-full bg-yellow-500 transition-all duration-300';
+                strengthText.textContent = 'Password strength: Good';
+                strengthText.className = 'mt-1 text-xs text-yellow-700';
+            } else {
+                strengthBar.className = 'h-full bg-green-500 transition-all duration-300';
+                strengthText.textContent = 'Password strength: Strong';
+                strengthText.className = 'mt-1 text-xs text-green-600';
+            }
+        });
+    </script>
+{% endblock %}

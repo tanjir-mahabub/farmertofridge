@@ -1,0 +1,535 @@
+<!-- Template: {{ _self }}.twig -->
+
+{% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+{% set cart = cart is defined ? cart : craft.commerce.carts.cart %}
+{# {{dump(cart)}} #}
+
+{# If cart is empty, try to get it from all carts for current user #}
+{% if cart is empty or (cart.lineItems is defined and cart.lineItems is empty) %}
+  {% set currentUser = currentUser ?? craft.app.user.identity %}
+  {% if currentUser %}
+    {% set userCarts = craft.orders()
+      .customer(currentUser)
+      .isCompleted(false)
+      .all() %}
+    {% if userCarts|length > 0 %}
+      {% set cart = userCarts[0] %}
+    {% endif %}
+  {% endif %}
+{% endif %}
+
+{# ---------- FARM IDS FROM CART PRODUCTS ---------- #}
+{% set farmIds = [] %}
+
+{% if cart and cart.lineItems is defined and cart.lineItems|length %}
+  {% for item in cart.lineItems %}
+    {% set product = item.purchasable.product ?? null %}
+    {% if product and product.farmId is defined %}
+      {% set farm = product.farmId.one() %}
+      {% if farm %}
+        {% set farmIds = farmIds|merge([farm.id]) %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
+{# Remove duplicates #}
+{% set farmIds = farmIds|unique %}
+
+{# ---------- COUPON QUERY FILTERED BY FARM ---------- #}
+{% set now = 'now'|date('Y-m-d H:i:s') %}
+
+{% if farmIds|length %}
+  {% set farmIdSql = farmIds|join(',') %}
+
+  {% set sql = "
+    SELECT *
+    FROM {{%coupon}}
+    WHERE isActive = 1
+      AND (validFrom IS NULL OR validFrom <= :now)
+      AND (validTo   IS NULL OR validTo   >= :now)
+      AND (farmId IS NULL OR farmId IN (" ~ farmIdSql ~ "))
+  " %}
+{% else %}
+  {# No farm in cart → only global coupons #}
+  {% set sql = "
+    SELECT *
+    FROM {{%coupon}}
+    WHERE isActive = 1
+      AND (validFrom IS NULL OR validFrom <= :now)
+      AND (validTo   IS NULL OR validTo   >= :now)
+      AND farmId IS NULL
+  " %}
+{% endif %}
+
+{% set coupons = craft.app.db
+  .createCommand(sql, { now: now })
+  .queryAll()
+%}
+{% set showShippingAddress = showShippingAddress ?? false %}
+{% set showShippingMethod = showShippingMethod ?? false %}
+
+{% set showPaymentFee = showPaymentFee
+  ?? (
+    craft.app.request.getSegment(1) == 'shop'
+    and craft.app.request.getSegment(2) == 'checkout'
+    and craft.app.request.getSegment(3) == 'payment-method'
+  )
+%}
+
+{# Get shipping type from line items #}
+{% set shippingType = '' %}
+{% if cart.lineItems is defined and cart.lineItems|length > 0 %}
+  {% set break = false %}
+  {% for item in cart.lineItems %}
+    {% if not break and item.options.shippingType is defined %}
+      {% set shippingType = item.options.shippingType %}
+      {% set break = true %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
+{% set shippingMethod = cart.orderShippingMethod ? cart.orderShippingMethod.one() : null %}
+
+<section aria-labelledby="order-summary-title" class="rounded-2xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+  <!-- Header -->
+  <div class="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-green-50 to-emerald-50 border-b border-gray-200">
+    <h2 id="order-summary-title" class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+      {{ inlineSvg('receipt-percent','h-5 w-5 text-green-600') }}
+      {{ 'Order Review'|t }}
+    </h2>
+    {% if cart.lineItems is defined and cart.lineItems|length %}
+      <span class="text-sm text-gray-600">
+        {{ cart.lineItems|length }} {{ 'item'|t }}{{ cart.lineItems|length > 1 ? 's' }}
+      </span>
+    {% endif %}
+  </div>
+
+  <div class="p-5 space-y-6">
+    <!-- Line items -->
+    <div>
+      <div class="text-sm font-medium text-gray-800 mb-2">{{ 'Items in your cart'|t }}</div>
+
+      {% if cart.lineItems is defined and cart.lineItems|length %}
+        <div class="border-separate [border-spacing:0_10px]">
+          {% for item in cart.lineItems %}
+            {# ---- Add-ons calculation ---- #}
+            {% set unitAddonsSubtotal = 0 %}
+            {% if item.options.addons is defined and item.options.addons|length %}
+              {% for ao in item.options.addons %}
+                {% set unitAddonsSubtotal = unitAddonsSubtotal + ((ao.price ?? 0)|float * (ao.qty ?? 0)|integer) %}
+              {% endfor %}
+            {% endif %}
+            {% set lineAddonsTotal = unitAddonsSubtotal * (item.qty|integer) %}
+
+            <!-- Row card -->
+            <div class="bg-white ring-1 ring-gray-200 rounded-xl px-4 py-3">
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="font-medium text-gray-900 truncate">
+                    {{ item.purchasable.description }}
+                  </div>
+
+                  <div class="mt-1 text-xs text-gray-600">
+                    {{ item.qty }} × {{ item.price|commerceCurrency(cart.currency) }}
+                  </div>
+
+                  {% if item.options is defined and item.options.lineNote is defined and item.options.lineNote %}
+                    <div class="mt-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded px-2 py-1">
+                      {{ item.options.lineNote }}
+                    </div>
+                  {% endif %}
+
+                  {% if item.options.addons is defined and item.options.addons|length %}
+                    <div class="mt-3">
+                      <div class="text-xs font-medium text-gray-800 mb-1">{{ 'Add-ons'|t }}</div>
+                      <div class="space-y-1">
+                        {% for ao in item.options.addons %}
+                          {% set addonProduct = getProductById(ao.id) %}
+                          {% set unitPrice = (ao.price ?? 0)|float %}
+                          {% set aQty      = (ao.qty ?? 0)|integer %}
+                          {% set aLine     = unitPrice * aQty %}
+                          <div class="flex justify-between text-xs text-gray-700">
+                            <span class="truncate">• {{ addonProduct ? addonProduct.title : ('#' ~ ao.id) }} × {{ aQty }}</span>
+                            <span class="text-gray-900">{{ aLine|commerceCurrency(cart.currency) }}</span>
+                          </div>
+                        {% endfor %}
+                      </div>
+                      <div class="flex justify-between text-xs font-semibold text-gray-800 mt-2 pt-2 border-t border-gray-200">
+                        <span>{{ 'Add-ons subtotal'|t }}</span>
+                        <span>{{ lineAddonsTotal|commerceCurrency(cart.currency) }}</span>
+                      </div>
+                    </div>
+                  {% endif %}
+                </div>
+
+                <!-- Line subtotal (from Commerce subtotal) -->
+                <div class="text-right shrink-0">
+                  <div class="text-sm font-semibold text-gray-900">
+                    {{ item.subtotal|commerceCurrency(cart.currency) }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-gray-600">{{ 'Your cart is empty.'|t }}</p>
+      {% endif %}
+    </div>
+
+    {# Shipping address #}
+    {% if showShippingAddress and cart.shippingAddress and shippingType != 'pickup' %}
+      <div class="rounded-xl bg-gray-50 ring-1 ring-gray-200 p-4">
+        <div class="flex items-start gap-2">
+          {{ inlineSvg('map-pin','h-5 w-5 text-green-600 mt-0.5') }}
+          <div>
+            <div class="text-sm font-medium text-gray-900 mb-1">{{ 'Ship to'|t }}</div>
+            <div class="text-sm text-gray-700 leading-5">
+              {{ cart.shippingAddress.firstName }} {{ cart.shippingAddress.lastName }}<br>
+              {% if cart.shippingAddress.organization %}{{ cart.shippingAddress.organization }}<br>{% endif %}
+              {% if cart.shippingAddress.addressLine1 %}{{ cart.shippingAddress.addressLine1 }}<br>{% endif %}
+              {% if cart.shippingAddress.addressLine2 %}{{ cart.shippingAddress.addressLine2 }}<br>{% endif %}
+              {% if cart.shippingAddress.locality %}
+                {{ cart.shippingAddress.locality }}{% if cart.shippingAddress.postalCode %}, {% endif %}
+              {% endif %}
+              {% if cart.shippingAddress.postalCode %}{{ cart.shippingAddress.postalCode }}{% endif %}
+              {% if cart.shippingAddress.administrativeArea %}, {{ cart.shippingAddress.administrativeArea }}{% endif %}
+              {% if cart.shippingAddress.countryCode %}
+                , {{ craft.app.getAddresses().countryRepository.get(cart.shippingAddress.countryCode).name }}
+              {% endif %}
+              <br/>
+              {# Phone is a custom column - fetch directly from DB since Craft doesn't load it automatically #}
+              {% set shippingPhone = craft.app.db.createCommand('SELECT phone FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE id = :id', {':id': cart.shippingAddress.id}).queryScalar() %}
+              {% if shippingPhone %}{{ shippingPhone }}{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {# Pickup details #}
+    {% if showShippingAddress and cart.shippingAddress and shippingType == 'pickup' %}
+      <div class="rounded-xl bg-gray-50 ring-1 ring-gray-200 p-4">
+        <div class="flex items-start gap-2">
+          {{ inlineSvg('map-pin','h-5 w-5 text-green-600 mt-0.5') }}
+          <div>
+            <div class="text-sm font-medium text-gray-900 mb-1">{{ 'Pickup Location'|t }}</div>
+            <div class="text-sm text-gray-700 leading-5">
+              {# {% if cart.shippingAddress.title %}{{ cart.shippingAddress.title }}<br>{% endif %} #}
+              {% if cart.shippingAddress.addressLine1 %}{{ cart.shippingAddress.addressLine1 }}<br>{% endif %}
+              {% if cart.shippingAddress.addressLine2 %}{{ cart.shippingAddress.addressLine2 }}<br>{% endif %}
+              {% if cart.shippingAddress.locality %}
+                {{ cart.shippingAddress.locality }}{% if cart.shippingAddress.postalCode %}, {% endif %}
+              {% endif %}
+              {% if cart.shippingAddress.postalCode %}{{ cart.shippingAddress.postalCode }}{% endif %}
+              {% if cart.shippingAddress.administrativeArea %}, {{ cart.shippingAddress.administrativeArea }}{% endif %}
+            </div>
+            {# Contact phone for pickup - fetch from addresses table #}
+            {% set pickupPhone = craft.app.db.createCommand('SELECT phone FROM ' ~ craft.app.db.tablePrefix ~ 'addresses WHERE id = :id', {':id': cart.shippingAddress.id}).queryScalar() %}
+            {% if pickupPhone %}
+              <div class="mt-2 text-sm text-gray-700">
+                <span class="font-medium">{{ 'Contact Phone:'|t }}</span> {{ pickupPhone }}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {# Shipping method #}
+    {% if showShippingMethod and shippingMethod and shippingMethod is not null %}
+      <div class="rounded-xl bg-gray-50 ring-1 ring-gray-200 p-4">
+        <div class="flex items-start gap-2">
+          {{ inlineSvg('truck','h-5 w-5 text-green-600 mt-0.5') }}
+          <div>
+            <div class="text-sm font-medium text-gray-900 mb-1">{{ 'Shipping Method'|t }}</div>
+            <div class="text-sm text-gray-700">
+              {{ shippingMethod.customerTitle }}
+              {% if cart.shippingAddress %}
+                <div class="mt-1 text-gray-600">
+                  {{ cart.shippingAddress.addressLine1 }}
+                  {% if cart.shippingAddress.addressLine2 %}, {{ cart.shippingAddress.addressLine2 }}{% endif %}
+                  {% if cart.shippingAddress.locality %}, {{ cart.shippingAddress.locality }}{% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {# Cart-wide add-ons total #}
+    {% set cartAddonsTotal = 0 %}
+    {% for li in cart.lineItems %}
+      {% set raw = li.options.addons ?? [] %}
+      {% if raw|length %}
+        {% set unitSum = 0 %}
+        {% for a in raw %}
+          {% set unitSum = unitSum + ((a.price ?? 0)|float * (a.qty ?? 0)|integer) %}
+        {% endfor %}
+        {% set cartAddonsTotal = cartAddonsTotal + (unitSum * (li.qty|integer)) %}
+      {% endif %}
+    {% endfor %}
+
+    <!-- Cost summary -->
+    <div class="rounded-xl bg-gray-50 ring-1 ring-gray-200 p-4">
+      <div class="text-sm font-medium text-gray-900 mb-2">{{ 'Cost'|t }}</div>
+
+      <div class="space-y-2">
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-600">{{ 'Items Total'|t }}</span>
+          <span class="text-gray-900">{{ cart.itemSubtotal|commerceCurrency(cart.currency) }}</span>
+        </div>
+
+        {# {% if cartAddonsTotal > 0 %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">{{ 'Add-ons'|t }}</span>
+            <span class="text-gray-900">{{ cartAddonsTotal|commerceCurrency(cart.currency) }}</span>
+          </div>
+        {% endif %} #}
+
+        {% if cart.totalShippingCost > 0 and shippingType != 'pickup' %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">
+              {% if shippingType == 'pickup' %}{{ 'Pickup Fee'|t }}{% else %}{{ 'Shipping'|t }}{% endif %}
+            </span>
+            <span class="text-gray-900">{{ cart.totalShippingCost|commerceCurrency(cart.currency) }}</span>
+          </div>
+        {% endif %}
+
+        {% if cart.totalTax > 0 %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">{{ 'Tax'|t }}</span>
+            <span class="text-gray-900">{{ cart.totalTax|commerceCurrency(cart.currency) }}</span>
+          </div>
+        {% endif %}
+
+        {# Base discount & coupon adjustments #}
+        {% set baseDiscount = cart.totalDiscount ?? 0 %}
+        {% set couponAdjustments = cart.getAdjustmentsByType('coupon') %}
+        {% set couponTotal = 0 %}
+        {% for adj in couponAdjustments %}
+          {% set couponTotal = couponTotal + adj.amount %}
+        {% endfor %}
+        {% set combinedDiscount = baseDiscount + couponTotal %}
+
+        {% if combinedDiscount %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">{{ 'Discounts'|t }}</span>
+            <span class="text-red-600">
+              -{{ (combinedDiscount * -1)|commerceCurrency(cart.currency) }}
+            </span>
+          </div>
+        {% endif %}
+
+        {# Applied coupon #}
+        {% set appliedCode = cart.customCouponCode ?? '' %}
+
+      {% if appliedCode %}
+        <div class="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+              ✓
+            </span>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="font-semibold tracking-wide text-emerald-900">
+                {{ 'Coupon applied'|t }}
+              </span>
+              <span class="inline-flex items-center rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-mono text-emerald-700">
+                {{ appliedCode }}
+              </span>
+            </div>
+          </div>
+
+          <form method="post" class="shrink-0">
+            {{ csrfInput() }}
+            {{ actionInput('hacmod/orders/coupons-apply') }}
+            {{ redirectInput(craft.app.request.url) }}
+            <input type="hidden" name="code" value="">
+            <button
+              type="submit"
+              class="text-[11px] font-medium text-emerald-700 hover:text-emerald-900 hover:underline"
+            >
+              {{ 'Remove'|t }}
+            </button>
+          </form>
+        </div>
+      {% endif %}
+    {# {{dump(cart.hasErrors('customCouponCode'))}} #}
+    {% if cart.hasErrors('customCouponCode') %}
+      <p class="field-error">
+        {{ cart.getErrors('customCouponCode')|first }}
+      </p>
+    {% endif %}
+
+        {# List active coupons with one-click Apply #}
+{% if coupons is defined and coupons|length %}
+  <div class="mt-4">
+    <h3 class="mb-2 text-sm font-semibold text-gray-900">
+      Available coupons
+    </h3>
+
+    {# Scrollable coupon list #}
+    <div class="max-h-56 overflow-y-auto pr-1 space-y-2">
+      {% for c in coupons %}
+        {# Build discount label once #}
+        {% set discountLabel = null %}
+        {% if c.discountType is defined and c.discountAmount is defined %}
+          {% if c.discountType == 'percent' %}
+            {% set discountLabel = c.discountAmount|number(0) ~ '% off' %}
+          {% elseif c.discountType == 'fixed' %}
+            {% set discountLabel = '$' ~ c.discountAmount|number(2) ~ ' off' %}
+          {% endif %}
+        {% endif %}
+
+        <div class="relative overflow-hidden rounded-xl border border-green-100 bg-white shadow-sm hover:shadow-md transition">
+          {# top accent bar #}
+          <div class="h-0.5 bg-gradient-to-r from-green-600 via-green-500 to-green-400"></div>
+
+          <div class="flex items-start gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
+            {# ticket icon #}
+            <div class="mt-1 hidden sm:flex h-9 w-9 items-center justify-center rounded-full bg-green-50 text-green-600">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"
+                  d="M4 7.5A2.5 2.5 0 016.5 5h11a1.5 1.5 0 011.5 1.5V9a2 2 0 01-2 2 2 2 0 000 4 2 2 0 012 2v2.5A1.5 1.5 0 0117.5 21h-11A2.5 2.5 0 014 18.5V17a2 2 0 012-2 2 2 0 000-4 2 2 0 01-2-2V7.5z" />
+              </svg>
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                {# code pill #}
+                <span class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] uppercase text-green-700">
+                  {{ c.code }}
+                </span>
+
+                {% if discountLabel %}
+                  <span class="inline-flex items-center rounded-full bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-700">
+                    {{ discountLabel }}
+                  </span>
+                {% endif %}
+              </div>
+
+              {% if c.description %}
+                <p class="mt-1 text-[11px] sm:text-xs leading-snug text-gray-500 line-clamp-2">
+                  {{ c.description }}
+                </p>
+              {% endif %}
+            </div>
+
+            <form method="post" class="shrink-0">
+              {{ csrfInput() }}
+              {{ actionInput('hacmod/orders/coupons-apply') }}
+              {{ redirectInput(craft.app.request.url) }}
+              <input type="hidden" name="code" value="{{ c.code }}">
+
+              <button
+                type="submit"
+                class="inline-flex items-center gap-1 rounded-full bg-green-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-green-700 active:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500/70 focus:ring-offset-1"
+              >
+                <span>{{ 'Apply'|t }}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </form>
+          </div>
+
+          {# dotted separator bottom (mobile style flair) #}
+          <div class="px-3 pb-2 sm:hidden">
+            <div class="h-px border-t border-dashed border-gray-200"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+
+
+        {# Payment fee #}
+        {% if showPaymentFee %}
+          {% set paymentFees = cart.getAdjustmentsByType('paymentFee') %}
+          {% if paymentFees|length %}
+            {% set paymentFeeTotal = 0 %}
+            {% for adj in paymentFees %}
+              {% set paymentFeeTotal = paymentFeeTotal + adj.amount %}
+              <div class="py-2 flex justify-between">
+                <div>{{ adj.name }}</div>
+                <div>{{ adj.amount|commerceCurrency(cart.currency) }}</div>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endif %}
+
+        {% if cart.paymentCurrency != cart.currency %}
+          <div class="flex justify-between text-sm text-gray-500">
+            <span>{{ 'Base Total'|t }}</span>
+            <span>{{ cart.totalPrice|commerceCurrency(cart.currency) }}</span>
+          </div>
+        {% endif %}
+
+        <div class="pt-2 mt-2 border-t border-gray-200 flex justify-between items-baseline">
+          <span class="text-base font-semibold text-gray-900">{{ 'Total'|t }}</span>
+          <span class="text-lg font-bold text-gray-900">
+            {{ cart.totalPrice|commerceCurrency(cart.paymentCurrency ?? cart.currency) }}
+          </span>
+        </div>
+
+        {% if cart.paymentCurrency != cart.currency %}
+          <div class="flex justify-between text-xs text-gray-500">
+            <span>{{ 'Exchange Rate'|t }}</span>
+            <span>{{ cart.paymentAmount|commerceCurrency(cart.paymentCurrency) }} = {{ (cart.paymentAmount / cart.paymentCurrency.rate)|commerceCurrency(cart.currency) }}</span>
+          </div>
+        {% endif %}
+
+        {% if cart.outstandingBalance %}
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-600">{{ 'Outstanding Balance'|t }}</span>
+            <span class="text-gray-900">{{ cart.outstandingBalance|commerceCurrency(cart.paymentCurrency ?? cart.currency) }}</span>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+{#
+{% js %}
+ document.querySelectorAll('.remove-line-item-form').forEach(form => {
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const button = this.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.innerHTML = 'Removing...';
+    
+    try {
+      const response = await fetch('/hacmod/orders/remove-line-item', {
+        method: 'POST',
+        body: new FormData(this),
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        window.location.reload();
+      } else {
+        alert(data.error || 'Failed to remove item');
+        button.disabled = false;
+        button.innerHTML = 'Remove';
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('Network error - please try again');
+      button.disabled = false;
+      button.innerHTML = 'Remove';
+    }
+  });
+});
+{% endjs %}
+#}

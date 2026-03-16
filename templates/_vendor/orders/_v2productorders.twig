@@ -1,0 +1,588 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Management List" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Order Management List</h1>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="lg:flex_ dv">
+<div class="p-10">
+    <h2 class="my-4 text-4xl font-bold text-start">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}V2 - Product Orders</h2>
+    <div class="w-full my-6 w-5/6" style="height: auto;max-height:500px; min-height:300px;overflow-y: scroll;table-layout:auto; border-collapse: collapse;">
+              <table class="table sortTable" id="table_tickets" style="height: auto; overflow-y: scroll;overflow-x: scroll;table-layout:fixed; border:1px solid #ccc;">
+                <thead class="column-header" style="">
+                    <tr>
+                        <th scope="col"  style="width:50px;"class="first-head"></th>
+                        <th scope="col" style="width:100px;">Order Number</th>
+                        <th scope="col" style="width:70px;">Order Status</th>
+                        <th scope="col" style="width:200px;">Payment Status</th>
+                        <th scope="col" style="width:150px;">Order Placed</th>
+                        <th scope="col" style="width:100px;">Product</th>
+                        <th scope="col" style="width:70px;">Total Amount</th>
+                        <th scope="col" style="width:100px;">No# Items</th>
+                        <th scope="col" style="width:100px;">Payment Type</th>
+                        <th scope="col" style="width:100px;">Address</th>
+                        <th scope="col" style="width:100px;">City</th>
+                        <th scope="col" style="width:50px;">State</th>
+                        <th scope="col" style="width:70px;">Postcode</th>
+                        <th scope="col" style="width:200px;">Customer Notes</th>
+                        <th scope="col" style="width:100px;">Date Paid</th>
+                        <th style="display:none_;">Email</th>
+                        <th style="display:none;">Rec ID</th>
+                    </tr>
+                </thead>
+                <tbody id="unallocatedOrders">
+                {# {% for i in 1..15 %} #}
+                <tr>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                   
+                    {# {% if currentUser.admin %}
+                      {% set getV2Order2 = craft.app.craftController.getAllV2Orders()  %}
+                    {% else %}
+                      {% set getV2Order2 = craft.app.craftController.getAllV2Orders(vendor._authorId)  %}
+                    {% endif %}
+
+                      {% for custorder in getV2Order2 %}  
+                    <tr style="font-size: 14px !important;">
+                        <td>{{ loop.index }}</td>
+                        <td>{{ custorder.reference }}</td>
+                        <td>
+                        {% set orderStatus = craft.app.craftController.getOrderStatuses(custorder.orderStatusId) %}
+
+                        {% if orderStatus %}
+                            <p>{{ orderStatus.name }}</p>
+                        {% else %}
+                            <p>---</p>
+                        {% endif %}
+                        </td>
+                        <td>
+                          {% if custorder.paidStatus == 'paid' %} 
+                              <span class="badge bg-success">Paid</span>
+                          {% else %}
+                              <span class="badge bg-warning">Unpaid</span>
+                          {% endif %}
+                      </td>
+                        <td>{{ custorder.dateOrdered|date("F j, Y g:i A") }}</td>
+                        <td>
+                          {% set orders = craft.app.craftController.actionGetOrderWithLineItems(custorder.id) %}
+                            {% for item in orders %}
+                                <p>- {{ item.description }}</p><br>
+                            {% endfor %}
+                        </td>
+                        <td>{{ custorder.total|number_format(2, '.', ',') }}</td>
+                        <td>{{ custorder.totalQty }}</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td>{{ custorder.datePaid|date("F j, Y g:i A") }}</td>
+                        <td>{{ custorder.email }}</td>
+                        <td style="display:none;">{{ custorder.id }}</td>
+                        </tr>
+                    {% endfor %} #}
+
+                    
+                </tbody>
+            </table>
+            <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+    </div>   
+
+
+
+
+    <div class="w-full my-6 w-5/6 dv" id="dv" style="display:none;">
+      {# Send Message #}
+      <div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-gray-900 mb-3">
+        <h1 class="font-bold text-white lg:text-2xl opacity-80">Order Details</h1>
+        <p class="justify-content: flex-end;" style="color: #ffffff";>Vendor Name: {{ vendor }} | Vendor ID: {{ vendor.wc_vendor_id }}</p>
+      </div>
+      
+      <h1 class="text-2xl mb-3 mt-6 font-bold w-full">{{inlineSvg('pencil-square','h-9 mr-2 text-blue-700')}}Create Ticket Message</h1>
+      <div class="w-full dvsend" style="margin-bottom:10px;">
+        <div class="mb-3">
+          <label class="form-label"><b><u>ORDER INFO</u></b></label><br><br>
+          <label class="form-label">Order Number: <b><span id="lblordernumber"></span></b></label><br>
+          <label class="form-label">Customer Name: <span id="lblcustname"></span></label><br>
+          <label class="form-label">Phone Number: <span id="lblphone"></span></label><br>
+          <label class="form-label">Order Status: <span id="lblstatus"></span></label><br>
+          <label class="form-label">Date Order: <span id="lblorderdate"></span></label><br><br>
+        </div>
+        <div style="padding: 20px;background-color:rgb(255, 255, 255);border: 1px solid rgb(192 204 197);border-radius: 8px;">
+            <div class="mb-3">
+              <label class="form-label mb-3">Type</label>
+              <select class="form-select form-select-lg" name="msgtype" id="msgtype" class="form-control">
+                <option value=""></option>
+                <option value="ETA request">ETA request</option>
+                <option value="Address issue">Address issue</option>
+                <option value="Delivery Issue">Delivery Issue</option>
+                <option value="Product Issue">Product Issue</option>
+                <option value="Refund Request">Refund Request</option>
+                <option value="Delay Request">Delay Request</option>
+                <option value="Change Request">Change Request</option>
+              </select>
+            </div>        
+            <div class="mb-3">
+              <label class="form-label">Email address</label>
+              <input type="email" class="form-control" id="msgemail" name="msgemail" disabled placeholder="name@example.com">
+              <input type="hidden" id="idrec" name="idrec">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Message</label>
+              <textarea class="form-control" id="msg" name="msg" rows="10"></textarea>
+              {# <textarea id="msg" name="msg" rows="10" cols="35" class="caret-zinc-800" placeholder="Enter your message here..." required></textarea>
+                <script src="https://cdn.tiny.cloud/1/3wgpds8utumbi7lxzyw99akeyharpl35b6lbsdujrrfj8mju/tinymce/7/tinymce.min.js" referrerpolicy="origin"></script>
+                <script>
+                    tinymce.init({
+                    selector: '#msg',
+                    plugins: 'powerpaste casechange searchreplace autolink save autosave directionality advcode link code table charmap pagebreak nonbreaking insertdatetime advlist lists checklist ',
+                    toolbar: 'undo redo print spellcheckdialog | fontfamily fontsize | bold italic underline | link image | alignleft aligncenter alignright alignjustify | checklist bullist numlist indent outdent | code',   
+                    });
+                </script> #}
+
+            <div id="processloading" class="ploading w-full gap-4 mt-1 mb-2" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Sending message, please wait...</span></div>
+            </div>
+          </div>
+
+        <div class="flex w-full mt-4 text-center">
+            <div class="w-full my-0">
+                <button type="button" id="cancelButton" onclick="clearval();" class="w-8/12 mx-auto my-4 btn-red closemodalsend">Clear</button>
+            </div>
+            <div class="w-full my-0">
+                <button type="button" id="sendMessageButton" onclick="sendMessage();" class="w-8/12 mx-auto my-4 btn-green">Send Message</button>
+            </div>
+        </div>
+      </div>
+
+      </div>
+    </div>
+    {# <div style="height:100px;"></div> #}
+  </div>
+  
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script>                                        
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+
+<script type="text/javascript">
+$('.sortTable').DataTable({
+    paging: true,
+    "iDisplayLength": 25,
+    "aLengthMenu": [[25, 50, 100, 200 , 250, -1], [25, 50, 100, 200 , 250, "All"]],
+    scrollX: true
+});
+
+  function sendmessage(a1,a2,a3,a4,a5,a6,a7){
+
+          $("[name=idrec]").val(a1);
+          $("#msgemail").val(a2);
+          $("#lblordernumber").html(a3);
+          $("#lblcustname").html(a4+" "+a5);
+          $("#lblorderdate").html(a6);   
+          $("#lblstatus").html(a7);     
+          $("#lblphone").html('00000-0000'); 
+          $("#subject").val("");  
+          location.href="{{ siteUrl('v/orders/order-list#dv') }}";          
+  }
+
+  function chkexistticket(orderid,idrec) {
+    
+      var formData = {
+        orderid: orderid,
+        idrec : idrec,
+      };
+      window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+      window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+      formData[csrfTokenName] = csrfTokenValue;     
+
+      $.ajax({  
+          url:"{{siteUrl}}v/orders/chkticket",  
+          method:"POST",  
+          data: formData,  
+          dataType:"json", 
+            beforeSend:function(){  
+               // $("#processloading").show(); 
+              // alert(orderid+'-'+idrec);
+          },  
+          success: function (data, textStatus, jqXHR) {
+
+          //  alert(data);
+          var msg = data.msg;
+         var token = data.token;
+
+           // alert(token);
+            if(msg=='found'){
+              window.location='{{siteUrl}}v/orders/ticket/'+token;
+            }
+          }  
+      }); 
+  }
+
+  function clearval(){
+      $("[name=idrec]").val('0');
+      $("#msgemail").val('');
+      $("#lblordernumber").html('---');
+      $("#lblcustname").html('---');
+      $("#lblorderdate").html('---');          
+  }
+
+  function getdetails(id){
+      showInfoAlert("Info", "Order Number: "+id);         
+  }
+
+  function sendMessage(){
+   
+   
+       if ($("#msgtype").val()=='') { 
+        showWarningAlert("Warning", "Type is Empty");  	
+        return false; 
+    }  
+    if ($("#msgemail").val()=='') { 
+        showWarningAlert("Warning", "Email Address is Empty");  	
+        return false; 
+    }  
+  
+    if ($("#msg").val()=='') { 
+        showWarningAlert("Warning", "Message is Empty");  	
+        return false; 
+    } 
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This message will send to customer and create a ticket`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your message is sending.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                  Swal.showLoading();
+
+                  var msgemail = $("#msgemail").val();
+                  var msgtype = $('[name=msgtype]').val();
+                  var message = $("[name=msg]").val(); 
+                 // var message = tinyMCE.get('msg').getContent();
+                  var idrec = $("[name=idrec]").val();
+
+                  //var message = $("[name=story]").html();
+                  //var message = tinyMCE.get('story').getContent();
+
+                   $("#processloading").show();  
+
+                    window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+
+                    var formData = {
+                      email: msgemail,
+                      msgtype: msgtype,
+                      msg: message,
+                      idrec : idrec
+                    };
+
+                    formData[csrfTokenName] = csrfTokenValue;
+          
+                       $.ajax({
+                            url: "{{siteUrl}}v/orders/sendmsg",
+                            method: "POST",
+                            data: formData,
+                            dataType: "json", // <-- expect JSON
+                            beforeSend: function () {
+                              $("#processloading").show();
+                            },
+                            success: function (data) {
+                              // If backend sometimes sends a string, try to parse it
+                              if (typeof data === "string") {
+                                try { data = JSON.parse(data); } catch (_) {}
+                              }
+
+                              const ok = !!(data && data.ok);
+                              const sent = Number(data?.sent || 0);
+                              const failed = Number(data?.failed || 0);
+
+                              if (ok && sent > 0 && failed === 0) {
+                                // full success
+                                setTimeout(() => {
+                                  Swal.fire({
+                                    title: 'Message Sent!',
+                                    html: `Successfully sent <b>${sent}</b> message${sent>1?'s':''}.`,
+                                    icon: 'success',
+                                    confirmButtonText: 'OK',
+                                    allowOutsideClick: false
+                                  }).then(() => {
+                                    window.location = '{{siteUrl}}v/orders/order-list';
+                                  });
+                                }, 500);
+
+                                $('#processloading').fadeIn().text('Message Sent');
+                                setTimeout(() => $('#processloading').fadeOut('slow'), 2000);
+
+                              } else if (ok && (sent > 0 || failed > 0)) {
+                                // partial success
+                                $("#processloading").hide();
+                                Swal.fire({
+                                  title: 'Partially Sent',
+                                  html: `Sent: <b>${sent}</b> &nbsp;•&nbsp; Failed: <b>${failed}</b>`,
+                                  icon: 'warning',
+                                  confirmButtonText: 'Review',
+                                  allowOutsideClick: false
+                                });
+
+                              } else {
+                                // failure reported by server
+                                $("#processloading").hide();
+                                Swal.fire({
+                                  title: 'Failed to Send',
+                                  text: 'The server could not send your message. Please try again.',
+                                  icon: 'error',
+                                  confirmButtonText: 'OK',
+                                  allowOutsideClick: false
+                                });
+                              }
+                            },
+                            error: function (xhr) {
+                              $("#processloading").hide();
+                              const msg = xhr.responseText || 'Network or server error.';
+                              Swal.fire({
+                                title: 'Request Error',
+                                text: msg,
+                                icon: 'error',
+                                confirmButtonText: 'OK',
+                                allowOutsideClick: false
+                              });
+                            },
+                            complete: function () {
+                              // optional: hide loader if still visible
+                              $("#processloading").fadeOut('slow');
+                            }
+                          });
+                }
+            });
+        }
+    });
+  }
+
+document.getElementById('sendMessageButton2').addEventListener('click', function(event) {
+   // event.preventDefault(); // Prevent the default link behavior
+
+
+
+    
+});
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.clickable-row');
+    rows.forEach(row => {
+      row.addEventListener('click', function() {
+        const checkbox = row.querySelector('.checkbox');
+        checkbox.checked = !checkbox.checked;
+      });
+    });
+  });
+</script>
+
+<style>
+
+ {# style="overflow-y: scroll;max-height:600px;table-layout:auto; border:1px solid #ccc; border-collapse: collapse;" #}
+{# .dataTables_wrapper .dataTables_scrollBody{
+  height:500px;
+} #}
+
+
+        .table {
+            overflow-y: auto;
+            width:100%;
+        }
+
+
+        table {
+            border-collapse: collapse;
+            border: 1px solid #cccccc;
+            font-size: 0.8rem;
+        }
+        table tbody {
+            border: 1px solid #cccccc !important;
+        }
+        thead tr th {
+            border: none;
+     
+        }
+
+        thead,
+        tfoot {
+            background-color: rgb(228 240 245);
+        }
+
+        tr {
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+             height:50px;
+        }
+
+        th,
+        td {
+           
+            border: 1px solid #cccccc !important;
+            padding: 8px 10px;
+        }
+
+        td:last-of-type {
+            text-align: center;
+        }
+
+        tbody > tr:nth-of-type(even) {
+            background-color: rgb(237 238 242);
+        }
+
+        table tbody{
+          height:50px !important;
+        }
+
+        tfoot th {
+            text-align: right;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        }
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.selected {
+			background-color: #f0f0f0; /* or any highlight color */
+		}
+
+select::-ms-expand {
+  display: none;
+}
+select {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0.5em 2em 0.5em 0.5em;
+  border: 1px solid #eee;
+  font: inherit;
+  line-height: inherit;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  -ms-appearance: none;
+  appearance: none;
+  background-repeat: no-repeat;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 15px top 1em, right 10px top 1em;
+  background-size: 5px 5px, 5px 5px;
+}
+
+  .product, .notes {
+    position: relative;
+  }
+  .product-full, .notes-full {
+    display: none;
+    position: absolute;
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 5px;
+    z-index: 10;
+    width: auto;
+    max-width: 300px;
+    word-wrap: break-word;
+  }
+  .product:hover .product-full, .notes:hover .notes-full {
+    display: block;
+  }
+  
+  /* custom-padding.css */
+  
+   .ploading{display:none;}
+  .swal2-close {display:block !important;}
+  .swal2-deny{background-color:#ccc;display:none;}
+   .swal2-cancel{background-color:#ccc;}
+ .swal2-confirm{background-color:#4f99ff;}
+
+  .custom-padding.pb-0 {
+    @apply -mb-10; /* Adjust the value as required */
+  }
+  .main-styling.pt-0 {
+    @apply -pt-0;
+  }
+  .dvsend{
+    width: 700px;
+  }
+  @media screen and (max-width: 600px) {
+  .overflow-auto {
+    padding-right: 0px;
+  }
+  .p-10 {
+    padding: 1rem;
+  }
+  .dvsend{
+    width: 100%;
+  }
+}
+  div.dataTables_wrapper div.dataTables_length select {
+    width: 80px;
+}
+[type='text'], input:where(:not([type])), [type='email'], [type='url'], [type='password'], [type='number'], [type='date'], [type='datetime-local'], [type='month'], [type='search'], [type='tel'], [type='time'], [type='week'], [multiple], textarea, select {
+border-radius: 6px;
+width:100%;
+margin-top:6px;
+}
+.form-select {
+    border-radius: 6px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.35em 0.65em;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #fff;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.375rem;
+}
+
+.bg-success {
+    background-color: #198754; /* Bootstrap green */
+}
+.bg-danger {
+    background-color: #dc3545;
+}
+.bg-warning {
+    background-color: #ffc107;
+}
+	</style>
+
+{% endblock %}

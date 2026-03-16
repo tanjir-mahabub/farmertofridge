@@ -1,0 +1,91 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Privacy Policy" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-24 bg-gradient-to-r from-gray-800 to-gray-900 text-white">
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Privacy Policy</h1>
+            <p class="text-xl text-gray-300">Our commitment to protecting your personal information</p>
+        </div>
+    </div>
+</section>
+
+{# Content Section #}
+<section class="py-16 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="max-w-7xl mx-auto px-6  prose prose-lg prose-green">
+            <p class="text-gray-700">Last Updated: {{ now|date('F d, Y') }}</p>
+            
+            <h2>Introduction</h2>
+            <p>Farmer to Fridge ("we," "our," or "us") respects your privacy and is committed to protecting your personal data. This privacy policy explains how we collect, use, and safeguard your information when you visit our website, use our services, or place an order.</p>
+            
+            <h2>Information We Collect</h2>
+            <p>We collect several types of information from and about users of our platform, including:</p>
+            <ul>
+                <li><strong>Personal Information:</strong> Name, email address, postal address, phone number, payment information, and delivery preferences.</li>
+                <li><strong>Account Information:</strong> Login credentials, purchase history, and account settings.</li>
+                <li><strong>Usage Data:</strong> Information about how you interact with our site, including browsing patterns, pages visited, and features used.</li>
+                <li><strong>Device Information:</strong> Web browser, IP address, device type, and operating system.</li>
+            </ul>
+            
+            <h2>How We Use Your Information</h2>
+            <p>We use your information for various purposes, including:</p>
+            <ul>
+                <li>Processing and fulfilling your orders</li>
+                <li>Managing your account and providing customer support</li>
+                <li>Sending transactional emails and order updates</li>
+                <li>Providing personalized product recommendations</li>
+                <li>Improving our website and services</li>
+                <li>Communicating about promotions, new products, or other updates (with your consent)</li>
+                <li>Preventing fraud and ensuring the security of our platform</li>
+            </ul>
+            
+            <h2>How We Share Your Information</h2>
+            <p>We may share your information with:</p>
+            <ul>
+                <li><strong>Service Providers:</strong> Companies that help us operate our business, such as payment processors, delivery partners, and technology providers.</li>
+                <li><strong>Farmers and Vendors:</strong> To fulfill your orders and provide delivery services.</li>
+                <li><strong>Legal Requirements:</strong> When required by law or to protect our rights.</li>
+            </ul>
+            <p>We do not sell your personal information to third parties.</p>
+            
+            <h2>Your Rights and Choices</h2>
+            <p>Depending on your location, you may have certain rights regarding your personal information, including:</p>
+            <ul>
+                <li>Access to your personal data</li>
+                <li>Correction of inaccurate data</li>
+                <li>Deletion of your data</li>
+                <li>Restriction or objection to certain processing activities</li>
+                <li>Data portability</li>
+                <li>Withdrawal of consent</li>
+            </ul>
+            <p>To exercise these rights, please contact us using the information provided at the end of this policy.</p>
+            
+            <h2>Data Security</h2>
+            <p>We implement appropriate technical and organizational measures to protect your personal information from unauthorized access, disclosure, alteration, or destruction. However, no method of transmission over the internet or electronic storage is 100% secure, and we cannot guarantee absolute security.</p>
+            
+            <h2>Data Retention</h2>
+            <p>We retain your personal information for as long as necessary to fulfill the purposes outlined in this privacy policy, unless a longer retention period is required or permitted by law.</p>
+            
+            <h2>Children's Privacy</h2>
+            <p>Our services are not intended for individuals under the age of 18. We do not knowingly collect personal information from children. If you believe we may have collected information from a child, please contact us immediately.</p>
+            
+            <h2>Changes to This Policy</h2>
+            <p>We may update this privacy policy from time to time to reflect changes in our practices or legal requirements. We will notify you of any material changes by posting the updated policy on our website with a new "Last Updated" date.</p>
+            
+            <h2>Contact Us</h2>
+            <p>If you have any questions or concerns about this privacy policy or our privacy practices, please contact us at:</p>
+            <p>
+                Farmer to Fridge<br>
+                Email: privacy@farmertofridge.com<br>
+                Phone: (555) 123-4567
+            </p>
+        </div>
+    </div>
+</section>
+
+{% endblock %} 

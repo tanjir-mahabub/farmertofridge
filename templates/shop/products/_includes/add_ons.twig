@@ -1,0 +1,290 @@
+{# ---- Twig (unchanged queries) ---- #}
+{% set productId = product.id ?? null %}
+
+{% if productId %}
+  {% set addons = craft.app.db.createCommand()
+    .setSql("SELECT * FROM group_addons WHERE productId = :pid ORDER BY id ASC")
+    .bindValues({ pid: productId })
+    .queryAll()
+  %}
+
+  {% if addons|length %}
+    {% for addon in addons %}
+      {% set rows = craft.app.db.createCommand()
+        .setSql("
+          SELECT *
+          FROM addons_products_unit
+          WHERE groupAddonId = :gid
+          ORDER BY id ASC
+        ")
+        .bindValues({ gid: addon.id })
+        .queryAll()
+      %}
+
+      {% set isWholeAnimal = product.type.handle == 'wholeAnimal' %}
+      {% set enabledPortions = [] %}
+      {% if addon.portion_1 == '1' or addon.portion_1 == 1 %}{% set enabledPortions = enabledPortions|merge(['1']) %}{% endif %}
+      {% if addon.portion_2 == '1' or addon.portion_2 == 1 %}{% set enabledPortions = enabledPortions|merge(['2']) %}{% endif %}
+      {% if addon.portion_4 == '1' or addon.portion_4 == 1 %}{% set enabledPortions = enabledPortions|merge(['4']) %}{% endif %}
+      {% if addon.portion_8 == '1' or addon.portion_8 == 1 %}{% set enabledPortions = enabledPortions|merge(['8']) %}{% endif %}
+
+      {# wholeAnimal: only render if at least one portion is active, and x-show by selected portion.
+         normalProduct/productBox: always render (no portion filtering). #}
+      {% if not isWholeAnimal or enabledPortions|length %}
+<div
+  data-group
+  class="w-full mt-7 mb-8 bg-white sm:p-6 sm:mt-4 rounded-lg transition-all duration-300 "
+  {% if isWholeAnimal and enabledPortions|length %}
+  x-show="[{{ enabledPortions|map(p => "'#{p}'")|join(',') }}].includes($store.portion.id)"
+  {% endif %}
+  x-data="groupAddon({
+    maxUnits: {{ addon.group_unit ?? 0 }},
+    fieldPrefix: 'options[addons]',
+    groupId: {{ addon.id }}
+  })"
+  x-init="notify()"
+  x-cloak
+>
+  <h4 class="font-semibold mb-4 text-xl text-gray-800">Top up your box</h4>
+  <div class="bg-green-50 p-4 rounded-lg border border-green-200 text-sm mb-4">
+    <p class="text-green-800">
+      Fill any spare space with add‑ons. These items ship with your box at no extra delivery cost.
+    </p>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="mb-4">
+    <div class="flex items-center justify-between text-sm text-gray-700 mb-1">
+      <span>Extra Space:
+        <strong x-text="usedUnits"></strong>/<strong x-text="maxUnits"></strong>
+      </span>
+      <span x-text="remainingText()"></span>
+    </div>
+    <div class="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+      <div class="h-3 rounded-full transition-all duration-300"
+           :class="barColorClass"
+           :style="`width: ${percent()}%`"></div>
+    </div>
+    <template x-if="isOver()">
+      <p class="text-red-600 text-sm mt-2">You've exceeded the limit. Reduce quantities to proceed.</p>
+    </template>
+  </div>
+
+  <!-- Items grid -->
+  <div class="flex gap-3 flex-wrap">
+    {% for r in rows %}
+      {% set prod = getProductById(r.productAddonId) %}
+      {% if prod %}
+        {% set imgs = prod.image.all() %}
+        {% set img = imgs|length ? imgs[0] : null %}
+
+        <div
+          data-addon-card
+          class="rounded-xl border-2 overflow-hidden bg-white shadow-sm hover:shadow-md transition"
+          x-data="{
+            id: {{ r.productAddonId }},
+            title: '{{ prod.title|e('js') }}',
+            price: {{ prod.defaultVariant.price }},
+            unit: {{ r.unit ?? 1 }},
+            qty: 0,
+            parent(){ const p=this.$el.closest('[data-group]'); return p ? Alpine.$data(p) : null }
+          }"
+          x-init="parent() && parent().register($data)"
+          x-effect="parent() && parent().bump()"
+          @destroy.window="parent() && parent().unregister($data)"
+          :class="(parent() && parent().canIncrement({ ...$data })) ? 'border-green-600' : 'border-gray-300'"
+          style="width:178px"
+        >
+          <div class="aspect-[3/4] bg-gray-100">
+            {% if img %}
+              <img src="{{ img.getUrl('medium') ?? img.url }}" alt="{{ prod.title }}" class="w-full h-full object-cover" loading="lazy">
+            {% endif %}
+          </div>
+
+          <div class="bg-green-700 text-white text-center px-3 py-2">
+            <div class="text-sm font-semibold leading-tight"
+                 style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"
+                 x-text="title"></div>
+            <div class="text-[13px] leading-tight opacity-95"
+                 x-text="parent() ? parent().currency(price) : ('$' + Number(price).toFixed(2))"></div>
+            <div class="text-[12px] opacity-90 mt-0.5">
+             Space per item: <span x-text="unit"></span>
+            </div>
+          </div>
+
+          <div class="p-3 flex items-center justify-between gap-2">
+            <button type="button"
+              class="px-2 py-1 rounded-lg border border-gray-300 hover:bg-gray-50"
+              @click="parent() && parent().decrement($data)"
+              :disabled="qty <= 0">–</button>
+
+            <div class="text-sm">
+              <span class="font-semibold" x-text="qty"></span>
+              <span class="text-gray-500">pcs</span>
+            </div>
+
+            <button type="button"
+              class="px-2 py-1 rounded-lg border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              @click="parent() && parent().increment($data)"
+              :disabled="!(parent() && parent().canIncrement($data))">+</button>
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <!-- ✅ Hidden fields to submit addons (unique key per group) -->
+  <template x-for="(item, i) in selectedAddons" :key="item.id">
+    <div>
+      <input type="hidden" :name="`${fieldPrefix}[${groupId}_${i}][id]`"      :value="item.id">
+      <input type="hidden" :name="`${fieldPrefix}[${groupId}_${i}][qty]`"     :value="item.qty">
+      <input type="hidden" :name="`${fieldPrefix}[${groupId}_${i}][unit]`"    :value="item.unit">
+      <input type="hidden" :name="`${fieldPrefix}[${groupId}_${i}][price]`"   :value="item.price">
+      <input type="hidden" :name="`${fieldPrefix}[${groupId}_${i}][groupId]`" :value="groupId">
+    </div>
+  </template>
+</div>
+      {% endif %}{# end portion/product-type check #}
+
+    {% endfor %}
+  {% endif %}
+{% endif %}
+
+
+{# ---------- Alpine component ---------- #}
+
+<script>
+// Global registry: tracks all addon groups for multi-group selection
+window.addonGroupsRegistry = window.addonGroupsRegistry || {};
+
+document.addEventListener('alpine:init', () => {
+  Alpine.data('groupAddon', ({ maxUnits, fieldPrefix, groupId }) => ({
+    maxUnits: Number(maxUnits) || 0,
+    fieldPrefix,
+    groupId: groupId || 0,
+    tick: 0,
+    items: new Set(),
+
+    register(it)   { this.items.add(it); this.tick++; this.notify() },
+    unregister(it) { this.items.delete(it); this.tick++; this.notify() },
+    bump()         { this.tick++; this.notify() },
+
+    init() {
+      // Register this group in the global registry
+      window.addonGroupsRegistry[this.groupId] = this;
+    },
+
+    destroy() {
+      // Remove from registry when destroyed
+      delete window.addonGroupsRegistry[this.groupId];
+    },
+
+    get children () {
+      return this.$el.querySelectorAll('[data-addon-card]');
+    },
+
+    // ---- Computed ----
+    get usedUnits () {
+      this.tick;
+      let sum = 0;
+      this.items.forEach(it => sum += (Number(it.qty) || 0) * (Number(it.unit) || 1));
+      return sum;
+    },
+
+    get selectedAddons () {
+      this.tick;
+      return Array.from(this.items)
+        .filter(it => Number(it.qty) > 0)
+        .map(it => ({
+          id: Number(it.id),
+          qty: Number(it.qty),
+          unit: Number(it.unit),
+          price: Number(it.price) || 0
+        }));
+    },
+
+    remainingUnits () { return Math.max(0, this.maxUnits - this.usedUnits) },
+    isOver ()         { return this.usedUnits > this.maxUnits },
+    percent () {
+      if (this.maxUnits <= 0) return 0;
+      const p = Math.min(100, Math.round((this.usedUnits / this.maxUnits) * 100));
+      return Number.isFinite(p) ? p : 0;
+    },
+
+    get barColorClass () {
+      if (this.isOver()) return 'bg-red-500';
+      if (this.percent() >= 90) return 'bg-yellow-500';
+      return 'bg-green-600';
+    },
+
+    remainingText () {
+      const rem = this.maxUnits - this.usedUnits;
+      return rem < 0 ? `${Math.abs(rem)} over` : `${rem} remaining`;
+    },
+
+    // Can increment if within this group's capacity (no locking)
+    canIncrement (it) {
+      return (this.usedUnits + Number(it.unit || 1)) <= this.maxUnits;
+    },
+
+    increment (it) {
+      if (this.canIncrement(it)) {
+        it.qty = Number(it.qty || 0) + 1;
+        this.tick++;
+        this.notify();
+      }
+    },
+    decrement (it) {
+      if ((Number(it.qty) || 0) > 0) {
+        it.qty = Number(it.qty) - 1;
+        this.tick++;
+        this.notify();
+      }
+    },
+    clearAll () {
+      this.items.forEach(it => { it.qty = 0 });
+      this.tick++;
+      this.notify();
+    },
+    notify () {
+      // Aggregate selections from ALL groups and dispatch combined event
+      const allItems = this.getAllGroupsSelection();
+      window.dispatchEvent(new CustomEvent('addons-selected', {
+        detail: { items: allItems }
+      }));
+    },
+
+    // Get combined selections from all registered addon groups
+    getAllGroupsSelection() {
+      const allItems = [];
+      Object.values(window.addonGroupsRegistry).forEach(group => {
+        if (group && group.serialize) {
+          const groupItems = group.serialize();
+          groupItems.forEach(item => {
+            item.groupId = group.groupId; // Add groupId for identification
+            allItems.push(item);
+          });
+        }
+      });
+      return allItems;
+    },
+
+    serialize () {
+      return Array.from(this.items)
+        .filter(it => Number(it.qty) > 0)
+        .map(it => ({
+          id: Number(it.id),
+          qty: Number(it.qty),
+          unit: Number(it.unit),
+          price: Number(it.price) || 0
+        }));
+    },
+
+    currency (v) {
+      const n = Number(v) || 0;
+      if (n === 0) return 'Free';
+      return '$' + n.toFixed(2);
+    },
+  }));
+});
+</script>

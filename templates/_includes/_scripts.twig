@@ -1,0 +1,104 @@
+<script type="text/javascript">
+  window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+  window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+</script>
+{% set currentPath = craft.app.request.pathInfo|trim('/') %}
+{% set isShopProductsRoute = currentPath in ['shop', 'shop/products'] %}
+
+{% if not isShopProductsRoute %}
+  {% set assets = googleMaps.getAssets({'libraries': 'places,drawing,geometry'}) %}
+  {{assets|map(p => '<script src="' ~ p ~ '"></script>')|join('\n')|raw}}
+{% endif %}
+
+<script src="{{ siteUrl() }}webassets/vendor/cash.min.js"></script>
+{% if not isShopProductsRoute %}
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <script type="text/javascript" charset="utf8" src="https://code.jquery.com/jquery-3.5.1.js"></script>
+  <script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@latest/babel.min.js" crossorigin="anonymous"></script>
+
+  <!-- Local assets instead of CDN -->
+  <script src="{{ siteUrl() }}webassets/vendor/flatpickr.min.js"></script>
+  <link rel="stylesheet" href="{{ siteUrl() }}webassets/vendor/flatpickr.min.css">
+
+  <script src="{{ siteUrl() }}webassets/vendor/awesomplete.min.js"></script>
+  <link rel="stylesheet" href="{{ siteUrl() }}webassets/vendor/awesomplete.css">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css">
+  <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
+
+  <style>
+  /* Fix for Awesomplete width issues */
+  .awesomplete {
+    display: block !important;
+    width: 100% !important;
+  }
+  .awesomplete > input {
+    width: 100% !important;
+  }
+  .awesomplete > ul {
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+  </style>
+
+  <script src="{{ siteUrl() }}webassets/form-utils.js"></script>
+
+  <script src="{{ siteUrl() }}webassets/vendor/driver.min.js"></script>
+  <link rel="stylesheet" href="{{ siteUrl() }}webassets/vendor/driver.css">
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      if (
+        document.body.classList.contains('driver-active') &&
+        !document.querySelector('.driver-overlay') &&
+        !document.querySelector('.driver-popover')
+      ) {
+        document.body.classList.remove('driver-active', 'driver-fade', 'driver-simple');
+      }
+    });
+  </script>
+{% endif %}
+
+<script src="{{ siteUrl() }}webassets/vendor/sweetalert2.min.js"></script>
+<link rel="stylesheet" href="{{ siteUrl() }}webassets/vendor/sweetalert2.min.css">
+
+{% if not isShopProductsRoute %}
+  <script src="https://cdn.jsdelivr.net/npm/underscore@1.13.6/underscore-umd-min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+{% endif %}
+
+<!-- Alpine.js - load components before Alpine itself -->
+<script defer src="{{ siteUrl() }}webassets/alpine-components.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.13.3/dist/cdn.min.js "></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/mask@3.13.3/dist/cdn.min.js"></script>
+<!-- Custom form validation -->
+<script defer src="{{ siteUrl() }}webassets/components/form-validation.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+<script src="{{ siteUrl() }}webassets/vendor/htmx.min.js"></script>
+
+{% if not isShopProductsRoute %}
+  <script defer src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+{% endif %}
+
+{% if not isShopProductsRoute %}
+  <!-- Material UI Components -->
+  <script src="{{ siteUrl() }}webassets/components/mui-button.js"></script>
+  <script src="{{ siteUrl() }}webassets/components/mui-modal.js"></script>
+  <script src="{{ siteUrl() }}webassets/components/sweet-alerts.js"></script>
+  <script src="{{ siteUrl() }}webassets/components/onboarding.js"></script>
+{% endif %}
+
+<!-- Consolidated JavaScript file -->
+<script src="{{ siteUrl() }}webassets/consolidated.js"></script>
+<script src="{{ siteUrl() }}webassets/main.js"></script>
+
+{#<script type="text/javascript">
+  window._mfq = window._mfq || [];
+  (function() {
+    var mf = document.createElement("script");
+    mf.type = "text/javascript"; mf.defer = true;
+    mf.src = "//cdn.mouseflow.com/projects/3148102e-4d9b-48c4-be52-c32f44f146bd.js";
+    document.getElementsByTagName("head")[0].appendChild(mf);
+  })();
+</script>#}

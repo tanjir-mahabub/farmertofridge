@@ -1,0 +1,3 @@
+{% set wurl = craft.app.request.getQueryParam('u') ?? "" %}
+{% do craft.app.getSession().set("wizard_url", wurl) %}
+{% redirect 'v/wizard' %}

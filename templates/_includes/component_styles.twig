@@ -1,0 +1,149 @@
+<!-- This file is used to preserve form and input styles for TailwindCSS purging -->
+<!-- DO NOT include this file in your templates, it's just for the build process -->
+
+<div class="hidden">
+    <!-- Form elements and buttons that need to be preserved -->
+    <button class="btn">Default Button</button>
+    <button class="btn btn-dark">Dark Button</button>
+    <button class="btn btn-light">Light Button</button>
+    <button class="btn btn-yellow">Yellow Button</button>
+    <button class="btn btn-green">Green Button</button>
+    <button class="btn btn-red">Red Button</button>
+    <button class="btn btn-purple">Purple Button</button>
+    <button class="btn btn-green">Blue Button</button>
+    <button class="btn btn-sm">Small Button</button>
+    <button class="btn btn-lg">Large Button</button>
+    <button class="btn" disabled>Disabled Button</button>
+    <button type="button">Regular Button</button>
+    <button type="submit">Submit Button</button>
+    <button type="reset">Reset Button</button>
+    
+    <div class="form-group">
+        <label class="field-label">Label</label>
+        <p class="field-label-desc">Description</p>
+        <input type="text" class="form-input" placeholder="Text input">
+        <input type="password" placeholder="Password">
+        <input type="email" placeholder="Email">
+        <input type="tel" placeholder="Telephone">
+        <input type="number" placeholder="Number">
+        <input type="url" placeholder="URL">
+        <input type="date">
+        <input type="time">
+        <input type="search" placeholder="Search">
+        <textarea placeholder="Textarea"></textarea>
+        <select>
+            <option>Select option</option>
+        </select>
+        <div class="flex items-center mt-2">
+            <input type="checkbox" id="example-checkbox">
+            <label for="example-checkbox" class="ml-2 text-sm text-gray-700">Checkbox example</label>
+        </div>
+        <div class="flex items-center mt-2">
+            <input type="radio" id="example-radio">
+            <label for="example-radio" class="ml-2 text-sm text-gray-700">Radio example</label>
+        </div>
+        <div class="form-input-error input-error"></div>
+        <div class="input-success"></div>
+        <div class="error-message">Error message</div>
+        <div class="success-message">Success message</div>
+    </div>
+
+    <div class="form-row">
+        <div class="w-1/2 form-col"></div>
+        <div class="w-1/2 form-col"></div>
+    </div>
+    <div class="form-actions">
+        <button class="btn btn-light">Cancel</button>
+        <button class="btn btn-green">Submit</button>
+    </div>
+
+    <!-- Address form specific styles -->
+    <div class="address-form">
+        <div class="form-group">
+            <label class="field-label">Address Name</label>
+            <p class="field-label-desc">A name to help you identify this address.</p>
+            <input type="text" placeholder="Home, Work, etc.">
+        </div>
+        <div class="address-checkbox-group">
+            <input type="checkbox" id="default-shipping">
+            <label for="default-shipping">Set as default shipping address</label>
+        </div>
+        <div class="form-actions">
+            <button class="btn btn-light">Cancel</button>
+            <button class="btn btn-green">Save Address</button>
+        </div>
+    </div>
+    
+    <!-- Modal and Overlay styles -->
+    <div class="overlay">
+        <div class="overlay-content">
+            <div class="flex justify-between items-center">
+                <h1 class="text-3xl font-bold text-white">Modal Title</h1>
+                <button type="button" class="text-2xl font-bold text-white transition-colors hover:text-green-300">
+                    <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="mb-6">
+                <h2 class="mb-2 text-xl">Modal subtitle</h2>
+                <p class="text-gray-300">Modal description text</p>
+            </div>
+            
+            <div class="mb-6">
+                <label class="text-white field-label">Input Label</label>
+                <div class="relative">
+                    <input type="text" class="text-white bg-gray-800 border-gray-600 form-input focus:ring-green-400 focus:border-green-500">
+                    <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+                        <svg class="w-5 h-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+                </div>
+                <p class="mt-2 text-sm text-red-400">Error message</p>
+            </div>
+            
+            <div class="flex justify-end pt-2">
+                <button type="button" class="mr-3 btn btn-dark">Cancel</button>
+                <button type="button" class="btn btn-green">
+                    <span>Confirm</span>
+                    <span class="hidden">Loading...</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cards, alerts, tables and other components -->
+    <div class="card">
+        <div class="card-title">Card Title</div>
+        <div class="card-body">Card Body</div>
+        <div class="card-footer">Card Footer</div>
+    </div>
+
+    <div class="alert alert-blue alert-red alert-green alert-yellow alert-dark">Alert</div>
+    <div class="error-msg">Error message</div>
+
+    <table class="table">
+        <tr class="table-header">
+            <th>Header</th>
+        </tr>
+        <tr class="table-row">
+            <td>Cell</td>
+        </tr>
+        <tr class="table-row first-col-bold">
+            <td>Bold First Column</td>
+        </tr>
+    </table>
+
+    <!-- Other utility components -->
+    <div class="section-container">
+        <h2 class="section-title">Section Title</h2>
+    </div>
+
+    <div class="badge badge-dark badge-green badge-red badge-yellow badge-blue badge-purple">Badge</div>
+
+    <div class="scrollbar-hide">Scrollbar hidden content</div>
+</div>
+

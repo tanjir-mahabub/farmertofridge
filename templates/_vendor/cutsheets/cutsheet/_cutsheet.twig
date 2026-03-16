@@ -1,0 +1,35 @@
+{% if cutsheet is not defined %}
+	<span>Cutsheet not defined.</span>
+	{% exit %}
+{% endif %}
+
+{% if tab is not defined %}
+	<span>Cutsheet tab not defined.</span>
+	{% exit %}
+{% endif %}
+
+{% if tab not in ['edit','summary','preview'] %}
+	{% exit 404 %}
+{% endif %}
+
+<div class="flex absolute flex-col w-full h-full">
+	<div class="flex flex-col justify-between items-center pt-2 bg-gray-700 md:flex-row md:px-4 md:h-12 shrink-0">
+		<h2 class="mb-2 text-lg font-semibold text-gray-100 md:text-xl md:mb-0">Cutsheet:	{{ cutsheet.title }}
+		{% if currentUser.admin %}
+		<a class="px-2 py-1 text-xs btn-dark" target="_blank" href="{{cutsheet.cpEditUrl ?? '#'}}">Craft Edit</a>
+		{% endif %}
+		</h2>
+
+		<div class="flex w-full text-base font-semibold capitalize justify-stretch md:w-max md:space-x-2">
+			{% set links = ['edit','summary','preview'] %}
+			{% for link in links %}
+				<a class="inline-block text-center grow px-4 py-2 border-t border-r border-l border-gray-700 {{link == tab ? 'bg-white text-blue-500' : 'bg-gray-200 hover:bg-white text-black border-b'}}" href="{{siteUrl(base_url ~ '/' ~ link)}}">{{link}}</a>
+			{% endfor %}
+		</div>
+
+	</div>
+
+	<div class="overflow-y-scroll grow">
+		{% include dirname(_self) ~'_cutsheet_' ~ tab ~ '.twig' %}
+	</div>
+</div>

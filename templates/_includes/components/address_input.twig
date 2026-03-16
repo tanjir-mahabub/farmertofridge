@@ -1,0 +1,541 @@
+{% if addressField is not defined or addressFieldName is not defined %}
+    {% exit %}
+{% endif %}
+
+{# whether or not this is a commerce address, if so the fieldnames are different #}
+{% set commerceAddress = commerceAddress ?? false %}
+
+{# get address details #}
+{% set street1 = (commerceAddress ? addressField.addressLine1 ?? '' : addressField.street1 ?? '') %}
+{% set street2 = (commerceAddress ? addressField.addressLine2 ?? '' : addressField.street2 ?? '') %}
+{% set state = (commerceAddress ? addressField.administrativeArea ?? '' : addressField.state ?? '') %}
+{% set city = (commerceAddress ? addressField.locality ?? '' : addressField.city ?? '') %}
+{% set zip = (commerceAddress ? addressField.postalCode ?? '' : addressField.zip ?? '') %}
+
+{% set street1_fieldname = commerceAddress ? 'addressLine1' : addressFieldName ~ '[street1]' %}
+{% set street2_fieldname = commerceAddress ? 'addressLine2' : addressFieldName ~ '[street2]' %}
+{% set state_fieldname = commerceAddress ? 'administrativeArea' : addressFieldName ~ '[state]' %}
+{% set city_fieldname = commerceAddress ? 'locality' : addressFieldName ~ '[city]' %}
+{% set zip_fieldname = commerceAddress ? 'postalCode' : addressFieldName ~ '[zip]' %}
+
+{% set countries = craft.app.getAddresses().getCountryRepository().getAll() %}
+
+{% set country = commerceAddress ? countries[addressField.countryCode ?? ''].name ?? '' : addressField.country ?? '' %}
+
+{% set labelClass = labelClass ?? "field-label" %}
+{% set inputClass = inputClass ?? "form-input" %}
+
+{# Build formatted address for display #}
+{% set hasExistingAddress = street1 is not empty %}
+
+<div class="w-full" x-data="addressinput($id('address-input'), {{commerceAddress ? 'true' : 'false'}}, {{ hasExistingAddress ? 'true' : 'false' }})" x-bind:id="id" @click.outside="showSuggestions = false">
+
+    {# Main Container #}
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+
+        {% block top_fields %}{% endblock %}
+
+        {# Search Section #}
+        <div class="p-5 border-b border-gray-100 overflow-visible" :class="{ 'bg-gray-50': addressFilled }">
+            {# Search Input Wrapper #}
+            <div class="relative">
+                {# Search Icon #}
+                <div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
+                    <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </div>
+
+                {# Search Input #}
+                <input
+                    type="text"
+                    x-bind:id="id+'-search'"
+                    x-model="searchQuery"
+                    @input.debounce.300ms="searchAddress()"
+                    @focus="if(suggestions.length > 0) showSuggestions = true"
+                    @keydown.escape="showSuggestions = false"
+                    @keydown.enter.prevent=""
+                    style="padding-left: 40px;"
+                    class="w-full py-3 pr-16 text-base text-gray-900 placeholder-gray-400 bg-white rounded-lg border border-gray-300 transition-all duration-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                    placeholder="Search your address..."
+                    autocomplete="off"
+                >
+
+                {# Loading Spinner / AU Badge #}
+                <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                    <template x-if="isSearching">
+                        <svg class="w-5 h-5 text-emerald-500 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </template>
+                    <template x-if="!isSearching">
+                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold text-emerald-700 bg-emerald-100 rounded">AU</span>
+                    </template>
+                </div>
+
+                {# Suggestion Cards Dropdown - Inside relative wrapper #}
+                <div
+                    x-show="showSuggestions && suggestions.length > 0"
+                    x-cloak
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 -translate-y-2"
+                    x-transition:enter-end="opacity-100 translate-y-0"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 -translate-y-2"
+                    class="absolute left-0 right-0 mt-1 bg-white rounded-lg border border-gray-200 shadow-2xl"
+                    style="z-index: 9999; top: 100%;"
+                >
+                    <div class="overflow-y-auto max-h-60 rounded-lg">
+                        <template x-for="(suggestion, index) in suggestions" :key="suggestion.place_id">
+                            <div
+                                @click="selectSuggestion(suggestion)"
+                                class="flex items-center p-3 space-x-3 cursor-pointer transition-all duration-150 border-b border-gray-50 last:border-b-0 hover:bg-emerald-50 group"
+                            >
+                                <div class="flex flex-shrink-0 justify-center items-center w-8 h-8 bg-emerald-100 rounded-full transition-colors group-hover:bg-emerald-200">
+                                    <svg class="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
+                                    </svg>
+                                </div>
+                                <div class="overflow-hidden flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-gray-900 truncate" x-text="suggestion.structured_formatting?.main_text || suggestion.description.split(',')[0]"></p>
+                                    <p class="text-xs text-gray-500 truncate" x-text="suggestion.structured_formatting?.secondary_text || suggestion.description.split(',').slice(1).join(',')"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# Address Fields Section #}
+        <div
+            x-show="addressFilled"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            class="p-5 bg-gradient-to-b from-gray-50 to-white"
+        >
+            {# Success Header #}
+            <div class="pb-4 mb-5 border-b border-gray-200">
+                <div class="flex items-center space-x-2 mb-3">
+                    <div class="flex justify-center items-center w-6 h-6 bg-emerald-500 rounded-full">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium text-gray-700">Address found</span>
+                </div>
+                <button
+                    type="button"
+                    @click="clearAddress()"
+                    class="flex items-center px-3 py-1.5 text-sm font-medium text-gray-600 bg-white rounded-lg border border-gray-200 shadow-sm transition-all duration-150 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800"
+                >
+                    <svg class="mr-1.5 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Search again
+                </button>
+            </div>
+
+            {# Form Fields #}
+            <div class="space-y-5">
+                {# Street Address #}
+                <div class="group">
+                    <label class="block mb-2 text-sm font-medium text-gray-700">
+                        Street Address <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <div class="flex absolute inset-y-0 left-0 items-center justify-center w-12 pointer-events-none">
+                            <svg class="w-5 h-5 text-gray-400 transition-colors group-focus-within:text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                            </svg>
+                        </div>
+                        <input
+                            type="text"
+                            x-model="street1"
+                            name="{{street1_fieldname}}"
+                            readonly
+                            style="padding-left: 40px;"
+                            class="w-full py-3 pr-4 !pl-10 text-gray-900 placeholder-gray-400 rounded-lg border border-gray-200 transition-all duration-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 focus:outline-none bg-gray-50 cursor-not-allowed"
+                            placeholder="123 Main Street"
+                        >
+                    </div>
+                </div>
+
+                {# Apartment / Unit #}
+                <div class="group">
+                    <label class="block mb-2 text-sm font-medium text-gray-700">
+                        Apartment / Unit
+                        <span class="ml-1 text-xs font-normal text-gray-400">(Optional)</span>
+                    </label>
+                    <div class="relative">
+                        <div class="flex absolute inset-y-0 left-0 items-center justify-center w-12 pointer-events-none">
+                            <svg class="w-5 h-5 text-gray-400 transition-colors group-focus-within:text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                            </svg>
+                        </div>
+                        <input
+                            type="text"
+                            x-model="street2"
+                            style="padding-left: 40px;"
+                            name="{{street2_fieldname}}"
+                            
+                            class="w-full py-3 pr-4 !pl-10 text-gray-900 placeholder-gray-400 rounded-lg border border-gray-200 transition-all duration-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 focus:outline-none"
+                            placeholder="Unit 4B, Apt 12, Suite 100..."
+                        >
+                    </div>
+                </div>
+
+                {# City, State, Postcode Grid #}
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    {# Suburb / City #}
+                    <div class="group sm:col-span-1">
+                        <label class="block mb-2 text-sm font-medium text-gray-700">
+                            Suburb / City <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            x-model="city"
+                            name="{{city_fieldname}}"
+                            readonly
+                            class="w-full py-3 px-4 text-gray-900 placeholder-gray-400 rounded-lg border border-gray-200 transition-all duration-200 bg-gray-50 cursor-not-allowed"
+                            placeholder="Melbourne"
+                        >
+                    </div>
+
+                    {# State #}
+                    <div class="group sm:col-span-1">
+                        <label class="block mb-2 text-sm font-medium text-gray-700">
+                            State <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            x-model="state"
+                            name="{{state_fieldname}}"
+                            readonly
+                            class="w-full py-3 px-4 text-gray-900 placeholder-gray-400 rounded-lg border border-gray-200 transition-all duration-200 bg-gray-50 cursor-not-allowed"
+                            placeholder="VIC"
+                        >
+                    </div>
+
+                    {# Postcode #}
+                    <div class="group sm:col-span-1">
+                        <label class="block mb-2 text-sm font-medium text-gray-700">
+                            Postcode <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            x-model="zip"
+                            name="{{zip_fieldname}}"
+                            readonly
+                            class="w-full py-3 px-4 text-gray-900 placeholder-gray-400 rounded-lg border border-gray-200 transition-all duration-200 bg-gray-50 cursor-not-allowed"
+                            placeholder="3000"
+                        >
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# Empty State / Hint #}
+        <div x-show="!addressFilled" x-cloak class="px-5 pb-5">
+            <div class="flex items-center p-4 space-x-3 bg-blue-50 rounded-lg border border-blue-100">
+                <div class="flex-shrink-0">
+                    <svg class="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+                    </svg>
+                </div>
+                <p class="text-sm text-blue-700">
+                    Start typing to search for Australian addresses. Select a suggestion to auto-fill the form.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    {# Hidden fields for country #}
+    <input type="hidden" name="{% if commerceAddress %}country{% else %}{{addressFieldName}}[country]{% endif %}" x-model="country">
+    {% if commerceAddress %}
+    <input type="hidden" name="countryCode" x-model="countryCode">
+    {% endif %}
+
+    {% if commerceAddress == false %}
+    <input type="hidden" x-bind:id="id+'-lat'" name="{{addressFieldName}}[lat]" value="{{addressField.lat ?? ''}}">
+    <input type="hidden" x-bind:id="id+'-lng'" name="{{addressFieldName}}[lng]" value="{{addressField.lng ?? ''}}">
+    <input type="hidden" x-bind:id="id+'-placeId'" name="{{addressFieldName}}[placeId]" value="{{addressField.placeId ?? ''}}">
+    <input type="hidden" x-bind:id="id+'-formatted'" name="{{addressFieldName}}[formatted]" value="{{addressField.formatted ?? ''}}">
+    <input type="hidden" x-bind:id="id+'-raw'" name="{{addressFieldName}}[raw]" value="{{(addressField.raw ?? false) ? (addressField.raw|json_encode) : null}}">
+    {% endif %}
+</div>
+
+{% if (googlePlacesApi is not defined or googlePlacesApi) %}
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('addressinput', (_id, _iscommerce, _hasExisting) => ({
+        id: _id,
+        iscommerce: _iscommerce,
+        countries: {{countries|map((c) => c.name)|json_encode|raw}},
+        countryCodes: {{countries|keys|json_encode|raw}},
+
+        // Address fields (editable)
+        street1: '{{ street1|e('js') }}',
+        street2: '{{ street2|e('js') }}',
+        city: '{{ city|e('js') }}',
+        state: '{{ state|e('js') }}',
+        zip: '{{ zip|e('js') }}',
+        country: '{{ country|e('js') }}',
+        countryCode: '{{ addressField.countryCode ?? 'AU' }}',
+
+        // UI state
+        addressFilled: _hasExisting,
+
+        // Search state
+        searchQuery: '',
+        suggestions: [],
+        showSuggestions: false,
+        isSearching: false,
+        highlightedIndex: -1,
+        autocompleteService: null,
+        placesService: null,
+        sessionToken: null,
+
+        init() {
+            // Initialize Google Places services
+            this.$nextTick(() => {
+                this.initGoogleServices();
+            });
+        },
+
+        initGoogleServices() {
+            if (window.google && window.google.maps && window.google.maps.places) {
+                this.autocompleteService = new google.maps.places.AutocompleteService();
+                // Create a dummy div for PlacesService (required by the API)
+                const dummyDiv = document.createElement('div');
+                this.placesService = new google.maps.places.PlacesService(dummyDiv);
+                this.sessionToken = new google.maps.places.AutocompleteSessionToken();
+            }
+        },
+
+        searchAddress() {
+            if (!this.searchQuery || this.searchQuery.length < 3) {
+                this.suggestions = [];
+                this.showSuggestions = false;
+                return;
+            }
+
+            if (!this.autocompleteService) {
+                this.initGoogleServices();
+                if (!this.autocompleteService) return;
+            }
+
+            this.isSearching = true;
+
+            this.autocompleteService.getPlacePredictions({
+                input: this.searchQuery,
+                componentRestrictions: { country: 'au' },
+                types: ['address'],
+                sessionToken: this.sessionToken
+            }, (predictions, status) => {
+                this.isSearching = false;
+
+                if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+                    this.suggestions = predictions;
+                    this.showSuggestions = true;
+                    this.highlightedIndex = -1;
+                } else {
+                    this.suggestions = [];
+                    this.showSuggestions = false;
+                }
+            });
+        },
+
+        selectSuggestion(suggestion) {
+            this.showSuggestions = false;
+            this.isSearching = true;
+
+            // Get full place details
+            this.placesService.getDetails({
+                placeId: suggestion.place_id,
+                fields: ['address_components', 'formatted_address', 'geometry'],
+                sessionToken: this.sessionToken
+            }, (place, status) => {
+                this.isSearching = false;
+
+                if (status === google.maps.places.PlacesServiceStatus.OK && place) {
+                    this.processPlaceDetails(place);
+                    // Create new session token for next search
+                    this.sessionToken = new google.maps.places.AutocompleteSessionToken();
+                }
+            });
+        },
+
+        processPlaceDetails(place) {
+            if (!place.address_components) return;
+
+            // Process the address components
+            const components = {
+                street_number: '',
+                route: '',
+                subpremise: '',
+                locality: '',
+                sublocality_level_1: '',
+                administrative_area_level_1: '',
+                postal_code: '',
+                country: '',
+                country_code: ''
+            };
+
+            // Extract address components
+            for (const component of place.address_components) {
+                const type = component.types[0];
+                if (type === 'country') {
+                    components.country = component.long_name;
+                    components.country_code = component.short_name;
+                } else if (type === 'administrative_area_level_1') {
+                    // Use full state name for Australian states (e.g., "Victoria" instead of "VIC")
+                    components.administrative_area_level_1 = component.long_name;
+                } else if (components[type] !== undefined) {
+                    components[type] = component.long_name;
+                }
+            }
+
+            // Build the street address
+            const streetAddress = (components.street_number + ' ' + components.route).trim();
+
+            // Use sublocality if locality is empty (for some addresses)
+            const cityValue = components.locality || components.sublocality_level_1;
+
+            // Update Alpine data - populate the editable fields
+            this.street1 = streetAddress;
+            this.city = cityValue;
+            this.state = components.administrative_area_level_1;
+            this.zip = components.postal_code;
+            this.country = components.country;
+            this.countryCode = components.country_code || 'AU';
+
+            // Helper: scan geocoder results array for any postal_code component
+            const extractPostcode = (results) => {
+                if (!results) return null;
+                // First pass: prefer results whose own type is postal_code
+                for (const result of results) {
+                    if (result.types && result.types.includes('postal_code')) {
+                        const pc = result.address_components.find(c => c.types.includes('postal_code'));
+                        if (pc) return pc.short_name;
+                    }
+                }
+                // Second pass: any component with type postal_code
+                for (const result of results) {
+                    for (const comp of result.address_components) {
+                        if (comp.types.includes('postal_code')) return comp.short_name;
+                    }
+                }
+                return null;
+            };
+
+            // Helper: scan geocoder results array for administrative_area_level_1
+            const extractState = (results) => {
+                if (!results) return null;
+                for (const result of results) {
+                    const comp = result.address_components.find(c => c.types.includes('administrative_area_level_1'));
+                    if (comp) return comp.long_name;
+                }
+                return null;
+            };
+
+            // If postal code or state is missing, run three fallback strategies in sequence
+            if (!this.zip || !this.state) {
+                const geocoder = new google.maps.Geocoder();
+                const lat = place.geometry && place.geometry.location ? place.geometry.location.lat() : null;
+                const lng = place.geometry && place.geometry.location ? place.geometry.location.lng() : null;
+                const formattedAddress = place.formatted_address || '';
+                const localityQuery = [cityValue, components.administrative_area_level_1, components.country].filter(Boolean).join(', ');
+
+                if (!this.zip) console.log('[Address] No postcode from Places API.');
+                if (!this.state) console.log('[Address] No state from Places API.');
+                console.log('[Address] Strategy 1 — geocode formatted_address:', formattedAddress);
+
+                // Strategy 1: geocode the formatted address string
+                geocoder.geocode({ address: formattedAddress }, (r1, s1) => {
+                    console.log('[Address] Strategy 1 status:', s1, '| results:', JSON.stringify(r1));
+                    const pc1 = extractPostcode(r1);
+                    const st1 = extractState(r1);
+                    if (pc1 && !this.zip) { console.log('[Address] Strategy 1 found postcode:', pc1); this.zip = pc1; }
+                    if (st1 && !this.state) { console.log('[Address] Strategy 1 found state:', st1); this.state = st1; }
+                    if (this.zip && this.state) return;
+
+                    // Strategy 2: reverse geocode lat/lng
+                    if (lat !== null && lng !== null) {
+                        console.log('[Address] Strategy 2 — reverse geocode lat/lng:', lat, lng);
+                        geocoder.geocode({ location: { lat, lng } }, (r2, s2) => {
+                            console.log('[Address] Strategy 2 status:', s2, '| results:', JSON.stringify(r2));
+                            const pc2 = extractPostcode(r2);
+                            const st2 = extractState(r2);
+                            if (pc2 && !this.zip) { console.log('[Address] Strategy 2 found postcode:', pc2); this.zip = pc2; }
+                            if (st2 && !this.state) { console.log('[Address] Strategy 2 found state:', st2); this.state = st2; }
+                            if (this.zip && this.state) return;
+
+                            // Strategy 3: geocode suburb + state
+                            console.log('[Address] Strategy 3 — geocode locality query:', localityQuery);
+                            geocoder.geocode({ address: localityQuery }, (r3, s3) => {
+                                console.log('[Address] Strategy 3 status:', s3, '| results:', JSON.stringify(r3));
+                                const pc3 = extractPostcode(r3);
+                                const st3 = extractState(r3);
+                                if (pc3 && !this.zip) { console.log('[Address] Strategy 3 found postcode:', pc3); this.zip = pc3; }
+                                if (st3 && !this.state) { console.log('[Address] Strategy 3 found state:', st3); this.state = st3; }
+                                if (!this.zip) console.warn('[Address] All 3 strategies failed to find a postcode. User must enter manually.');
+                                if (!this.state) console.warn('[Address] All 3 strategies failed to find a state. User must enter manually.');
+                            });
+                        });
+                    } else {
+                        // No geometry, go straight to strategy 3
+                        console.log('[Address] Strategy 3 — geocode locality query:', localityQuery);
+                        geocoder.geocode({ address: localityQuery }, (r3, s3) => {
+                            console.log('[Address] Strategy 3 status:', s3, '| results:', JSON.stringify(r3));
+                            const pc3 = extractPostcode(r3);
+                            const st3 = extractState(r3);
+                            if (pc3 && !this.zip) { console.log('[Address] Strategy 3 found postcode:', pc3); this.zip = pc3; }
+                            if (st3 && !this.state) { console.log('[Address] Strategy 3 found state:', st3); this.state = st3; }
+                            if (!this.zip) console.warn('[Address] All strategies failed to find a postcode. User must enter manually.');
+                            if (!this.state) console.warn('[Address] All strategies failed to find a state. User must enter manually.');
+                        });
+                    }
+                });
+            }
+
+            // Clear search input
+            this.searchQuery = '';
+            this.suggestions = [];
+
+            // Show the editable address fields
+            this.addressFilled = true;
+
+            this.$nextTick(() => {});
+        },
+
+        clearAddress() {
+            this.addressFilled = false;
+            this.street1 = '';
+            this.street2 = '';
+            this.city = '';
+            this.state = '';
+            this.zip = '';
+            this.country = '';
+            this.countryCode = 'AU';
+            this.searchQuery = '';
+            this.suggestions = [];
+
+            // Focus the search input after clearing
+            this.$nextTick(() => {
+                const searchInput = document.getElementById(this.id + '-search');
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            });
+        }
+    }));
+});
+{% endjs %}
+{% endif %}
+

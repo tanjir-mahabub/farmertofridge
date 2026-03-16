@@ -1,0 +1,33 @@
+{% extends dirname(_self) ~ '_product_layout.twig' %}
+
+{% block product_content %}
+<div class="p-4 border border-gray-300 rounded-lg">
+    <div class="flex">
+        <div class="flex flex-col w-1/2">
+            {% set imgdata = product.image.all()|map(img => {id: img.id, thumb: img.getUrl('thumb'), full: img.getUrl('medium')}) %}
+            <div x-data="{images: {{imgdata|json_encode}}, selected_img: 0}">
+            <div class="h-96">
+            <img class="object-contain w-full h-full" x-bind:src="images[selected_img].full">
+            </div>
+            <div class="flex w-full my-2">
+            <template x-for="(img, index) in images" :key="img.id">
+                <img class="shrink min-w-0 mx-1 p-2 border border-gray-300 cursor-pointer hover:border-blue-300" x-bind:src="img.thumb" x-on:click="selected_img = index">
+            </template>
+            </div>
+            </div>
+        </div>
+        <div class="p-4">
+            <h1 class="text-2xl font-bold mb-4">{{product.title}}</h1>
+            <div>
+                Farm: {{product.farmId[0].title ?? 'no farm'}}
+            </div>
+            <div>
+                Butcher: {{product.butcherId[0].title ?? 'no butcher'}}
+            </div>
+            <div class="my-4">
+                {{product.shortDescription|nl2br}}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

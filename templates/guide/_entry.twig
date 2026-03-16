@@ -1,0 +1,35 @@
+{% extends "_layout.twig" %}
+
+{% set entry = entry ?? craft.entries()
+  .section('blog')
+  .slug(entrySlug ?? craft.app.request.getSegment(2))
+  .one() %}
+
+{% if not entry %}
+  {% exit 404 %}
+{% endif %}
+
+
+
+{% set page_title = "Getting Started with Farmer to Fridge | " ~ entry.title %}
+
+{% block body_content %}
+
+
+
+  {% set categoryIds = entry.postCategories.ids() %}
+  {% set relatedPosts = craft.entries()
+    .section('blog')
+    .postCategories(categoryIds)
+    .id('not ' ~ entry.id)
+    .limit(4)
+    .all() %}
+
+  {% include '_components/guide/post_reader.twig' with {
+    entry: entry,
+    blogTitle: 'Blog',
+    blogType: 'blog',
+    relatedPosts: relatedPosts
+  } %}
+
+{% endblock %}

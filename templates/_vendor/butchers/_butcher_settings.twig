@@ -1,0 +1,24 @@
+{% set links = ['main','certificates'] %}
+
+{% set base_url = base_url ~ '/settings' %}
+
+{% if (tab ?? false) not in links %}
+	{% redirect base_url ~ '/main' %}
+{% endif %}
+
+<div class="flex flex-col absolute w-full h-full">
+	<div class="flex flex-col md:flex-row justify-between items-center bg-gray-700 md:px-4 md:h-12 pt-2">
+		<h2 class="text-lg md:text-xl font-bold mb-2 md:mb-0 text-gray-100">Butcher Settings</h2>
+
+		<div class="flex w-full justify-stretch md:w-max md:space-x-2 font-semibold text-base capitalize">
+			{% for link in links %}
+				<a class="inline-block text-center grow px-4 py-2 border-t border-r border-l border-gray-700 {{link == tab ? 'bg-white text-blue-500' : 'bg-gray-200 hover:bg-white text-black border-b'}}" href="{{siteUrl(base_url ~ '/' ~ link)}}">{{link}}</a>
+			{% endfor %}
+		</div>
+
+	</div>
+
+	<div class="grow overflow-y-scroll">
+		{% include dirname(_self) ~'_butcher_settings_' ~ tab ~ '.twig' %}
+	</div>
+</div>

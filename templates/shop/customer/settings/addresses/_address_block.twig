@@ -1,0 +1,61 @@
+
+{% set editUrl = '/shop/customer/settings/addresses/edit?addressId=' ~ address.id %}
+
+<div class="p-2 md:w-1/2 lg:w-1/3">
+  <div class="card relative">
+    <div class="card-body">
+      <div class="w-full flex justify-between items-center mb-2">
+        <p class="font-medium">{{ address.title }}</p>
+        <div>
+          <a href="{{ url(editUrl) }}" class="btn-green btn-sm">Edit</a>
+
+          {# Use custom delete endpoint that handles orphaned records #}
+          <button type="button" class="btn-red btn-sm" onclick="deleteAddress({{ address.id }})">Delete</button>
+        </div>
+      </div>
+
+      <div class="text-sm text-gray-600">{{ address|address }}</div>
+
+      <div class="absolute top-4 right-4">
+        {% if address.isPrimaryBilling %}
+          <span title="{{ 'Primary billing address'|t }}" class="badge-blue">💳</span>
+        {% endif %}
+        {% if address.isPrimaryShipping %}
+          <span title="{{ 'Primary shipping address'|t }}" class="badge-green">📦</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# Put this script once on the page #}
+<script>
+  function deleteAddress(addressId) {
+    showDeleteConfirmAlert(
+      'Delete Address',
+      'Are you sure you want to delete this address?',
+      function () {
+        fetch('/api/delete-address', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
+          },
+          body: JSON.stringify({ addressId: addressId })
+        })
+        .then(r => r.json())
+        .then(res => {
+          if (res.success) {
+            window.location.reload();
+          } else {
+            alert(res.error || 'Failed to delete address');
+          }
+        })
+        .catch(err => {
+          console.error(err);
+          alert('Error deleting address');
+        });
+      }
+    );
+  }
+</script>

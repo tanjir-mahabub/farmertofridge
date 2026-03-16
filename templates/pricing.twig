@@ -1,0 +1,250 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Pricing" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-24 bg-gradient-to-r from-emerald-700 to-emerald-900 text-white">
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Vendor Pricing</h1>
+            <p class="text-xl text-emerald-100">Simple, transparent pricing for farm partners and meat producers</p>
+        </div>
+    </div>
+</section>
+
+{# Pricing Plans Section #}
+<section class="py-20 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">OUR PRICING</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Choose the Right Plan for Your Business</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">We offer flexible pricing options designed to help meat producers of all sizes connect with more customers and grow their business.</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <!-- Starter Plan -->
+            <div class="border border-gray-200 rounded-lg transition-all duration-300 hover:shadow-lg">
+                <div class="p-8 border-b border-gray-200">
+                    <h3 class="text-2xl font-bold text-gray-900">Starter</h3>
+                    <p class="mt-4 text-gray-600">Perfect for small farms just getting started with direct-to-consumer sales.</p>
+                    <div class="mt-6">
+                        <span class="text-4xl font-bold text-gray-900">$49</span>
+                        <span class="text-gray-600">/month</span>
+                    </div>
+                    <a href="/login/register/vendor" class="mt-8 block w-full py-3 px-4 text-center font-medium rounded-md border-2 border-emerald-600 text-emerald-600 hover:bg-emerald-50 transition-colors duration-200">
+                        Get Started
+                    </a>
+                </div>
+                <div class="p-8">
+                    <h4 class="text-lg font-semibold mb-4">What's included:</h4>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">List up to 20 products</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Basic business profile</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">5% commission on sales</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Weekly payouts</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Email support</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Professional Plan -->
+            <div class="border-2 border-emerald-600 rounded-lg relative transition-all duration-300 hover:shadow-lg transform scale-105">
+                <div class="absolute top-0 inset-x-0 transform -translate-y-1/2">
+                    <span class="bg-emerald-600 text-white text-sm font-semibold py-1 px-4 rounded-full">Most Popular</span>
+                </div>
+                <div class="p-8 border-b border-gray-200">
+                    <h3 class="text-2xl font-bold text-gray-900">Professional</h3>
+                    <p class="mt-4 text-gray-600">Ideal for established farms looking to expand their direct sales channel.</p>
+                    <div class="mt-6">
+                        <span class="text-4xl font-bold text-gray-900">$99</span>
+                        <span class="text-gray-600">/month</span>
+                    </div>
+                    <a href="/login/register/vendor" class="mt-8 block w-full py-3 px-4 text-center font-medium rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors duration-200">
+                        Get Started
+                    </a>
+                </div>
+                <div class="p-8">
+                    <h4 class="text-lg font-semibold mb-4">What's included:</h4>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Unlimited products</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Enhanced business profile</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">3.5% commission on sales</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Bi-weekly payouts</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Priority email & phone support</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Featured in regional searches</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Enterprise Plan -->
+            <div class="border border-gray-200 rounded-lg transition-all duration-300 hover:shadow-lg">
+                <div class="p-8 border-b border-gray-200">
+                    <h3 class="text-2xl font-bold text-gray-900">Enterprise</h3>
+                    <p class="mt-4 text-gray-600">Custom solutions for large-scale producers and cooperatives.</p>
+                    <div class="mt-6">
+                        <span class="text-4xl font-bold text-gray-900">Custom</span>
+                    </div>
+                    <a href="/login/register/vendor?enterprise=true" class="mt-8 block w-full py-3 px-4 text-center font-medium rounded-md border-2 border-emerald-600 text-emerald-600 hover:bg-emerald-50 transition-colors duration-200">
+                        Contact Us
+                    </a>
+                </div>
+                <div class="p-8">
+                    <h4 class="text-lg font-semibold mb-4">What's included:</h4>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Everything in Professional</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Custom commission structure</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">API access</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Dedicated account manager</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Custom reporting</span>
+                        </li>
+                        <li class="flex items-start">
+                            <svg class="h-6 w-6 text-emerald-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                            <span class="text-gray-600">Premium placement in searches</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# FAQ Section #}
+<section class="py-20 bg-gray-50 w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">COMMON QUESTIONS</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Frequently Asked Questions</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">Find answers to common questions about our vendor pricing and services.</p>
+        </div>
+        
+        <div class="max-w-7xl mx-auto px-6 ">
+            <div class="space-y-6">
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">How are commissions calculated?</h3>
+                    <p class="text-gray-600">Commissions are calculated as a percentage of the total order value, excluding any taxes and delivery fees. They are automatically deducted from your payouts.</p>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">When will I receive my payments?</h3>
+                    <p class="text-gray-600">Payment schedules depend on your plan: Starter plans receive weekly payouts, Professional plans receive bi-weekly payouts, and Enterprise plans can negotiate custom payout schedules.</p>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Can I upgrade or downgrade my plan?</h3>
+                    <p class="text-gray-600">Yes, you can upgrade or downgrade your plan at any time through your vendor dashboard. Changes will take effect at the start of your next billing cycle.</p>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">Is there a contract or commitment?</h3>
+                    <p class="text-gray-600">There is no long-term contract. All plans are month-to-month, and you can cancel at any time. Enterprise plans may have custom terms based on your specific needs.</p>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">What payment methods are accepted?</h3>
+                    <p class="text-gray-600">We accept all major credit cards for monthly subscription payments. Enterprise customers may also set up direct bank transfers.</p>
+                </div>
+                <div class="bg-white rounded-lg shadow-sm p-6">
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3">What kind of support do I get?</h3>
+                    <p class="text-gray-600">Support varies by plan: Starter plans receive email support with 48-hour response times, Professional plans get priority email and phone support, and Enterprise plans include a dedicated account manager.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# CTA Section #}
+<section class="py-20 bg-emerald-700 text-white w-full">
+    <div class="container mx-auto px-6 text-center">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6">Ready to Grow Your Meat Business?</h2>
+        <p class="text-xl text-emerald-100 mb-10 max-w-3xl mx-auto">Join our platform of premium meat producers and connect directly with customers who value quality and sustainability.</p>
+        <div class="flex flex-wrap justify-center gap-4">
+            <a href="/login/register/vendor" class="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200">
+                Become a Vendor
+            </a>
+            <a href="/contact" class="border-2 border-white text-white hover:bg-white hover:text-emerald-800 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200">
+                Contact Sales
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endblock %} 

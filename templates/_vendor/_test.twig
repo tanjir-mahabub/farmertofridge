@@ -1,0 +1,109 @@
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = 'Test' %}
+
+{% block dashboard_header %}
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+
+<div x-data="test" class="p-4">
+
+    <p>Status: <span x-text="status"></span><p>
+    <p x-text="response" class="pt-5"><p>
+
+    <select x-model="action">
+        <template x-for="act in actions">
+        <option x-bind:value="act" x-text="act"></option>
+        </template>
+    </select>
+
+    <p class="pt-5 field-label">orderNumber</p>
+    <input type="text" x-model="orderNumber">
+
+    <div x-show="action=='create-order'">
+        <p class="pt-5 field-label">businessId</p>
+        <input type="text" x-model="businessId">
+    </div>
+
+    <div x-show="action=='add-line-item'">
+        <p class="pt-5 field-label">productId</p>
+        <input type="text" x-model="productId">
+    </div>
+
+    <div x-show="action=='remove-line-item' || action=='update-line-item'">
+        <p class="pt-5 field-label">lineItemId</p>
+        <input type="text" x-model="lineItemId">
+    </div>
+
+    <button type="button" class="btn-green" x-on:click.debounce.stop="submit()">submit</button>
+
+</div>
+
+
+
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('test', () => ({
+        status: "initial",
+        response: "nothing",
+        orderNumber: "",
+        productId: "",
+        businessId: "",
+        lineItemId: "",
+        actions: ["create-order","get-order","update-line-item","add-line-item","remove-line-item"],
+        action: null,
+        init() {
+            this.action = this.actions[0];
+        },
+        submit() {
+
+            this.status = "sent";
+            
+            var postdata = {
+                orderNumber: this.orderNumber,
+                productId: this.productId,
+                businessId: this.businessId,
+                lineItemId: this.lineItemId,
+                qty: 5,
+            };
+
+            postdata[csrfTokenName] = csrfTokenValue;
+
+            axios.post('{{siteUrl("actions/hacmod/orders")}}/' + this.action, postdata, {
+                headers: {
+                'Accept': 'application/json'
+                }
+            })
+            .then((response) => {
+                console.log(response.data);
+                //let data = response.data;
+                //console.log(data);
+            })
+            .catch((error) => {
+                console.log(error.response.data);
+                /*let response = error.response;
+                //request error
+                if (response.status == "400") {
+                    let data = response.data;
+                    console.log(data.message);
+                    
+                } else {
+                    console.log(response);
+                }*/
+            })
+            .finally(() => {
+                this.status = "received";
+            });
+        }
+    }));
+});
+
+{% endjs %}
+{##}
+
+{% endblock %}

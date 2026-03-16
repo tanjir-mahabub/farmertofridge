@@ -1,0 +1,657 @@
+{% import '_vendor/_includes/_wizard.twig' as WIZ %}
+{% include "_includes/components/asset_selector.twig" %}
+
+<form method="post" accept-charset="UTF-8" id="delete_product">
+	{{ csrfInput() }}
+	{{ actionInput('commerce/products/delete-product') }}
+	{{ hiddenInput('productId', product.id) }}
+</form>
+{% embed "_includes/components/modal.twig" with {'id': 'connections_modal', 'width': 'max-w-5xl h-full flex flex-col'} %}
+{% block content %}
+<div class="flex justify-between items-center p-2 w-full bg-gray-700">
+    <span class="font-semibold text-white">{{owner.title}} Connections</span>
+    <button type="button" class="btn-light" x-on:click="$dispatch('processor_query'); $dispatch('butcher_query'); close_modal();">Close</button>
+</div>
+<div class="relative grow">
+    {% include "_vendor/common/business_settings/_business_connections_manager.twig" with {
+        this_business: owner,
+    } %}
+</div>
+{% endblock %}
+{% endembed %}
+
+<form x-data="pdwz" id="pdwzform" x-validate method="post" x-on:submit.prevent="saveproduct()" class="flex overflow-y-auto absolute top-0 left-0 w-full h-full">
+
+    {% embed "_includes/components/modal.twig" with {'id': 'delete_product_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="p-6 text-center">
+            {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+            <h3 class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to delete this product?</h3>
+            <button type="button" x-on:click.stop="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+            <button type="button" x-on:click.stop="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'publish_product_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="p-6 text-center">
+            {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+            <h3 class="mb-5 text-lg font-normal text-gray-500">Are you sure you want to <span class="font-semibold" x-text="published ? 'Un-Publish' : 'Publish'"></span> this product?</h3>
+            <button type="button" x-on:click.stop="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+            <button type="button" x-on:click.stop="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'invalid_butcher_product_modal', 'width': 'max-w-2xl'} %}
+    {% block content %}
+        <div class="p-6 text-center">
+            {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+            <h3 class="mb-5 text-lg font-normal text-gray-500">The butcher you have chosen has not yet confirmed your connection, if you save your product will be unpublished.<br>Are you sure you want to continue?</h3>
+            <button type="button" x-on:click.stop="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+            <button type="button" x-on:click.stop="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    {% endblock %}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'invalid_processor_product_modal', 'width': 'max-w-2xl'} %}
+    {# {% block content %}
+        <div class="p-6 text-center">
+            {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+            <h3 class="mb-5 text-lg font-normal text-gray-500">The processor you have chosen has not yet confirmed your connection, if you save your product will be unpublished.<br>Are you sure you want to continue?</h3>
+            <button type="button" x-on:click.stop="confirm_callback()" class="btn-red">Yes, I'm sure</button>
+            <button type="button" x-on:click.stop="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    {% endblock %} #}
+    {% endembed %}
+
+    {% embed "_includes/components/modal.twig" with {'id': 'cutsheet_modal', 'width': 'max-w-4xl h-full'} %}
+    {% block content %}
+        {% include dirname(_self) ~ '_product_wizard_cutsheet.twig' %}
+    {% endblock %}
+    {% endembed %}
+
+    {{ csrfInput() }}
+    {# {{dump(product.farmId.status(null).one().id)}} #}
+    <input type="hidden" name="productId" value="{{product.id}}">
+    <input type="hidden" name="enabled" value="1">
+    {# <input type="hidden" name="availableForPurchase" x-bind:value="published_target"> #}
+      
+    <input type="hidden" name="fields[farmId][]" value="{{product.farmId.status(null).one().id ?? ''}}">
+    {% if owner.type == 'butcher' %}
+        <input type="hidden" name="fields[butcherId][]" value="{{product.butcherId.status(null).one().id ?? ''}}">
+    {% endif %}
+
+	<input type="hidden" name="variants[{{product.defaultVariant.id}}][isDefault]" value="1">
+	<input type="hidden" name="variants[{{product.defaultVariant.id}}][sku]" value="{{product.id ?? ''}}">
+	<input type="hidden" name="variants[{{product.defaultVariant.id}}][hasUnlimitedStock]" value="{{product.defaultVariant.hasUnlimitedStock ?? ''}}">
+	<input type="hidden" name="variants[{{product.defaultVariant.id}}][minQty]" value="">
+	<input type="hidden" name="variants[{{product.defaultVariant.id}}][maxQty]" value="">
+   <input type="hidden" name="availableForPurchase" x-bind:value="published_target ? '1' : '0'">
+<input type="hidden" name="variants[{{product.defaultVariant.id}}][availableForPurchase]" x-bind:value="published_target ? '1' : '0'">
+    {% embed '_vendor/_includes/_sidebar.twig' with {sidebar_id: 'product_sidebar'} %}
+    {% block sidebar_content %}
+        {# {{dump(product)}} #}
+        <div class="flex flex-col max-w-sm min-h-full bg-slate-100">
+            <div class="w-screen"></div>
+            <div class="p-2">
+            <div class="lg:hidden">
+            <button type="button" class="btn-light" x-on:click.debounce.100ms="$dispatch('toggle-sidebar',{id:'dashboard_sidebar'})">
+            {{inlineSvg('arrow-left','h-5 mr-2')}}Main Menu
+            </button> 
+            <hr class="my-4 border-gray-500">
+            </div>
+
+            <div class="flex gap-2 justify-between mb-4">
+              <button type="button" class="btn-green" x-on:click="window.location.href = '/v/products'">
+                Back
+            </button>
+                <div>
+                {# <button type="button" class="btn-green" x-bind:disabled="() => { return (((getProcessor() ?? {connected:false}).connected == false) || ((getButcher() ?? {connected:false}).connected == false)) && (published == 0)}" x-on:click="publishproduct()" x-text="published ? 'Un-Publish' : 'Publish'"></button>
+                <button type="submit" class="btn-green" >Save</button> #}
+                {# x-bind:disabled="!$validate.isComplete('pdwzform')" #}
+                </div>
+            </div>
+
+            {# <div class="p-2 mb-4 text-sm" x-bind:class="saving_class" x-text="saving_result"></div> #}
+
+            <p class="mb-2 text-lg font-semibold border-b-2 border-b-slate-400">Product Summary</p>
+
+            {% macro tr() %}
+                <tr class="border-b even:bg-slate-200 hover:bg-slate-400 border-slate-400">
+            {% endmacro %}
+            {% macro td() %}
+                <td class="p-1 text-right">
+            {% endmacro %}
+
+            <div class="mb-4 text-sm">
+            {# {{dump(product)}} #}
+                <table class="w-full">
+                
+            <div class="mb-4 text-sm">
+            {# {{dump(product)}} #}
+
+                <table class="w-full">
+                <div class="flex gap-2 items-center my-3">
+                <input 
+                    type="checkbox"
+                    id="published_target"
+                    class="w-5 h-5 text-green-600 form-checkbox"
+                    x-model="published_target"
+                    x-on:change="published_target = $event.target.checked"
+                >
+                    <label for="published_target" class="text-sm font-semibold">Available for Publish</label>
+                 
+                </div>
+                {{_self.tr()}}
+                <td class="font-semibold">Status: </td>{{_self.td()}}<span x-bind:class="published ? 'bg-green-600' : 'bg-yellow-500'" class="inline-block px-2 py-1 text-white rounded" x-text="published ? 'Published' : 'Draft'"></span></td>
+                </tr>
+                {{_self.tr()}}
+                    <td class="mr-2 font-semibold">Owner:</td>
+                    {{_self.td()}}<span class="flex justify-end items-center text-sm">{{inlineSvg(owner.type,'h-5 mr-1')}}{{owner.title}}</span></td>
+                </tr>                
+                {{_self.tr()}}<td class="font-semibold">Title: </td>{{_self.td()}}<span x-text="title"></span></td></tr>
+                {{ _self.tr() }}<td class="font-semibold">Category: </td>{{ _self.td() }}
+                {# Map selected values -> labels #}
+                {% set field = getfield('meatCategoryMultiSelect') %}
+                {% set selectedValues = product.meatCategoryMultiSelect ?? [] %}
+                {% set labels = [] %}
+                {% for opt in field.options ?? [] %}
+                    {% if opt.value in selectedValues %}
+                    {% set labels = labels|merge([opt.label]) %}
+                    {% endif %}
+                {% endfor %}
+                {{ labels|join(', ') ?: '—' }}
+                </td></tr>                {{_self.tr()}}<td class="font-semibold">Type: </td>{{_self.td()}}{{product.type.name}}</td></tr>            
+                {# {{_self.tr()}}<td class="font-semibold">Max Freezer Size: </td>{{ _self.td() }} #}
+                {% set fs_field = getfield('maxFreezerSize') %}
+                {% set fs_selected = product.maxFreezerSize ?? [] %}
+                {% set fs_labels = [] %}
+                {% for opt in fs_field.options ?? [] %}
+                    {% if opt.value in fs_selected %}
+                        {% set fs_labels = fs_labels|merge([opt.label]) %}
+                    {% endif %}
+                {% endfor %}
+                {{ fs_labels|join(', ') ?: '—' }}
+                </td></tr>
+                {{_self.tr()}}
+                  
+                </tr>
+                
+                {% if owner.type == 'farm' %}
+                {{_self.tr()}}
+                <td class="font-semibold">Butcher: </td>
+                {{_self.td()}}
+                    <span x-show="getButcher() != null" x-text="() => { let _b = getButcher(); return (_b != null) ? _b.title + (_b.connected ? '' : ' - pending') : ''; }"></span>
+                    <span x-show="getButcher() == null" class="font-semibold text-red-700">Butcher not set!</span>
+                </td>
+                </tr>
+                {% endif %}                
+                {{_self.tr()}}
+                <td class="font-semibold">Shipping&nbsp;Methods: </td>
+                {{_self.td()}}
+                    <span x-show="shippingMethod.length" x-html="(shippingMethods || []).filter((m) => shippingMethod.includes(m.id)).map((m) => m.title).join('<br>')"></span>
+                    <span x-show="shippingMethod.length == 0" class="font-semibold text-red-700">Shipping Method not set!</span>
+                </td>
+                </tr>
+                {{_self.tr()}}
+                <td class="font-semibold">Attributes: </td>
+                {{_self.td()}}
+                    <span x-show="attributes.length" class="text-xs" x-html="attributes.map((a) => a.label).join('<br>')"></span>
+                    <span x-show="attributes.length == 0" class="font-semibold text-red-700">Attributes not set!</span>
+                </td>
+                </tr>
+                {% if product.type == 'normalProduct' %}
+                    {{_self.tr()}}<td class="font-semibold">Addon: </td>{{_self.td()}}<span x-text="() => {switch(availableAsAddonProduct){ case 'no': return 'Normal Only'; case 'yes': return 'Addon + Normal'; case 'only': return 'Addon Only';}}"></span></td></tr>
+                {% endif %}
+                {#{% if product.type.handle in ['normalProduct','productBox'] %}#}
+                    {{_self.tr()}}<td class="font-semibold">Stock: </td>{{_self.td()}}<span x-text="stock"></span></td></tr>
+                {#{% endif %}#}
+                </table>
+                
+                {% if product.type == 'wholeAnimal' %}
+                    <p class="mt-2 text-base font-semibold border-b-2 border-b-slate-400">Pricing</p>
+                    <table class="w-full">
+                    {{_self.tr()}}<td class="font-semibold">Est.&nbsp;<span x-text="isBoxedWeight == '1' ? 'Boxed' : 'Dressed'"></span>&nbsp;Weight: </td>{{_self.td()}}<span x-text="dressedWeight + 'kg'"></span></td></tr>
+                    {{_self.tr()}}<td class="font-semibold">Price (per kg): </td>{{_self.td()}}<span x-text="'$'+price"></span></td></tr>
+                    </table>
+                {% endif %}
+
+                {% if product.type == 'productBox' %}
+                    <p class="mt-2 text-base font-semibold border-b-2 border-b-slate-400">Pricing</p>
+                    <table class="w-full">
+                    {{_self.tr()}}<td class="font-semibold">Weight: </td>{{_self.td()}}<span x-text="weight + 'kg'"></span></td></tr>
+                    {{_self.tr()}}<td class="font-semibold">Total Price: </td>{{_self.td()}}<span x-text="'$'+price"></span></td></tr>
+                    </table>
+                {% endif %}
+
+                {% if product.type == 'normalProduct' %}
+                    <p class="mt-2 text-base font-semibold border-b-2 border-b-slate-400">Pricing</p>
+                    <table class="w-full">
+                    {{_self.tr()}}<td class="font-semibold">Weight: </td>{{_self.td()}}<span x-text="weight + 'kg'"></span></td></tr>
+                    {{_self.tr()}}<td class="font-semibold">Total Price: </td>{{_self.td()}}<span x-text="'$'+price"></span></td></tr>
+                    
+                    </table>
+                {% endif %}
+
+                <p class="mt-2 text-base font-semibold border-b-2 border-b-slate-400">Timeframe</p>
+                <table class="w-full">
+                        <tr x-show="orderWindow === 'orderAnytime'">
+                <td class="font-semibold">Order&nbsp;Window: </td>
+                <td>Anytime</td>
+                </tr>
+
+                <tr x-show="orderWindow !== 'orderAnytime'">
+                <td class="font-semibold">Order&nbsp;Window: </td>
+                <td>
+                    <span x-text="orderWindowStart.split('-').reverse().join('-') + ' - ' + orderWindowEnd.split('-').reverse().join('-')"></span>
+                </td>
+                </tr>
+
+                 <template x-if="deliverywindowtimestart && deliverywindowtimeend">
+                {{ _self.tr() }}
+                    <td class="font-semibold">Delivery&nbsp;Window Time:</td>
+                    {{ _self.td() }}
+                    <span x-text="deliverywindowtimestart + ' - ' + deliverywindowtimeend"></span>
+                    </td>
+                </tr>
+                </template>
+                <template x-if="deliveryLeadTime && deliveryLeadTimeUnit">
+                    {{ _self.tr() }}
+                        <td class="font-semibold">Delivery Lead Time:</td>
+                        {{ _self.td() }}
+                            <span x-text="deliveryLeadTime + ' ' + deliveryLeadTimeUnit"></span>
+                        </td>
+                    </tr>
+                </template>
+                </table>
+
+
+                {# {{dump(product.deliveryLeadTimeUnit.label)}}                 #}
+            </div>
+
+            <div>
+                <button type="button" class="btn-red" x-on:click="deleteproduct()" x-bind:disabled="published == true">Delete Product</button>
+            </div>
+
+        </div>
+        </div>
+
+    {% endblock %}
+    {% endembed %}
+    <div class="flex relative flex-col items-center min-h-full grow">
+    <div x-cloak x-show="saving" class="absolute top-0 left-0 right-0 bottom-0 flex justify-center items-center bg-[rgba(0,0,0,0.5)] text-white z-10">
+        {% include '_includes/loader.twig' %}
+    </div>
+
+    {{ WIZ.start() }}
+
+        {{ WIZ.steps_section_start() }}
+{# 
+            {% if product.type.handle in ['wholeAnimal','productBox'] %}
+                {{ WIZ.step_start("Processor") }}
+                    {{ sprig(dirname(_self) ~ '_product_wizard_processors.twig',{_productId: product.id},{'class': 'w-full h-full'}) }}
+                {{ WIZ.step_end() }}
+            {% endif %} #}
+
+            {% if owner.type == 'farm' %}
+                {{ WIZ.step_start("Butcher") }}
+                    {{ sprig(dirname(_self) ~ '_product_wizard_butchers.twig',{_productId: product.id},{'class': 'w-full h-full'}) }}
+                {{ WIZ.step_end() }}
+            {% endif %}
+
+            {% if product.type.handle == 'wholeAnimal' %}
+                {{ WIZ.step_start("Pricing") }}
+                    {% include dirname(_self) ~ '_product_wizard_pricing_wholeanimal.twig' %}
+                {{ WIZ.step_end() }}
+            {% endif %}
+                
+            {% if product.type.handle == 'productBox' %}
+          
+                {% set hac_butcher = craft.entries.section('businesses').slug('half-a-cow-online-butcher').one() ?? false %}
+                        {% set meatValues = (product.meatCategoryMultiSelect ?? [])
+                        |filter(o => o.selected)
+                        |map(o => o.value|trim)
+                        |unique %}
+
+                        {% set productbox_cutsheets = craft.entries()
+                        .section('cutsheets')
+                        .type('productBoxCutsheet')
+                        .butcherId(hac_butcher.id)
+                        .meatCategoryMultiSelect(meatValues)  
+                        .orderBy('entrySortOrder asc, postDate desc')
+                        .all() %}
+                        {% set global_new_index = 0 %}
+                     {# {{dump(productbox_cutsheets)}}    #}
+                                        {{ WIZ.step_start("Pricing") }}
+                    {% include dirname(_self) ~ '_product_wizard_productbox_pricing.twig' %}
+                {{ WIZ.step_end() }}
+                {{ WIZ.step_start("Build Your&nbsp;Box") }}
+                    {% include dirname(_self) ~ '_product_wizard_productbox_build.twig' %}
+                {{ WIZ.step_end() }}
+                {{ WIZ.step_start("Packing Options") }}
+                    {% include dirname(_self) ~ '_product_wizard_productbox_packing.twig' %}
+                {{ WIZ.step_end() }}
+            {% endif %}
+
+            {% if product.type.handle == 'normalProduct' %}
+                {{ WIZ.step_start("Pricing") }}
+                    {% include dirname(_self) ~ '_product_wizard_normal_pricing.twig' %}
+                {{ WIZ.step_end() }}
+
+            {% endif %}
+
+            {{ WIZ.step_start("Shipping") }}
+                {% include dirname(_self) ~ '_product_wizard_shipping_methods.twig' %}
+            {{ WIZ.step_end() }}
+
+            
+            {{ WIZ.step_start("Timeframe") }}
+                {% include dirname(_self) ~ '_product_wizard_timeframe.twig' %}
+            {{ WIZ.step_end() }}
+            
+
+            {{ WIZ.step_start("Attributes") }}
+                {% include dirname(_self) ~ '_product_wizard_attributes.twig' %}
+            {{ WIZ.step_end() }}
+{# 
+            {{ WIZ.step_start("Max Freezer Size") }}
+                <div class="w-full max-w-4xl">
+                    {% set fs_field = getfield('maxFreezerSize') %}
+                    {% set fs_selected = product.maxFreezerSize ?? [] %}
+                    {% include '_includes/components/multi_select.twig' with {
+                        fieldname: "'fields[maxFreezerSize]'",
+                        max_options: 20,
+                        options: (fs_field.options ?? [])|map(op => {
+                            value: op.value,
+                            label: op.label,
+                            selected: (op.value in fs_selected)
+                        }),
+                        id: 'maxFreezerSize',
+                        show_results_always: true
+                    } %}
+                </div>
+            {{ WIZ.step_end() }} #}
+
+            {{ WIZ.step_start("Information") }}
+                <div class="w-full max-w-4xl">
+                    <div class="mb-4 w-full">
+                    <span class="field-label">{{fieldInstructions('title',product)}}</span>
+                     <label class="block mb-1 field-label">
+            Product Title
+            <span class="text-xs text-gray-500 ml-2">(Changing the title won't affect SEO)</span> <!-- Inline explanation -->
+        </label>
+                    <input 
+                        x-validate.required 
+                        type="text" 
+                        class="px-4 py-3 w-full text-lg rounded border" 
+                        name="title" 
+                        x-model="title" 
+                        value="" 
+                        maxlength="200" 
+                        autocomplete="none"
+                    >
+                    {{fieldError('title')}}
+                    <p class="mt-1 text-sm text-gray-500" x-text="title ? 200 - title.length + ' characters remaining' : '200 characters max'"></p>
+                </div>
+
+              <div class="w-full max-w-4xl">
+    <div class="mb-4 w-full">
+        <label class="block mb-1 field-label">
+            Slug 
+            <span class="text-xs text-gray-500 ml-2">(For SEO purposes only ~ Do not provide any space use ` - ` )</span> <!-- Inline explanation -->
+        </label>
+        <input 
+            type="text" 
+            class="px-4 py-3 w-full text-lg rounded border mt-2" 
+            name="slug" 
+            x-model="slug"  
+            value="{{ product.slug }}" 
+            maxlength="200" 
+            autocomplete="none"
+        >
+        {{fieldError('slug')}}
+    </div>
+</div>
+
+                
+           <div 
+    x-data="{ 
+        quill: null,
+        shortDescription: `{{ product.shortDescription ?? '' }}`,
+        limit: 200,
+        charCount: 0,  // Add this to track character count
+        initQuill() {
+            this.quill = new Quill(this.$refs.shortDescEditor, {
+                modules: {
+                    toolbar: [
+                        ['bold', 'italic'],
+                        ['clean']
+                    ]
+                },
+                theme: 'snow',
+                placeholder: 'Enter a short description (max 200 characters)...'
+            });
+            
+            if (this.shortDescription) {
+                this.quill.root.innerHTML = this.shortDescription;
+                this.charCount = this.quill.getText().trim().length;  // Initialize count
+            }
+            
+            this.quill.on('text-change', () => {
+                this.enforceCharacterLimit();
+                this.shortDescription = this.quill.root.innerHTML;
+                this.charCount = this.quill.getText().trim().length;  // Update count
+            });
+        },
+        enforceCharacterLimit() {
+            const text = this.quill.getText().trim();
+            this.charCount = text.length;  // Update count before checking limit
+            
+            if (text.length <= this.limit) return;
+            
+            const overLimit = text.length - this.limit;
+            const delta = this.quill.getContents();
+            let length = 0;
+            let opsToKeep = [];
+            
+            for (const op of delta.ops) {
+                if (length >= this.limit) break;
+                
+                if (typeof op.insert === 'string') {
+                    const remaining = this.limit - length;
+                    if (op.insert.length <= remaining) {
+                        opsToKeep.push(op);
+                        length += op.insert.length;
+                    } else {
+                        const trimmedOp = {...op};
+                        trimmedOp.insert = op.insert.substring(0, remaining);
+                        opsToKeep.push(trimmedOp);
+                        length = this.limit;
+                    }
+                } else {
+                    opsToKeep.push(op);
+                }
+            }
+            
+            this.quill.setContents(opsToKeep);
+            this.quill.setSelection(this.quill.getLength(), 0);
+            this.charCount = this.limit;  // Set to max after trimming
+        }
+    }" 
+    x-init="initQuill()"
+    class="mb-4 w-full"
+>
+    <label class="block mb-1 field-label">Short Description</label>
+    <div x-ref="shortDescEditor" class="min-h-[70px] bg-white"></div>
+    <p class="text-xs text-gray-400">
+        You have <span x-text="limit - charCount"></span> characters remaining
+    </p>
+    <input type="hidden" name="fields[shortDescription]" x-model="shortDescription">
+</div>
+                    <div 
+    x-data="{ 
+        quill: null,
+        insideProductBox: '{{ product.insideProductBox|default('')|e('js') }}',
+        limit: 1000,
+        charCount: 0,
+        initQuill() {
+            this.quill = new Quill(this.$refs.editor, {
+                modules: {
+                    toolbar: [
+                        [{ header: [1, 2, 3, 4, 5, 6, false] }],
+                        ['bold', 'italic'],
+                        ['blockquote', 'code-block'],
+                        [{ list: 'bullet' }],
+                        ['clean']
+                    ]
+                },
+                theme: 'snow',
+                placeholder: 'What’s in the box? (Use headings and bullet points)'
+            });
+
+            // load saved content
+            if (this.insideProductBox) {
+                this.quill.root.innerHTML = this.insideProductBox;
+            }
+
+            const update = () => {
+                const plain = this.quill.getText().trim();
+                this.charCount = plain.length;
+
+                // limit only when pasting beyond limit
+                if (this.charCount > this.limit) {
+                    const delta = this.quill.getContents(0, this.limit);
+                    this.quill.setContents(delta);
+                    this.charCount = this.limit;
+                }
+
+                // update hidden input only (avoid re-render issues)
+                this.insideProductBox = this.quill.root.innerHTML;
+            };
+
+            // initial char count
+            this.charCount = this.quill.getText().trim().length;
+
+            // track only user text changes
+            this.quill.on('text-change', (delta, oldDelta, source) => {
+                if (source === 'user') update();
+            });
+        }
+    }" 
+    x-init="initQuill()"
+    class="mb-4 w-full"
+>
+    <label class="block mb-1 field-label">What's in the box?</label>
+    <div x-ref="editor" class="min-h-[120px] bg-white border border-gray-300 rounded-md p-2"></div>
+    <p class="mt-1 text-xs text-gray-400">
+        You have <span x-text="limit - charCount"></span> characters remaining
+    </p>
+    <input type="hidden" name="fields[insideProductBox]" x-model="insideProductBox">
+</div>
+
+
+              <div 
+                     x-data="{ 
+        quill: null,
+        deliveryInformation: '{{ product.deliveryInformation|default('')|e('js') }}',
+        limit: 1000,
+        charCount: 0,
+        initQuill() {
+            this.quill = new Quill(this.$refs.deliveryEditor, {
+                modules: {
+                    toolbar: [
+                        [{ header: [1, 2, 3, 4, 5, 6, false] }],
+                        ['bold', 'italic'],
+                        ['blockquote', 'code-block'],
+                        [{ list: 'bullet' }],
+                        ['clean']
+                    ]
+                },
+                theme: 'snow',
+                placeholder: 'Enter delivery information...'
+            });
+
+            // load saved content safely
+            if (this.deliveryInformation) {
+                this.quill.root.innerHTML = this.deliveryInformation;
+            }
+
+            const update = () => {
+                const plain = this.quill.getText().trim();
+                this.charCount = plain.length;
+
+                // if text exceeds limit, truncate while preserving formatting
+                if (this.charCount > this.limit) {
+                    const delta = this.quill.getContents(0, this.limit);
+                    this.quill.setContents(delta);
+                    this.charCount = this.limit;
+                }
+
+                // sync hidden input
+                this.deliveryInformation = this.quill.root.innerHTML;
+            };
+
+            // initialize char count
+            this.charCount = this.quill.getText().trim().length;
+
+            // trigger only for user input
+            this.quill.on('text-change', (delta, oldDelta, source) => {
+                if (source === 'user') update();
+            });
+        }
+    }" 
+    x-init="initQuill()"
+    class="mb-4 w-full"
+                    >
+                    <label class="block mb-1 field-label">Delivery Information</label>
+                    <div x-ref="deliveryEditor" class="min-h-[120px] bg-white"></div>
+                    <div class="mt-1 text-sm text-gray-500">
+                         You have <span x-text="limit - charCount"></span> characters remaining
+                    </div>
+                    <input type="hidden" name="fields[deliveryInformation]" x-model="deliveryInformation">
+                    <div 
+                        id="error-msg-deliveryInformation" 
+                        class="mt-1 text-sm text-red-500" 
+                        x-show="$validate.hasError('deliveryInformation')" 
+                        x-text="$validate.getError('deliveryInformation')"
+                    ></div>
+                    </div>
+
+                </div>
+            {{ WIZ.step_end() }}
+
+            {{ WIZ.step_start("Images") }}
+                <div class="w-full max-w-4xl">
+                    <div class="flex flex-col my-4">
+                        <span class="field-label">Image Gallery</span>
+                        <div class="alert-dark !p-2 text-xs mb-2 self-start">
+                            {{ inlineSvg('info', 'mr-3 h-4 shrink-0') }}
+                            <div>This will add an image gallery to your product, your logo will automatically be included. First image will be the featured image.</div>
+                        </div>
+                        
+                        {% include "_includes/components/file_input.twig" with {
+                        'fieldname' : "'fields[image]'",
+                        'accepted_types' : ['image'],
+                        'allow_existing' : true,
+                        'volumes': ['images'],
+                        'files': product.image.all() ?? [],
+                        'max_files': 4
+                        }%}
+                    </div>
+                </div>
+        
+                  
+            {{ WIZ.step_end() }}
+
+        {{ WIZ.steps_section_end() }}
+
+        {{ WIZ.navigation_buttons() }}
+
+    {{ WIZ.end() }}
+
+    </div>
+</form>
+
+{% include dirname(_self) ~ '_product_wizard.js.twig' %}

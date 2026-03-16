@@ -1,0 +1,580 @@
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = "Ticket #" ~ (ticket.id ?? '—') %}
+
+{% block head_content %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% macro status_pill(s) %}
+  {% set map = {
+    'open':        'bg-yellow-100 text-yellow-800',
+    'pending':     'bg-yellow-100 text-yellow-800',
+    'in_progress': 'bg-blue-100 text-blue-800',
+    'processing':  'bg-blue-100 text-blue-800',
+    'resolved':    'bg-green-100 text-green-800',
+    'closed':      'bg-gray-100 text-gray-800',
+    'cancelled':   'bg-red-100 text-red-800',
+  } %}
+  {% set cls = map[s|lower]|default('bg-gray-100 text-gray-800') %}
+  <span class="px-2 py-1 rounded-full text-xs font-medium {{ cls }}">{{ s ?? '—' }}</span>
+{% endmacro %}
+
+{% block main %}
+<div class="max-w-7xl mx-auto">
+  {# Breadcrumb #}
+  <nav class="flex py-4 text-sm" aria-label="Breadcrumb">
+    <ol class="inline-flex items-center space-x-1 md:space-x-3">
+      <li class="inline-flex items-center">
+        <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+          {{ inlineSvg('home','h-4 w-4 mr-2') }} Home
+        </a>
+      </li>
+      <li>
+        <div class="flex items-center">
+          <svg class="w-3 h-3 mx-1 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/></svg>
+          <a href="{{ url('shop/customer/tickets') }}" class="text-gray-500 hover:text-gray-700">My Tickets</a>
+        </div>
+      </li>
+      <li aria-current="page">
+        <div class="flex items-center">
+          <svg class="w-3 h-3 mx-1 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/></svg>
+          <span class="ml-1 font-medium text-gray-800">Ticket #{{ ticket.id }}</span>
+        </div>
+      </li>
+    </ol>
+  </nav>
+
+  {# Header #}
+  <div class="bg-white rounded-lg  p-6 mb-6">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center">
+        <div class="bg-green-100 rounded-full p-3 mr-4">
+          {{ inlineSvg('ticket','h-8 w-8 text-green-600') }}
+        </div>
+        <div>
+          <h1 class="text-2xl font-semibold text-gray-800">Ticket #{{ ticket.id }}</h1>
+          <p class="text-gray-600">
+            {{ ticket.postDate|date('j M Y, g:ia') }}
+            {% if orderNumber %}
+              · Order #{{ orderNumber }}
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      <div>
+        {{ _self.status_pill(orderStatus) }}
+      </div>
+    </div>
+
+    {% if ticket.title %}
+      <div class="text-gray-800 font-medium">{{ ticket.title }}</div>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    {# ================= Left column ================= #}
+    <div class="lg:col-span-2 space-y-6">
+      {# Ticket Details #}
+      <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">Ticket Details</h2>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <dt class="text-sm text-gray-500">Ticket ID</dt>
+            <dd class="text-gray-900">#{{ ticket.id }}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-500">Created</dt>
+            <dd class="text-gray-900">{{ ticket.postDate|date('j M Y, g:ia') }}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-500">Status</dt>
+            <dd class="text-gray-900">{{ _self.status_pill(orderStatus) }}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-gray-500">Your Email</dt>
+            <dd class="text-gray-900">{{ currentUser.email }}</dd>
+          </div>
+          {% if orderNumber %}
+          <div class="sm:col-span-2">
+            <dt class="text-sm text-gray-500">Related Order</dt>
+            <dd class="text-gray-900">#{{ orderNumber }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      {# Messages Thread #}
+      <div class="bg-white rounded-lg shadow p-6" x-data="ticketMessages()">
+        <div class="flex items-center justify-between border-b pb-3 -mt-1 -mx-6 px-6">
+          <h2 class="text-lg font-semibold text-gray-800">Messages</h2>
+          <div class="text-sm text-gray-600">{{ (messages|default([]))|length }} total</div>
+        </div>
+
+        <div class="pt-4">
+          {% set _msgs = messages|default([]) %}
+          {% if _msgs|length %}
+            <ol class="space-y-4" x-ref="thread">
+              {% for m in _msgs %}
+              {# {{dump(m)}} #}
+                <li class="rounded-xl border p-3 {{ m.isAdmin ? 'border-green-700 bg-green-100' : 'border-gray-100 bg-gray-50' }}">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-sm font-medium truncate text-gray-900">{{ m.userName ?? '—' }}</div>
+                    </div>
+                    <div class="shrink-0 text-xs {{ m.isAdmin ? 'text-gray-900' : 'text-gray-500' }}">
+                      {{ m.created ? m.created|date('j M Y, g:ia') : '—' }}
+                    </div>
+                  </div>
+                  <div class="mt-2 text-sm text-gray-900 whitespace-pre-wrap">{{ (m.text ?? '')|e|nl2br }}</div>
+                </li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <ol class="space-y-4" x-ref="thread"></ol>
+            <div class="mb-4 rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-gray-600">
+              No messages on this ticket yet.
+            </div>
+          {% endif %}
+
+          {# Composer #}
+          <form @submit.prevent="send" class="mt-4 space-y-3">
+            <label class="block text-sm font-medium text-gray-700">Reply</label>
+            <textarea
+              x-model="message"
+              @keydown.ctrl.enter.prevent="send"
+              rows="3"
+              placeholder="Type your message… (Ctrl+Enter to send)"
+              class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-500"
+            ></textarea>
+
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-gray-500">
+                Press <span class="font-semibold">Ctrl + Enter</span> to send
+              </div>
+              <button
+                type="submit"
+                :disabled="sending || !message.trim()"
+                class="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-sm font-medium text-green-900 hover:bg-green-100 disabled:opacity-60 disabled:pointer-events-none"
+              >
+                <svg x-show="sending" class="mr-2 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity=".2"/>
+                  <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="4"/>
+                </svg>
+                Send
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {# Order Timeline (if any) #}
+      {% if orderRows|length %}
+        <div class="bg-white rounded-lg shadow p-6">
+          <h2 class="text-lg font-semibold text-gray-800 mb-4">Order Timeline</h2>
+
+          <div class="flow-root">
+            <ul role="list" class="-mb-8">
+              {% for r in orderRows %}
+                <li>
+                  <div class="relative pb-8">
+                    {% if not loop.last %}
+                      <span class="absolute left-4 top-4 -ml-px h-full w-0.5 bg-gray-200" aria-hidden="true"></span>
+                    {% endif %}
+                    <div class="relative flex items-start space-x-3">
+                      <div>
+                        <span class="h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center">
+                          {{ inlineSvg('clock','h-4 w-4 text-gray-500') }}
+                        </span>
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between">
+                          <p class="text-sm text-gray-700">
+                            <span class="font-medium">Status:</span>
+                            <span class="ml-1">{{ r.order_status ?? r.status ?? '—' }}</span>
+                            {% if r.ticket_status is defined and r.ticket_status %}
+                              <span class="ml-2">{{ _self.status_pill(r.ticket_status) }}</span>
+                            {% endif %}
+                          </p>
+                          <p class="text-sm text-gray-500">
+                            {{ (r.order_date ?? r.created_at ?? r.updated_at)|date('j M Y, g:ia') }}
+                          </p>
+                        </div>
+                        {% if r.note is defined and r.note %}
+                          <div class="mt-2 text-sm text-gray-600">{{ r.note }}</div>
+                        {% endif %}
+                    <details class="mt-2">
+                        <summary class="text-xs text-gray-500 cursor-pointer">Shipping & Preferences</summary>
+
+                        <div class="mt-2 rounded bg-gray-50 p-3 text-xs text-gray-700">
+                            {# --- Shipping fields --- #}
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping First Name</div>
+                                <div class="text-gray-900">{{ r.shipping_first_name ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping Last Name</div>
+                                <div class="text-gray-900">{{ r.shipping_last_name ?? '—' }}</div>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <div class="font-medium text-gray-600">Shipping Address</div>
+                                <div class="text-gray-900">{{ r.shipping_address ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping City</div>
+                                <div class="text-gray-900">{{ r.shipping_city ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping State</div>
+                                <div class="text-gray-900">{{ r.shipping_state_code ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping Postcode</div>
+                                <div class="text-gray-900">{{ r.shipping_postcode ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Shipping Country Code</div>
+                                <div class="text-gray-900">{{ r.shipping_country_code ?? '—' }}</div>
+                            </div>
+                            <div>
+                                <div class="font-medium text-gray-600">Ship Day</div>
+                                <div class="text-gray-900">{{ r.shipDay ?? '—' }}</div>
+                            </div>
+                            </div>
+
+                            {# --- Selections & Options (parsed from metadata) --- #}
+                            {% set metaRaw  = r.metadata ?? '' %}
+                            {% set metaList = metaRaw ? metaRaw|split(' | ') : [] %}
+
+                            {% if metaList|length %}
+                            <div class="border-t border-gray-200 pt-3">
+                                <div class="font-medium text-gray-600 mb-1">Selections & Options</div>
+                                <ul class="divide-y divide-gray-200">
+                                {% for item in metaList %}
+                                    {% set parts = item|split(': ', 2) %}
+                                    {% set label = (parts[0] ?? '')|trim %}
+                                    {% set value = (parts[1] ?? '')|trim %}
+                                    {% if label or value %}
+                                    <li class="py-1.5">
+                                        <span class="text-gray-600">{{ label }}</span>
+                                        <span class="text-gray-900">: {{ value }}</span>
+                                    </li>
+                                    {% endif %}
+                                {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                        </div>
+                        </details>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {# ================= Right column ================= #}
+    <aside class="space-y-6">
+      <div class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Order Summary</h3>
+        {% if orderRows|length %}
+          {% set head = orderRows|first %}
+          <dl class="grid grid-cols-1 gap-3">
+            <div>
+              <dt class="text-sm text-gray-500">Order Number</dt>
+              <dd class="text-gray-900">#{{ orderNumber }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-gray-500">Order Date</dt>
+              <dd class="text-gray-900">{{ (head.order_date ?? head.created_at)|date('j M Y') }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-gray-500">Order Status</dt>
+              <dd class="text-gray-900">{{ head.order_status ?? head.status ?? '—' }}</dd>
+            </div>
+            {% if head.total is defined %}
+            <div>
+              <dt class="text-sm text-gray-500">Total</dt>
+              <dd class="text-gray-900">{{ head.total }}</dd>
+            </div>
+            {% endif %}
+            {% if head.carrier is defined or head.tracking is defined %}
+            <div>
+              <dt class="text-sm text-gray-500">Tracking</dt>
+              <dd class="text-gray-900">
+                {% if head.carrier %}{{ head.carrier }}{% endif %}
+                {% if head.tracking %} · {{ head.tracking }}{% endif %}
+              </dd>
+            </div>
+            {% endif %}
+          </dl>
+        {% else %}
+          <p class="text-gray-600 text-sm">No order data was found for this ticket.</p>
+        {% endif %}
+      </div>
+{% set custFarmId = orderRows|length ? (orderRows[0].farm_id ?? null) : null %}
+
+        <div
+        class="bg-white rounded-lg shadow p-6"
+        x-data="resolveTicket({
+            orderNumber: '{{ orderNumber ?? '' }}',
+            farmId: {{ custFarmId is not null ? custFarmId : 'null' }},
+            initialStatus: '{{ orderStatus ?? '' }}',
+            csrfHeaderName: 'X-CSRF-Token',
+            csrfToken: '{{ craft.app.request.csrfToken }}',
+            updateUrl: '{{ url("api/tickets/status") }}',
+        })"
+        >
+        <h3 class="text-lg font-semibold text-gray-800 mb-1">Resolve this ticket</h3>
+        <p class="text-sm text-gray-600 mb-4">If your issue is fixed, you can mark this ticket as resolved.</p>
+
+        <button
+            type="button"
+            @click="markResolved"
+            :disabled="saving || isDone || !orderNumber"
+            class="inline-flex items-center rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-900 hover:bg-green-100 disabled:opacity-60 disabled:pointer-events-none"
+        >
+            <svg x-show="saving" class="mr-2 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity=".2"/>
+            <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="4"/>
+            </svg>
+            <span x-text="isDone ? 'Resolved' : 'Mark As Resolved'"></span>
+        </button>
+
+        <div class="mt-2 text-xs text-gray-500">
+            <template x-if="lastSaved"><span>Saved <span x-text="lastSaved"></span></span></template>
+        </div>
+        </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <a href="{{ url('shop/customer/tickets') }}" class="btn btn-light w-full text-center">← Back to My Tickets</a>
+      </div>
+    </aside>
+  </div>
+</div>
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('resolveTicket', ({ orderNumber, farmId = null, initialStatus = '', csrfHeaderName, csrfToken, updateUrl }) => ({
+      orderNumber,
+      farmId,
+      status: initialStatus,
+      saving: false,
+      lastSaved: '',
+
+      get isDone() {
+        const s = (this.status || '').toLowerCase();
+        return ['resolved', 'closed', 'cancelled'].includes(s);
+      },
+
+      async confirmSwal() {
+        if (window.Swal) {
+          const res = await Swal.fire({
+            title: 'Resolve this ticket?',
+            text: 'This will mark the ticket as Resolved.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, resolve',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+          });
+          return res.isConfirmed;
+        }
+        return confirm('Mark this ticket as Resolved?'); // fallback
+      },
+
+      async notifySuccess() {
+        if (window.Swal) {
+          await Swal.fire({
+            icon: 'success',
+            title: 'Marked as Resolved',
+            text: 'The ticket status has been updated.',
+            timer: 1400,
+            showConfirmButton: false,
+          });
+        } else {
+          alert('Marked as Resolved');
+        }
+      },
+
+      async notifyError(msg) {
+        if (window.Swal) {
+          await Swal.fire({
+            icon: 'error',
+            title: 'Update failed',
+            text: msg || 'Could not update status',
+          });
+        } else {
+          alert(msg || 'Could not update status');
+        }
+      },
+
+    async markResolved() {
+  if (!this.orderNumber || this.saving || this.isDone) return;
+
+  // Ask for confirmation (SweetAlert2 if present; fallback to confirm)
+  let ok = false;
+  if (window.Swal) {
+    const res = await Swal.fire({
+      title: 'Resolve this ticket?',
+      text: 'This will mark the ticket as Resolved.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, resolve',
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+    });
+    ok = res.isConfirmed;
+  } else {
+    ok = confirm('Mark this ticket as Resolved?');
+  }
+  if (!ok) return;
+
+  this.saving = true;
+  try {
+    const res = await fetch(updateUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        [csrfHeaderName]: csrfToken,
+      },
+      body: JSON.stringify({
+        order_number: this.orderNumber,
+        farm_id: this.farmId,
+        status: 'Resolved',
+      }),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.success) throw new Error(json?.error || `HTTP ${res.status}`);
+
+    // Optional: update local UI (won't matter much since we reload)
+    this.status = 'Resolved';
+    this.lastSaved = new Date().toLocaleTimeString();
+
+    if (window.Swal) {
+      await Swal.fire({
+        icon: 'success',
+        title: 'Marked as Resolved',
+        text: 'The ticket status has been updated.',
+        timer: 900,
+        showConfirmButton: false,
+      });
+    }
+
+    // 🔁 Hard reload to reflect fresh server state
+    window.location.reload();
+  } catch (e) {
+    if (window.Swal) {
+      await Swal.fire({
+        icon: 'error',
+        title: 'Update failed',
+        text: e.message || 'Could not update status',
+      });
+    } else {
+      alert(e.message || 'Could not update status');
+    }
+  } finally {
+    this.saving = false;
+  }
+},
+
+    }));
+  });
+</script>
+
+
+{# ================= Alpine for Messages ================= #}
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('ticketMessages', () => ({
+      ticketId: {{ ticket.id }},
+      message: '',
+      sending: false,
+      sendUrl: '{{ url("api/tickets/message") }}', // POST endpoint
+      csrfHeaderName: 'X-CSRF-Token',
+      csrfToken: '{{ craft.app.request.csrfToken }}',
+
+      async send() {
+        if (this.sending || !this.message.trim()) return;
+        this.sending = true;
+        try {
+          const res = await fetch(this.sendUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              [this.csrfHeaderName]: this.csrfToken
+            },
+            body: JSON.stringify({
+              ticketId: this.ticketId,
+              message: this.message.trim()
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json?.success) {
+            throw new Error(json?.error || `HTTP ${res.status}`);
+          }
+          this.appendMessage({
+            userName: 'You',
+            created: new Date().toISOString(),
+            text: this.message.trim()
+          });
+          this.message = '';
+        } catch (e) {
+          console.error(e);
+          alert(e.message || 'Could not send the message');
+        } finally {
+          this.sending = false;
+        }
+      },
+
+      appendMessage({ userName, created, text }) {
+        const li = document.createElement('li');
+        li.className = 'rounded-xl border border-gray-100 bg-gray-50 p-3';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-3';
+
+        const left = document.createElement('div');
+        left.className = 'min-w-0';
+
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'text-sm font-medium text-gray-900 truncate';
+        nameDiv.textContent = userName;
+
+        left.appendChild(nameDiv);
+        top.appendChild(left);
+
+        const dateDiv = document.createElement('div');
+        dateDiv.className = 'shrink-0 text-xs text-gray-500';
+        try {
+          const d = new Date(created);
+          dateDiv.textContent = d.toLocaleString();
+        } catch {
+          dateDiv.textContent = created;
+        }
+        top.appendChild(dateDiv);
+
+        li.appendChild(top);
+
+        const body = document.createElement('div');
+        body.className = 'mt-2 text-sm text-gray-900 whitespace-pre-wrap';
+        body.textContent = text; // Safe against HTML injection
+        li.appendChild(body);
+
+        this.$refs.thread?.appendChild(li);
+        this.$nextTick(() => this.$refs.thread?.lastElementChild?.scrollIntoView({ behavior: 'smooth' }));
+      },
+    }));
+  });
+</script>
+{% endblock %}

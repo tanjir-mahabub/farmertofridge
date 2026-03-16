@@ -1,0 +1,144 @@
+{% extends '_layouts/cp' %}
+
+{% set title = 'Edit Review' %}
+{% set crumbs = [
+  { label: 'Farm Reviews', url: cpUrl('farm-reviews') }
+] %}
+
+{% block content %}
+  <form method="post" action="{{ actionUrl('hacmod/reviews/cp-save') }}">
+    {{ csrfInput() }}
+    <input type="hidden" name="reviewId" value="{{ review.id }}">
+
+    {# Read-only info #}
+    <div class="field">
+      <div class="heading"><label>Farm</label></div>
+      <div class="input">
+        <p class="light">{{ farm.title ?? 'Farm #' ~ review.farmId }}</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label>Customer</label></div>
+      <div class="input">
+        <p class="light">
+          {% if customer %}
+            {{ customer.firstName ?? '' }} {{ customer.lastName ?? '' }} ({{ customer.email }})
+          {% else %}
+            Customer #{{ review.customerId }}
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label>Date</label></div>
+      <div class="input">
+        <p class="light">{{ review.dateCreated|date('M j, Y g:ia') }}</p>
+      </div>
+    </div>
+
+    <hr>
+
+    {# Editable fields #}
+    <div class="field">
+      <div class="heading"><label for="ratingOverall">Overall Rating</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="ratingOverall" id="ratingOverall">
+            {% for i in 1..5 %}
+              <option value="{{ i }}" {{ review.ratingOverall == i ? 'selected' }}>{{ i }} Star{{ i > 1 ? 's' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="ratingQuality">Quality Rating</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="ratingQuality" id="ratingQuality">
+            <option value="">N/A</option>
+            {% for i in 1..5 %}
+              <option value="{{ i }}" {{ review.ratingQuality == i ? 'selected' }}>{{ i }} Star{{ i > 1 ? 's' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="ratingShipping">Shipping Rating</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="ratingShipping" id="ratingShipping">
+            <option value="">N/A</option>
+            {% for i in 1..5 %}
+              <option value="{{ i }}" {{ review.ratingShipping == i ? 'selected' }}>{{ i }} Star{{ i > 1 ? 's' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="title">Title</label></div>
+      <div class="input">
+        <input type="text" id="title" name="title" class="text fullwidth" value="{{ review.title }}">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="body">Body</label></div>
+      <div class="input">
+        <textarea id="body" name="body" class="text fullwidth" rows="5">{{ review.body }}</textarea>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="isPublic">Visibility</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="isPublic" id="isPublic">
+            <option value="1" {{ review.isPublic == 1 ? 'selected' }}>Public</option>
+            <option value="0" {{ review.isPublic == 0 ? 'selected' }}>Private</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="heading"><label for="status">Status</label></div>
+      <div class="input">
+        <div class="select">
+          <select name="status" id="status">
+            <option value="approved" {{ review.status == 'approved' ? 'selected' }}>Approved</option>
+            <option value="pending" {{ review.status == 'pending' ? 'selected' }}>Pending</option>
+            <option value="rejected" {{ review.status == 'rejected' ? 'selected' }}>Rejected</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <hr>
+
+    {# Reply #}
+    <div class="field">
+      <div class="heading"><label for="replyBody">Farm Reply</label></div>
+      <div class="input">
+        <textarea id="replyBody" name="replyBody" class="text fullwidth" rows="3" placeholder="Leave empty to remove reply">{{ review.replyBody }}</textarea>
+        {% if review.replyDate %}
+          <p class="light" style="margin-top: 4px;">Reply posted: {{ review.replyDate|date('M j, Y g:ia') }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="btngroup">
+      <button type="submit" class="btn submit">Save</button>
+      <a href="{{ cpUrl('farm-reviews') }}" class="btn">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

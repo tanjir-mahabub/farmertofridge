@@ -1,0 +1,4 @@
+Name,Company,Address,Address2,Suburb,State,Postcode,Phone,"Time Window Start","Time Window End","Delivery Date",Instructions,Invoice,Serial,"Production Date","Consolidation Depot"
+"Sameer Varun",,"38c Albert Avenue",,Chatswood,NSW,2067,0435267027,1,2,3,,25743,4,5,6
+"Gary Winbolt",,"3 Wilton Avenue",,Newcomb,VIC,3219,413803569,1,2,3,,25618,4,5,6
+"Subin Ninan",,"1 Windmill Avenue",,Sunbury,VIC,3429,469749602,1,2,3,,25642,4,5,6

@@ -1,0 +1,1597 @@
+  {# {orders/farms_list.twig} #}
+  <section>
+    <div class="p-0">
+
+        <div class="w-full p-4 lg:pt-0 pb-0 overflow-auto text-start lg:text-end ">
+            <a class="mx-auto btn-green" id="goBackBtn" href="{{siteUrl('v/orders')}}">{{inlineSvg('chevron-left','h-6')}}
+                Go Back</a>
+        </div>
+
+        <div class="p-4 lg:p-6">
+            <div class="w-full">
+            <!-- Main Left Column -->
+                <div class="flex flex-col w-full">
+                    <div class="flex items-center header">
+                        {{inlineSvg('folder-plus','h-11 mr-2 text-green-700')}}
+                        <h1 class="my-4 text-2xl lg:text-4xl font-semibold">Add to Run</h1>
+                    </div>
+                    <h2 class="mb-4 text-xl lg:text-3xl">Unallocated Orders</h2>
+                    <div class="relative items-center hidden">
+                        {{inlineSvg('magnifying-glass','h-6 absolute left-2 top-1/2 transform -translate-y-1/2 pointer-events-none')}}
+                        <input type="text" id="filterInput" placeholder="Filter by Customer Name" class="w-full p-2 pl-10 border rounded"/>
+                    </div>
+                    {% set vendorId = vendor.wc_vendor_id ?: vendor.id %}
+                    {% set unallocatedWholeAnimalSummary = craft.app.craftController.getWholeAnimalPortionTotals(vendorId, 'all') %}
+                    <div class="flex flex-wrap gap-4 lg:gap-8 mb-4">
+                        {% set getTotalCustomerOrder = craft.app.craftController.getTotalCustomerOrdersRun(vendorId)  %}
+                        <p class="font-semibold">Total Items:
+                            <span class="text-blue-600" id="totalFirstRunOrders{{vendorId}}">{{ getTotalCustomerOrder.count }}</span>
+                        </p>
+                        <p class="font-semibold" style="display:none;">Total Price:
+                            <span class="text-blue-600" id="totalFirstPrice{{vendorId}}">${{ getTotalCustomerOrder.total }}</span>
+                        </p>
+                        <p class="font-semibold">Total Beef:
+                            <span class="text-blue-600" id="totalUnallocatedBeef">0</span>
+                        </p>
+                        <p class="font-semibold">Total Chicken:
+                            <span class="text-blue-600" id="totalUnallocatedChicken">0</span>
+                        </p>
+                        <p class="font-semibold">Whole Animal:
+                            <span class="text-blue-600" id="totalUnallocatedCow">{{ unallocatedWholeAnimalSummary.formatted }}</span>
+                        </p>
+                    </div>
+
+                    <div class="main-modal" x-data="runsData()">
+                        <div class="flex flex-row gap-4">
+                            {% set getOrderRuns = craft.app.craftController.getOrderRunsAll(currentUser.vendorId[0].id)  %}
+                            {% if getOrderRuns == null %}
+                                <a class="mb-3 btn-green" href="{{siteUrl('v/orders/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Create Order Run</a>
+                            {% else %}
+                                <button class="mb-3 btn-green" @click="open = true">Assign To Run</button>
+                            {% endif %} 
+                        </div>
+                        <!-- Modal -->
+                        <div x-show="open" id='runmodal' class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+                            <div class="w-full max-w-2xl overflow-hidden transition-all transform bg-white rounded-lg shadow-xl mx-4 lg:mx-0">
+                                <div class="p-4 lg:p-6">
+                                    <div class="flex items-center justify-between pb-3 border-b">
+                                        <h3 class="text-lg font-medium text-gray-900">Assign To Run</h3>
+                                        <button @click="open = false" class="text-gray-500 hover:text-gray-700 focus:outline-none" style="font-size: 20px;color:red">
+                                            Close
+                                        </button>
+                                    </div>
+                                    {# <div class="mt-4 overflow-y-auto h-96 scroll-smooth w-full"> #}
+                                <div class="my-6 w-full" style="max-height:500px; min-height:600px; overflow-y: auto; overflow-x:scroll">
+    <div style="overflow-x: auto;">
+<table class="vendor-admin-table table-sortable min-w-full divide-y divide-gray-200" style="min-width: 800px;">
+    <thead>
+        <tr>
+            <th class="px-4 lg:px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                Assign to Run
+            </th>
+            <th class="px-4 lg:px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                Send Email
+            </th>
+            <th class="px-4 lg:px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                Run Name (Internal)
+            </th>
+            <th class="px-4 lg:px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                Customer Facing Run Name
+            </th>
+            <th class="px-4 lg:px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">
+                Run Status
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        {% set getOrderRuns = craft.app.craftController.getOrderRunsAll(currentUser.vendorId[0].id) %}
+        {% for orderrun in getOrderRuns %}
+            <tr class="bg-white hover:bg-sky-200">
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <button class="btn-green btn-action btn-view" id="btn-chooserun" onclick="chooserun('{{ orderrun.id }}');">Choose run</button>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <input type="checkbox" id="sendEmail{{ orderrun.id }}" class="send-email-checkbox" checked>
+                    <label for="sendEmail{{ orderrun.id }}" class="ml-2 text-sm text-gray-600">Send notification</label>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <h2>{{ orderrun.runname }}</h2>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <h2>{{ orderrun.facingname }}</h2>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <h2>{{ orderrun.run_status }}</h2>
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+    </div>
+</div>
+
+                                    <div id="processloading" class="ploading w-full gap-4 mt-1" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Process Loading, please wait...</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        class="flex gap-3">
+                        <!-- Unallocated Orders Section -->
+                        <div class="w-full h-full left-table">
+                            <div class="table-container">
+
+                                <div id="" style="border:0px solid #eee;" class="w-full tablesum">
+                                    <button type="button" class="collapsible active mb-3 mt-2" style="font-weight:bold;" aria-expanded="true" onclick="var p=this.nextElementSibling;if(!p){return;}var open=p.style.display==='none';p.style.display=open?'block':'none';this.classList.toggle('active',open);this.setAttribute('aria-expanded',open?'true':'false');">Run Summary</button>
+                                    <div class="run-summary-content mb-3">
+                                        <table class="tblsum" style="height: auto;overflow-y: scroll; overflow-x: scroll;">
+                                        <thead class="">
+                                            <tr>
+                                                <th scope="col">Item Names</th>
+                                                <th scope="col">Total Count</th>
+                                                <th scope="col">Total Quantity</th>
+                                            </tr>
+                                            </thead>
+                                        <tbody id="">
+                                        {% set getsummary = craft.app.craftController.getSummaryCustomerOrdersRun(vendorId,'all')  %}
+                                        {% set wholeAnimalSummaryAll = craft.app.craftController.getWholeAnimalPortionTotals(vendorId, 'all') %}
+                                        {% set wholeAnimalItemNamesAll = wholeAnimalSummaryAll.itemNames ?? [] %}
+                                            {% for sumorder in getsummary %}
+                                            {% if sumorder.item_name not in wholeAnimalItemNamesAll %}
+                                                <tr>
+                                                    <td class="mb-3">{{ sumorder.item_name }}</td>
+                                                    <td class="mb-3 text-center"><span class='items'>{{ sumorder.total_item }}</span></td>
+                                                    <td class="mb-3 text-center"><span class='qtys'>{{ sumorder.sum_qty }}</span></td>
+                                                </tr>
+                                            {% endif %}
+                                            {% endfor %}
+                                            {% if wholeAnimalSummaryAll.count > 0 %}
+                                                <tr>
+                                                    <td class="mb-3">Whole Animal (portion summary)</td>
+                                                    <td class="mb-3 text-center"><span class='items'>{{ wholeAnimalSummaryAll.count }}</span></td>
+                                                    <td class="mb-3 text-center">
+                                                        <span class='qtys' style="display:none;">{{ wholeAnimalSummaryAll.sumQty }}</span>
+                                                        <span>{{ wholeAnimalSummaryAll.formatted }}</span>
+                                                    </td>
+                                                </tr>
+                                            {% endif %}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td style="font-size:14pt;font-weight:bold;text-align:left;">Grand Total</td>
+                                                <td style="font-size:14pt;font-weight:bold;text-align:center;"><span id='totitem'>0</span></td>
+                                                <td style="font-size:14pt;font-weight:bold;text-align:center;"><span id='totqty'>0</span></td>
+                                            </tr>
+                                        </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <table class="table sortTable" id="table_orders{{ vendorId }}" style="height: auto;max-height:1000px; overflow-y: scroll;overflow-x: scroll;table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;">
+                                    <thead class="column-header">
+                                        <tr>
+                                            <th scope="col"  style="width:50px;"class="first-head"></th>
+                                            <th></th>
+                                            <th scope="col" style="width:100px;">Customer Name</th>
+                                            <th scope="col" style="width:70px;">Order Number</th>
+                                            <th scope="col" style="width:70px;">Tracking Code</th>
+                                             <th scope="col" style="width:70px;">Shipping</th>
+                                            <th scope="col" style="width:200px;">Product</th>
+                                            <th scope="col" style="width:150px;">Order Placed</th>
+                                            <th scope="col" style="width:70px;">Price</th>
+                                            <th scope="col" style="width:100px;">Weight/Quantity</th>
+                                            <th scope="col" style="width:100px;">Total Amount</th>
+                                            <th scope="col" style="width:100px;">Address</th>
+                                            <th scope="col" style="width:100px;">City</th>
+                                            <th scope="col" style="width:50px;">State</th>
+                                            <th scope="col" style="width:70px;">Postcode</th>
+                                            <th scope="col" style="width:200px;">Customer Notes</th>
+                                            <th scope="col" style="width:100px;">Order Status</th>
+                                             <th scope="col" style="width:100px;">Ticket Status</th>
+                                                <th scope="col" style="width:80px;">Linehaul</th>
+                                            <th scope="col" style="width:100px;">C.Delivery.Exp Day-Time</th>
+                                            <th style="display:none;">Product ID</th>
+                                            <th style="display:none;">Email</th>
+                                            <th style="display:none;">Rec ID</th>
+                                            
+                                        </tr>
+                                    </thead>
+                                    
+                                    <tbody id="unallocatedOrders">
+                                        {% set getAllCustomerOrder = craft.app.craftController.getAllCustomerOrders(vendor.wc_vendor_id)  %}
+                                            {% for custorder in getAllCustomerOrder %}  
+                                            <tr class="clickable-row" 
+                                                    {% if custorder.isticket =='1' %}
+                                                    style="background: #b3ebce;"
+                                                    {% endif %}>
+                                                <th scope="row"><input type="checkbox"  data-recid="{{ custorder.id }}" onclick="uncheckall('{{ vendor.wc_vendor_id }}');" class="checkbox{{ vendor.wc_vendor_id }}"/></th>
+                                                <td style="display:none_;"><?xml version="1.0" ?>
+                                                  <button type="button"
+                                                        class="js-open-edit"
+                                                        data-id="{{ custorder.id }}"
+                                                        style="background:none;border:0;cursor:pointer;padding:0;">
+                                                    <svg class="feather feather-edit" fill="none" height="24" width="24"
+                                                        stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                        viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                                    </svg>
+                                                    <span class="sr-only">Edit</span>
+                                                </button>
+                                                        
+                                                    {% if custorder.isticket =='1' %}
+                                                         <svg height="24px" id="sendmessage" onclick="chkexistticket('{{ custorder.order_number }}','{{ custorder.id }}');" style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg>
+                                                   {% else %}
+                                                        <a href="{{siteUrl}}v/orders/new/ticket/{{ custorder.id }}" target="_blank"><svg height="24px" id="Layer_1"  style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg></a>
+                                                    {% endif %}
+
+                                                </td>
+                                                <td class="name">
+                                                    {{ custorder.billing_first_name }} {{ custorder.billing_last_name }}
+                                                </td>
+                                                  <td class="order-number">
+                                            {% if custorder.addonsStatus %}
+                                                <svg style="width:20px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-2">
+                                                <path fill-rule="evenodd" d="M7.502 6h7.128A3.375 3.375 0 0 1 18 9.375v9.375a3 3 0 0 0 3-3V6.108c0-1.505-1.125-2.811-2.664-2.94a48.972 48.972 0 0 0-.673-.05A3 3 0 0 0 15 1.5h-1.5a3 3 0 0 0-2.663 1.618c-.225.015-.45.032-.673.05C8.662 3.295 7.554 4.542 7.502 6ZM13.5 3A1.5 1.5 0 0 0 12 4.5h4.5A1.5 1.5 0 0 0 15 3h-1.5Z" clip-rule="evenodd" />
+                                                <path fill-rule="evenodd" d="M3 9.375C3 8.339 3.84 7.5 4.875 7.5h9.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-9.75A1.875 1.875 0 0 1 3 20.625V9.375ZM6 12a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V12Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75ZM6 15a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V15Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd" />
+                                                </svg>
+                                            {% endif %}
+                                            {{ custorder.order_number }}
+                                            </td>
+                                            <td class="tracking-code">
+                                            {{custorder.tracking_code}}
+                                            </td>
+                                               <td>
+                                                    {% set shippingValue = '' %}
+                                                    {% if custorder.metadata %}
+                                                        {% set parts = custorder.metadata|split(' | ') %}
+                                                        {% for part in parts %}
+                                                            {% if part starts with 'Shipping: ' %}
+                                                                {% set shippingValue = part|replace({'Shipping: ': ''}) %}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    {% endif %}
+                                                    {{ shippingValue ?: 'Delivery' }} 
+                                                     {% set shippingMethod = custorder.shippingMethodJson %}
+                                                {% if shippingMethod is not iterable %}
+                                                    {% set shippingMethod = custorder.shippingMethodJson|json_decode %}
+                                                {% endif %}
+
+                                                {{ shippingMethod.label ?? shippingMethod['label'] ?? '' }}
+                                                </td>
+                                                <td class="product">
+                                                    <span class="product-short">{{ custorder.item_name | join(', ') | slice(0, 60) }}
+                                                        {% if custorder.item_name | join(', ') | length > 60 %}...
+                                                        {% endif %}
+                                                    </span>
+                                                    <span class="product-full">{{ custorder.item_name | join(', ') }}</span>
+                                                </td>
+                                                <td class="order-date">{{ custorder.order_date|date('d M Y')}}</td>
+                                                <td class="price">${{ custorder.item_cost }}</td>
+                                                <td class="weight">{{ custorder.quantity  | join(', ') }}</td>
+                                                {% set lineTotal = (custorder.item_cost|default(0)|float)
+                                                    + (custorder.shipping_cost|default(0)|float)
+                                                    - (custorder.discount_amount|default(0)|float)
+                                                    + (custorder.payment_fee_amount|default(0)|float) %}
+                                                <td class="totprice{{ vendor.wc_vendor_id }}">
+                                                    ${{ lineTotal|number_format(2, '.', ',') }}
+                                                </td>
+                                                <td class="address">{{ custorder.billing_address ?? custorder.shipping_address}}</td>
+                                                <td class="address">{{ custorder.billing_city ?? custorder.shipping_city }}</td>
+                                                <td class="address">{{ custorder.billing_state_code ?? custorder.shipping_state_code }}</td>
+                                                <td class="address">{{ custorder.billing_postcode ?? custorder.shipping_postcode }}</td>
+                                                <td class="notes">
+                                                    <span class="notes-short">{{ custorder.customer_note | slice(0, 60) }}
+                                                        {% if custorder.customer_note | length > 60 %}...
+                                                        {% endif %}
+                                                    </span>
+                                                    <span class="notes-full">{{ custorder.customer_note }}</span>
+                                                </td>
+                                           
+                                                <td class="order-number">{{ custorder.order_status }}</td>
+                                                <td class="ticket-status">{{ custorder.ticket_status }}</td>
+                                               {% set shippingMethod = custorder.shippingMethodJson %}
+                                                {% if shippingMethod is not iterable %}
+                                                    {% set shippingMethod = custorder.shippingMethodJson|json_decode %}
+                                                {% endif %}
+
+                                                <td>{{ shippingMethod.lineHaulDelayDays ?? shippingMethod['lineHaulDelayDays'] ?? '0' }}</td>
+                                                <td class="day-time">{{custorder.shipDay }} {{custorder.shipTimeSlot}}</td>
+                                                <td style="display:none;">{{ custorder.product_id }}</td>
+                                                <td style="display:none;">{{ custorder.billing_email }}</td>
+                                                <td style="display:none;">{{ custorder.id }}</td>
+
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div id="order-modal" class="order-modal">
+                                <div class="order-modal-dialog">
+                                    <div class="order-modal-content">
+                                    <span class="close-modal">X</span>
+                                        <div class="order-modal-body">
+                                            <div class="order-modal-inner">
+                                                <h1 class="text-2xl font-bold">{{inlineSvg('pencil-square','h-9 mr-2 text-blue-700')}}Edit Customer Order</h1>
+                                                <div class="flex_ mt-8">
+                                                    <fieldset>
+                                                        <table class="mt-0 text-left" style="border:0px;min-width: 560px;">
+                                                            <tbody>
+                                                                <tr>
+                                                                    <input type="hidden" id="txtrecid" name="fields[txtrecid]" disable="true" value="0" />
+                                                                        <th scope="row" class="font-normal headline">First Name:
+                                                                            <span class="text-red-600">*</span>
+                                                                        </th>
+                                                                        <td class="name">
+                                                                            <input type="text" id="txtfname" name="txtfname" required minlength="3" />
+                                                                        </td>
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <th scope="row" class="font-normal headline">Last Name:
+                                                                            <span class="text-red-600">*</span>
+                                                                        </th>
+                                                                        <td class="name">
+                                                                            <input type="text" id="txtlname" name="txtlname" required minlength="3" />
+                                                                        </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Email:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="email" id="txtemail" name="txtemail" required minlength="3" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Phone Number:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="text" id="txtphone" name="txtphone" required minlength="3" maxlength="20" size="10" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Street:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="text" id="txtstreet" name="txtstreet" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Suburd:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="text" id="txtsuburd" name="txtsuburd" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Postcode:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="text" id="txtpostcode" name="txtpostcode" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Number of Boxes:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <input type="number" class="txt" id="txtbox" name="txtbox" required minlength="1" maxlength="10" />
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <th scope="row" class="font-normal headline">Customer Notes:
+                                                                        <span class="text-red-600">*</span>
+                                                                    </th>
+                                                                    <td class="name">
+                                                                        <textarea rows="3" id="custnotes" name="custnotes"></textarea>
+                                                                    </td>
+                                                                </tr>
+
+                                                            </tbody>
+                                                        </table>
+                                                    </fieldset>
+                                                    
+                                                </div>
+                                                <div class="flex w-full mt-4 text-center">
+                                                    <div class="w-full my-0">
+                                                        <button type="button" id="cancelButton"  class="w-8/12 mx-auto my-4 btn-red closemodal">Cancel</button>
+                                                    </div>
+                                                    <div class="w-full my-0">
+                                                        <button type="button" id="updateorder" class="w-8/12 mx-auto my-4 btn-green">Update</button>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+    
+
+                        <script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script>                                       
+                        <script>
+                                (function($) {
+                                    "use strict";
+                                        $(document).ready(function() {
+
+                                            $('.modal-link').on('click', function() {
+                                                $('body').addClass("modal-open");
+                                                $("#prodname").val(id+"-aaaa");
+                                            });
+                                            $('.close-modal').on('click', function() {
+                                                $('body').removeClass("modal-open");
+                                            });
+                                             $('.close-modal-send').on('click', function() {
+                                                $('body').removeClass("modal-open-send");
+                                            });
+                                            $('.closemodal').on('click', function() {
+                                                $('body').removeClass("modal-open");
+                                            });
+                                            $('.closemodalsend').on('click', function() {
+                                                $('body').removeClass("modal-open-send");
+                                            });
+                                            
+                                            $('#updateorder').on('click', function() {
+                                                var formData = '';
+                                                var formData = {
+                                                    rid: $("#txtrecid").val(),
+                                                    firstname: $("#txtfname").val(),
+                                                    lastname: $("#txtlname").val(),
+                                                    email: $("#txtemail").val(),
+                                                    phone: $("#txtphone").val(),
+                                                    street: $("#txtstreet").val(),
+                                                    suburd: $("#txtsuburd").val(),
+                                                    postcode: $("#txtpostcode").val(),
+                                                    box: $("#txtbox").val(),
+                                                    note: $("#custnotes").val()
+                                                };
+                                                window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                                                window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+                                                formData[csrfTokenName] = csrfTokenValue;        
+                                                $.ajax({  
+                                                    url:"{{siteUrl}}v/orders/updorder",  
+                                                    method:"POST",  
+                                                    data: formData,  
+                                                    dataType:"json", 
+                                                        beforeSend:function(){  
+                                                        //  $("#processloading").show(); 
+                                                    },  
+                                                    success: function (data, textStatus, jqXHR) {
+                                                        var success = data.success;
+                                                        var message = data.message;
+                                                        $('body').removeClass("modal-open");
+                                                        //Swal.fire("Updated",message, 'success')
+
+                                                        Swal.fire({
+                                                        title: "<strong>Updated</strong>",
+                                                        icon: "success",
+                                                        html: message,
+                                                        showCloseButton: true,
+                                                        showCancelButton: true,
+                                                        focusConfirm: false,
+                                                        confirmButtonText: `
+                                                            <i class="fa fa-thumbs-up"></i> Great!
+                                                        `,
+                                                        });
+                                                        window.location.href = "{{ siteUrl('v/orders/my-run') }}"
+                                                    }  
+                                                }); 
+
+                                            });
+
+                                        });
+                                }(jQuery));
+                            
+                            function sendmsg(id){
+                                    alert("My ID");
+                            }
+                        
+                            function openEdit(id){
+                                
+                                $("#txtrecid").val(id);
+                                var formData = '';
+                                    var formData = {
+                                        rid: id
+                                    };
+                                    window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                                    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+                                    formData[csrfTokenName] = csrfTokenValue;        
+                                    $.ajax({  
+                                        url:"{{siteUrl}}v/orders/custorder",  
+                                        method:"POST",  
+                                        data: formData,  
+                                        dataType:"json", 
+                                            beforeSend:function(){  
+                                                $("#processloading").show(); 
+                                        },  
+                                        success: function (data, textStatus, jqXHR) {
+                                            $('body').addClass("modal-open");
+                                            $("#txtfname").val(data.firstname); 
+                                            $("#txtlname").val(data.lastname); 
+                                            $("#txtemail").val(data.email); 
+                                            $("#txtphone").val(data.phone);
+                                            $("#txtstreet").val(data.street); 
+                                            $("#txtsuburd").val(data.suburd);
+                                            $("#txtpostcode").val(data.postcode);
+                                            $("#txtbox").val(data.num_box); 
+                                            $("#custnotes").val(data.note); 
+                                        }  
+                                    }); 
+                            } 
+
+                           
+
+                            
+                        </script>
+
+                        <link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+                        <script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+                        <script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+                        <script>
+                            $('.sortTable').DataTable({
+                                paging: true,
+                                "iDisplayLength": 50,
+                                "aLengthMenu": [[25, 50, 100, 200 , 250, -1], [25, 50, 100, 200 , 250, "All"]],
+                                scrollX: true
+                            });
+                        </script>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="w-full lg:mx-6">
+                <div class="w-full h-full left-table" style="margin-right:10px;">
+                    <!-- Main Right Column -->
+                    <div class="flex_ flex-col_ w-full" style="height: auto;min-height:300px; overflow-y: scroll;table-layout:99%; border-collapse: collapse;margin-right:10px !important;">
+                    {% set getOrderRuns = craft.app.craftController.getOrderRuns(currentUser.vendorId[0].id)  %}
+                    {% for orderrun in getOrderRuns %}  
+                         {% if (orderrun.totorders =='0') %}
+                            <div class="row" style='display:none;table-layout:fixed;'>Show-{{ orderrun.id }}
+                            <table class="table sortTable{{ orderrun.id }}" id="table_orders{{ orderrun.id }}" >
+                                <thead class="">
+                                    <tr>
+                                        <th scope="col"  style="width:50px;"class="first-head"></th>
+                                        <th scope="col" style="width:100px;">Customer Name</th>
+                                        <th scope="col" style="width:70px;">Order Number</th>
+                                        <th scope="col" style="width:200px;">Product</th>
+                                        <th scope="col" style="width:150px;">Order Placed</th>
+                                        <th scope="col" style="width:70px;">Price</th>
+                                        <th scope="col" style="width:100px;">Weight/Quantity</th>
+                                        <th scope="col" style="width:100px;">Total Amount</th>
+                                        <th scope="col" style="width:100px;">Address</th>
+                                        <th scope="col" style="width:100px;">City</th>
+                                        <th scope="col" style="width:50px;">State</th>
+                                        <th scope="col" style="width:70px;">Postcode</th>
+                                        <th scope="col" style="width:200px;">Customer Notes</th>
+                                        <th scope="col" style="width:100px;">Order Status</th>
+                                         <th scope="col" style="width:100px;">Ticket Status</th>
+                                        <th style="display:none;">Product ID</th>
+                                        <th style="display:none;">Email</th>
+                                        <th style="display:none;">Rec ID</th>
+                                        <th style="display:none_;"></th>
+                                    </tr>
+                                </thead>
+                                {# <tbody id="tblRun{{ orderrun.id }}"></tbody> #}
+                                <tbody id="unallocatedOrders">
+                                    {# {% for order in orders %} #}
+
+                                    {% set getAllCustomerOrder = craft.app.craftController.getAllCustomerOrdersRun(vendor.wc_vendor_id,orderrun.id)  %}
+                                        {% for custorder in getAllCustomerOrder %}  
+                          
+                                        <tr class="clickable-row">
+                                            {# <th scope="row"><input type="checkbox"  onclick="uncheckall('{{ orderrun.id }}');" class="checkbox{{ orderrun.id }}"/></th> #}
+                                            <th scope="row"><input type="checkbox" /></th>
+                                            <td class="name">
+                                                {{ custorder.billing_first_name }} {{ custorder.billing_last_name }}
+                                            </td>
+                                          <td class="order-number">
+                                            {% if custorder.addonsStatus %}
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                                                <path fill-rule="evenodd" d="M7.502 6h7.128A3.375 3.375 0 0 1 18 9.375v9.375a3 3 0 0 0 3-3V6.108c0-1.505-1.125-2.811-2.664-2.94a48.972 48.972 0 0 0-.673-.05A3 3 0 0 0 15 1.5h-1.5a3 3 0 0 0-2.663 1.618c-.225.015-.45.032-.673.05C8.662 3.295 7.554 4.542 7.502 6ZM13.5 3A1.5 1.5 0 0 0 12 4.5h4.5A1.5 1.5 0 0 0 15 3h-1.5Z" clip-rule="evenodd" />
+                                                <path fill-rule="evenodd" d="M3 9.375C3 8.339 3.84 7.5 4.875 7.5h9.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-9.75A1.875 1.875 0 0 1 3 20.625V9.375ZM6 12a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V12Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75ZM6 15a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75V15Zm2.25 0a.75.75 0 0 1 .75-.75h3.75a.75.75 0 0 1 0 1.5H9a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd" />
+                                                </svg>
+                                            {% endif %}
+                                            {{ custorder.order_number }}
+                                            </td>
+
+                                                <td class="product" style="width:200px !important;">{#{{ custorder.item_name}} #}
+                                                <span class="product-short">{{ custorder.item_name | join(', ') | slice(0, 60) }}
+                                                    {% if custorder.item_name | join(', ') | length > 60 %}...
+                                                    {% endif %}
+                                                </span>
+                                                <span class="product-full">{{ custorder.item_name | join(', ') }}</span>
+                                            </td>
+                                            <td class="order-date">{{ custorder.order_date|date('d M Y')}}</td>
+                                            <td class="price">${{ custorder.item_cost }}</td>
+                                            <td class="weight">
+
+                                            {% set qty = custorder.quantity %}
+                                            {% if qty == null %}
+                                                ---
+                                            {% else %}
+                                                {{ custorder.quantity  | join(', ') }}
+                                            {% endif %}
+
+                                            </td>
+                                                <td class="sumprice{{orderrun.id}}">
+                                                {% set amt = custorder.item_cost %}
+
+                                                {% set qty = custorder.quantity %}
+                                                    {% if qty == null %}
+                                                    {% set qty = 1 %} 
+                                                    {% endif %}
+                                           {% set totalamt = (amt|float) * (qty|float) %}
+
+                                                ${{ totalamt }}
+                                                </td>
+                                            <td class="address">{{ custorder.billing_address ?? custorder.shipping_address }}</td>
+                                            
+                                            <td class="address">{{ custorder.billing_city ?? custorder.shipping_city }}</td>
+                                            <td class="address">{{ custorder.billing_state_code ?? custorder.shipping_state_code }}</td>
+                                            <td class="address">{{ custorder.billing_postcode ?? custorder.shipping_postcode }}</td>
+                                            <td class="notes" style="width:200px !important;">
+                                                <span class="notes-short">{{ custorder.customer_note | slice(0, 60) }}
+                                                    {% if custorder.customer_note | length > 60 %}...
+                                                    {% endif %}
+                                                </span>
+                                                <span class="notes-full">{{ custorder.customer_note }}</span>
+                                            </td>
+                                            <td class="order-number">{{ custorder.order_status }}</td>
+                                              <td class="ticket-number">{{ custorder.ticket_status }}</td>
+                                            <td style="display:none;">{{ custorder.product_id }}</td>
+                                            <td style="display:none;">{{ custorder.billing_email }}</td>
+                                            <td style="display:none;">{{ custorder.id }}</td>
+                                            <td style="display:none_;">
+                                                <?xml version="1.0" ?><svg class="feather feather-edit" fill="none" height="24" onclick="openEdit('{{ custorder.id }}');" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                                <svg height="24px" id="Layer_1" style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            </div>
+                    {% else %}
+                    <div class="relative flex flex-wrap w-full h-full mt-20 right-table">
+                        {% set faceData = craft.app.request.getParam('faceData') %}
+                        <div class="flex items-center gap-x-4_">
+                            <h2 class="text-3xl" id="runid{{orderrun.id}}">{{ orderrun.runname }}</h2>
+                            <span> &nbsp;&nbsp;|&nbsp;&nbsp;</span>
+                            <h2 class="text-3xl">{{ orderrun.facingname }}</h2>
+                        </div>
+                        <div class="flex items-center w-full gap-4 mt-4">
+                            <div class="flex items-center gap-4">
+                                <p class="dates">Abattoir Date:</p>
+                                <div class="flex items-center text-left">
+                                    {{ orderrun.abattoirdate }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <p class="dates">Butcher Date:</p>
+                                <div class="flex items-center text-left">
+                                    {{ orderrun.butcherdate }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <p class="dates">Delivery Date:</p>
+                                <div class="flex items-center text-left">
+                                    {{ orderrun.deliverydate }}
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Total Orders - FirstRun -->
+                        <div class="flex gap-4 mt-4">
+                        {% set getTotalRunCustomerOrder = craft.app.craftController.getTotalRunCustomerOrdersRun(vendor.wc_vendor_id,orderrun.id)  %}
+                            <p class="font-semibold">Total Items:
+                                <span class="text-blue-600" id="totalRunOrders{{ orderrun.id }}">{{ getTotalRunCustomerOrder.count }}</span>
+                            </p>
+
+                        </div>
+
+                        <input type="hidden" id="orderrunid">
+                            <div id="" style="border:0px solid #eee;" class="w-full tablesum">
+                                <button type="button" class="collapsible active mb-3 mt-2" style="font-weight:bold;" aria-expanded="true" onclick="var p=this.nextElementSibling;if(!p){return;}var open=p.style.display==='none';p.style.display=open?'block':'none';this.classList.toggle('active',open);this.setAttribute('aria-expanded',open?'true':'false');">Run Summary</button>
+                                <div class="run-summary-content mb-3">
+                                    <table class="tblsum{{orderrun.id}}" style="height: auto;min-height:300px; overflow-y: scroll;table-layout:auto; border:1px solid #ccc; border-collapse: collapse;">
+                                    <thead class="">
+                                        <tr>
+                                            <th scope="col" style="width:250px;">Item Names</th>
+                                            <th scope="col" style="width:70px;">Total Count</th>
+                                            <th scope="col" style="width:70px;">Total Quantity</th>
+                                        </tr>
+                                        </thead>
+                                    <tbody id="">
+                                    {% set getsummary = craft.app.craftController.getSummaryCustomerOrdersRun(vendor.wc_vendor_id,orderrun.id)  %}
+                                    {% set wholeAnimalSummaryRun = craft.app.craftController.getWholeAnimalPortionTotals(vendor.wc_vendor_id, orderrun.id) %}
+                                    {% set wholeAnimalItemNamesRun = wholeAnimalSummaryRun.itemNames ?? [] %}
+                                        {% for sumorder in getsummary %}
+                                        {% if sumorder.item_name not in wholeAnimalItemNamesRun %}
+                                            <tr>
+                                                <td style="font-size:13pt;text-align:left;" class="mb-3">{{ sumorder.item_name }}</td>
+                                                <td style="font-size:13pt;text-align:center; width:100px;" class="mb-3"><span class='items{{orderrun.id}}'>{{ sumorder.total_item }}</span></td>
+                                                <td style="font-size:13pt;text-align:center; width:100px;" class="mb-3"><span class='qtys{{orderrun.id}}'>{{ sumorder.sum_qty }}</span></td>
+                                            </tr>
+                                        {% endif %}
+                                        {% endfor %}
+                                        {% if wholeAnimalSummaryRun.count > 0 %}
+                                            <tr>
+                                                <td style="font-size:13pt;text-align:left;" class="mb-3">Whole Animal (portion summary)</td>
+                                                <td style="font-size:13pt;text-align:center; width:100px;" class="mb-3"><span class='items{{orderrun.id}}'>{{ wholeAnimalSummaryRun.count }}</span></td>
+                                                <td style="font-size:13pt;text-align:center; width:100px;" class="mb-3">
+                                                    <span class='qtys{{orderrun.id}}' style="display:none;">{{ wholeAnimalSummaryRun.sumQty }}</span>
+                                                    <span>{{ wholeAnimalSummaryRun.formatted }}</span>
+                                                </td>
+                                            </tr>
+                                        {% endif %}
+            
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td style="font-size:14pt;font-weight:bold;text-align:left;">Grand Total</td>
+                                            <td style="font-size:14pt;font-weight:bold;text-align:center;"><span id='totitem{{orderrun.id}}'>0</span></td>
+                                            <td style="font-size:14pt;font-weight:bold;text-align:center;"><span id='totqty{{orderrun.id}}'>0</span></td>
+                                        </tr>
+                                    </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+
+                        <table class="table sortTable{{ orderrun.id }}" id="table_orders{{ orderrun.id }}" style="height: auto;overflow-y: scroll;table-layout:auto; border:1px solid #ccc; border-collapse: collapse;">
+                            <thead class="">
+                                <tr>
+                                    <th scope="col"  style="width:50px;"class="first-head"></th>
+                                    <th style="display:none_;"></th>
+                                    <th scope="col" style="width:100px;">Customer Name</th>
+                                    <th scope="col" style="width:70px;">Order Number</th>
+                                    <th scope="col" style="width:200px;">Product</th>
+                                    <th scope="col" style="width:150px;">Order Placed</th>
+                                    <th scope="col" style="width:70px;">Price</th>
+                                    <th scope="col" style="width:100px;">Weight/Quantity</th>
+                                    <th scope="col" style="width:100px;">Total Amount</th>
+                                    <th scope="col" style="width:100px;">Address</th>
+                                    <th scope="col" style="width:100px;">City</th>
+                                    <th scope="col" style="width:50px;">State</th>
+                                    <th scope="col" style="width:70px;">Postcode</th>
+                                    <th scope="col" style="width:200px;">Customer Notes</th>
+                                    <th scope="col" style="width:100px;">Order Status</th>
+                                     <th scope="col" style="width:100px;">Ticket Status</th>
+                                    <th style="display:none;">Product ID</th>
+                                    <th style="display:none;">Email</th>
+                                    <th style="display:none;">Rec ID</th>
+                                    
+                                </tr>
+                            </thead>
+                            {# <tbody id="tblRun{{ orderrun.id }}"></tbody> #}
+                            <tbody id="unallocatedOrders">
+                                {# {% for order in orders %} #}
+
+                                {% set getAllCustomerOrder = craft.app.craftController.getAllCustomerOrdersRun(vendor.wc_vendor_id,orderrun.id)  %}
+                                    {% for custorder in getAllCustomerOrder %}  
+                                    {# {{dump(custorder)}} #}
+                                    
+                                    <tr class="clickable-row"
+                                         {% if custorder.isticket =='1' %}
+                                        style="background: #b3ebce;"
+                                        {% endif %} >
+                                                    
+                                        {# <th scope="row"><input type="checkbox"  onclick="uncheckall('{{ orderrun.id }}');" class="checkbox{{ orderrun.id }}"/></th> #}
+                                        <th scope="row"><input type="checkbox" /></th>
+                                        <td style="display:none_;"><?xml version="1.0" ?><svg class="feather feather-edit" fill="none" height="24" onclick="openEdit('{{ custorder.id }}');" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                       {% if custorder.isticket =='1' %}
+                                            <svg height="24px" id="sendmessage" onclick="chkexistticket('{{ custorder.order_number }}','{{ custorder.id }}');" style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg>
+                                        {% else %}
+                                           <a href="{{siteUrl}}v/orders/new/ticket/{{ custorder.id }}" target="_blank"><svg height="24px" id="Layer_1"  style="enable-background:new 0 0 512 512;" version="1.1" viewBox="0 0 512 512" width="24px" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g><path d="M67,148.7c11,5.8,163.8,89.1,169.5,92.1c5.7,3,11.5,4.4,20.5,4.4c9,0,14.8-1.4,20.5-4.4c5.7-3,158.5-86.3,169.5-92.1   c4.1-2.1,11-5.9,12.5-10.2c2.6-7.6-0.2-10.5-11.3-10.5H257H65.8c-11.1,0-13.9,3-11.3,10.5C56,142.9,62.9,146.6,67,148.7z"/><path d="M455.7,153.2c-8.2,4.2-81.8,56.6-130.5,88.1l82.2,92.5c2,2,2.9,4.4,1.8,5.6c-1.2,1.1-3.8,0.5-5.9-1.4l-98.6-83.2   c-14.9,9.6-25.4,16.2-27.2,17.2c-7.7,3.9-13.1,4.4-20.5,4.4c-7.4,0-12.8-0.5-20.5-4.4c-1.9-1-12.3-7.6-27.2-17.2l-98.6,83.2   c-2,2-4.7,2.6-5.9,1.4c-1.2-1.1-0.3-3.6,1.7-5.6l82.1-92.5c-48.7-31.5-123.1-83.9-131.3-88.1c-8.8-4.5-9.3,0.8-9.3,4.9   c0,4.1,0,205,0,205c0,9.3,13.7,20.9,23.5,20.9H257h185.5c9.8,0,21.5-11.7,21.5-20.9c0,0,0-201,0-205   C464,153.9,464.6,148.7,455.7,153.2z"/></g></svg></a>
+                                        {% endif %}
+
+                                        </td>
+                                        <td class="name">
+                                            {{ custorder.billing_first_name }} {{ custorder.billing_last_name }}
+                                        </td>
+                                        <td class="order-number">{{ custorder.order_number }}</td>
+                                            <td class="product" style="width:200px !important;">{#{{ custorder.item_name}} #}
+                                            <span class="product-short">{{ custorder.item_name | join(', ') | slice(0, 60) }}
+                                                {% if custorder.item_name | join(', ') | length > 60 %}...
+                                                {% endif %}
+                                            </span>
+                                            <span class="product-full">{{ custorder.item_name | join(', ') }}</span>
+                                        </td>
+                                        <td class="order-date">{{ custorder.order_date|date('d M Y')}}</td>
+                                        <td class="price">${{ custorder.item_cost }}</td>
+                                        <td class="weight">
+
+                                        {% set qty = custorder.quantity %}
+                                        {% if qty == null %}
+                                            ---
+                                        {% else %}
+                                            {{ custorder.quantity  | join(', ') }}
+                                        {% endif %}
+
+                                        </td>
+                                            <td class="sumprice{{orderrun.id}}">
+                                            {% set amt = custorder.item_cost %}
+
+                                            {% set qty = custorder.quantity %}
+                                                {% if qty == null %}
+                                                {% set qty = 1 %} 
+                                                {% endif %}
+                                     {% set totalamt = (amt|float) * (qty|float) %}
+
+                                            ${{ totalamt }}
+                                            </td>
+                                        <td class="address">{{ custorder.billing_address ?? custorder.shipping_address }}</td>
+                                        
+                                        <td class="address">{{ custorder.billing_city ?? custorder.shipping_city}}</td>
+                                        <td class="address">{{ custorder.billing_state_code ?? custorder.shipping_state_code }}</td>
+                                        <td class="address">{{ custorder.billing_postcode ?? custorder.shipping_postcode }}</td>
+                                        <td class="notes" style="width:200px !important;">
+                                            <span class="notes-short">{{ custorder.customer_note | slice(0, 60) }}
+                                                {% if custorder.customer_note | length > 60 %}...
+                                                {% endif %}
+                                            </span>
+                                            <span class="notes-full">{{ custorder.customer_note }}</span>
+                                        </td>
+                                        <td class="order-number">{{ custorder.order_status }}</td>
+                                          <td class="ticket-number">{{ custorder.ticket_status }}</td>
+                                        <td style="display:none;">{{ custorder.product_id }}</td>
+                                        <td style="display:none;">{{ custorder.billing_email }}</td>
+                                        <td style="display:none;">{{ custorder.id }}</td>
+
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        
+                        <div class="flex items-center justify-between w-full gap-4 buttons-division">
+                            <div class="flex items-center justify-center gap-4">
+                                <p>Run Status:<span class="text-blue-600">
+                                        {{ orderrun.run_status }}</span>
+                                </p>
+                            </div>
+                            <div class="flex gap-4 run-buttons">
+                                <div class="text-center">
+                                    {# <a class="my-4 btn-red" href="{{siteUrl('v/orders/archive')}}">Mark Complete</a> #}
+                                </div>
+                                <div class="text-center">
+                                    {# <a class="my-4 btn-yellow" href="{{siteUrl('v/orders/order-message-run')}}">View Run</a> #}
+                                    <button id="btn-msgorders"  onclick="viewrun('{{ orderrun.id }}');" class="my-4 btn-yellow">View Run</button>
+                                </div>
+                                <button id="moveToUnallocatedFromFirstRun"  onclick="removeorder('{{ orderrun.id }}');" class="my-4 btn-green">Move to Unallocated Orders</button>
+                            </div>
+                        </div>
+                        <div id="processloading{{ orderrun.id }}" class="ploading w-full gap-4 mt-1" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Process Loading, please wait...</span></div>
+                    <script>
+                    $('.sortTable'+{{ orderrun.id }}).DataTable({
+                        paging: true,
+                        "iDisplayLength": 25,
+                        "aLengthMenu": [[25, 50, 100, 200 , 250, -1], [25, 50, 100, 200 , 250, "All"]],
+                        scrollX: true
+                    });
+                    
+
+                    calculateColumn({{orderrun.id}});
+                    function calculateColumn(id) {
+                        var totitm = 0;
+                        var totqty = 0;
+                        var totitms = 0;
+                        var totqtys = 0;
+                        $(".items"+id).each(function(){
+                            totitm += parseFloat($(this).text());
+                        });
+                        $(".qtys"+id).each(function(){
+                            totqty += parseFloat($(this).text());
+                        });
+                        $('#totitem'+id).html(totitm);
+                        $('#totqty'+id).html(totqty);
+                        $(".items").each(function(){
+                            totitms += parseFloat($(this).text());
+                        });
+                        $(".qtys").each(function(){
+                            totqtys += parseFloat($(this).text());
+                        });
+                        $('#totitem').html(totitms);
+                        $('#totqty').html(totqtys);
+                    }
+
+                     function openSend(id){
+                            $('body').addClass("modal-open-send");
+
+
+                        
+                            {# $("#txtrecid").val(id);
+                            var formData = '';
+                                var formData = {
+                                    rid: id
+                                };
+                                window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                                window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+                                formData[csrfTokenName] = csrfTokenValue;        
+                                $.ajax({  
+                                    url:"{{siteUrl}}v/orders/custorder",  
+                                    method:"POST",  
+                                    data: formData,  
+                                    dataType:"json", 
+                                        beforeSend:function(){  
+                                            $("#processloading").show(); 
+                                    },  
+                                    success: function (data, textStatus, jqXHR) {
+                                        $('body').addClass("modal-open");
+                                        $("#txtemail").val(data.email); 
+                                        $("#txtphone").val(data.phone);
+                                        $("#txtstreet").val(data.street); 
+                                        $("#txtsuburd").val(data.suburd);
+                                        $("#txtpostcode").val(data.postcode);
+                                        $("#txtbox").val(data.num_box); 
+                                        $("#custnotes").val(data.note); 
+                                    }  
+                                });  #}
+                        
+                    } 
+                function chkexistticket(orderid,idrec) {
+    
+                    var formData = {
+                        orderid: orderid,
+                        idrec : idrec,
+                    };
+                    window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+                    formData[csrfTokenName] = csrfTokenValue;     
+
+                    $.ajax({  
+                        url:"{{siteUrl}}v/orders/chkticket",  
+                        method:"POST",  
+                        data: formData,  
+                        dataType:"json", 
+                            beforeSend:function(){  
+                            // $("#processloading").show(); 
+                            // alert(orderid+'-'+idrec);
+                        },  
+                        success: function (data, textStatus, jqXHR) {
+
+                        //  alert(data);
+                        var msg = data.msg;
+                        var token = data.token;
+
+                        // alert(token);
+                            if(msg=='found'){
+                            window.location='{{siteUrl}}v/orders/ticket/'+token;
+                            }
+                        }  
+                    }); 
+                }
+                    </script>
+
+                        <div id="send-modal" class="send-modal">
+                            <div class="send-modal-dialog">
+                                <div class="send-modal-content">
+                                <span class="close-modal-send">X</span>
+                                    <div class="send-modal-body">
+                                        <div class="order-modal-inner">
+                                            <h1 class="text-2xl font-bold">{{inlineSvg('pencil-square','h-9 mr-2 text-blue-700')}}Send Email Message</h1>
+                                            <div class="flex_ mt-8">
+                                                <fieldset>
+
+
+                                                    <table class="mt-0 text-left" style="border:0px !important;min-width: 560px;">
+                                                        <tbody>
+                                                            <tr>
+                                                                <th scope="row" class="font-normal headline">Email:
+                                                                    <span class="text-red-600">*</span>
+                                                                </th>
+                                                                <td class="name">
+                                                                    <input type="email" id="txtsendemail" name="txtsendemail" required minlength="3" />
+                                                                </td>
+                                                            </tr>
+                                                           
+                                                            <tr>
+                                                                <th scope="row" class="font-normal headline">Type:
+                                                                    <span class="text-red-600">*</span>
+                                                                </th>
+                                                                <td class="type">
+                                                                    <select name="type" name="type">
+                                                                    <option value="Ticket">Ticket</option>
+                                                                    <option value="Follow-up">Follow-up</option>
+                                                                    <option value="Others">Others</option>
+                                                                    </select>
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <th scope="row" class="font-normal headline">Subject:
+                                                                    <span class="text-red-600">*</span>
+                                                                </th>
+                                                                <td class="subject">
+                                                                    <input type="email" id="txtsendsubject" name="txtsendsubject" required minlength="3" />
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <th scope="row" class="font-normal headline">Write Message:
+                                                                    <span class="text-red-600">*</span>
+                                                                </th>
+                                                                <td class="name">
+                                                                    <textarea rows="3" id="message" name="message"></textarea>
+                                                                     {# <textarea id="message" name="message" rows="10" cols="35" class="caret-zinc-800" placeholder="Enter your message here..." required></textarea>
+                                                                    <script src="https://cdn.tiny.cloud/1/3wgpds8utumbi7lxzyw99akeyharpl35b6lbsdujrrfj8mju/tinymce/7/tinymce.min.js" referrerpolicy="origin"></script>
+                                                                    <script>
+                                                                        tinymce.init({
+                                                                        selector: '#message',
+                                                                        plugins: 'powerpaste casechange searchreplace autolink save autosave directionality advcode link code table charmap pagebreak nonbreaking insertdatetime advlist lists checklist ',
+                                                                        toolbar: 'undo redo print spellcheckdialog | fontfamily fontsize | bold italic underline | link image | alignleft aligncenter alignright alignjustify | checklist bullist numlist indent outdent | code',   
+                                                                        });
+                                                                    </script> #}
+                                                                </td>
+                                                            </tr>
+
+                                                        </tbody>
+                                                    </table>
+                                                </fieldset>
+                                                
+                                            </div>
+                                            <div class="flex w-full mt-4 text-center">
+                                                <div class="w-full my-0">
+                                                    <button type="button" id="cancelButton"  class="w-8/12 mx-auto my-4 btn-red closemodalsend">Cancel</button>
+                                                </div>
+                                                <div class="w-full my-0">
+                                                    <button type="button" id="sendmessage" onclick="sendmessage('{{ orderrun.id }}');" class="w-8/12 mx-auto my-4 btn-green">Send</button>
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    {% endif %}
+                    {% endfor %}
+                
+                    </div>
+            </div>
+        </div>
+
+        {# <div class="flex gap-8 p-10 pt-0 mr-20 overflow-auto_ main-styling">
+        </div> #}
+
+        </div>
+        <input type="hidden" id='token' value="{{ craft.app.craftController.makeHash(now|date("Y-m-d h:i:s")) }}">
+</div>
+
+<script type="text/javascript">
+
+$(document).on('click', '.js-open-edit', function () {
+  const id = $(this).data('id');
+
+  $(`.js-open-edit[data-id="${id}"]`).each(function () {
+    console.log(id)
+    openEdit($(this).data('id'));
+  });
+});
+
+  // Ticket check trigger
+  $(document).on('click', '.js-open-ticket', function () {
+    chkexistticket($(this).data('order'), $(this).data('id'));
+  }); 
+function chooserun(id){
+    var rowCount = $("#table_orders"+{{ vendor.wc_vendor_id }}+ " input[type=checkbox]:checked").length;
+    if(rowCount==0){
+        let run = $("#runid"+id).html();
+        showWarningAlert("Warning", "No selected items in Unallocated Orders!");
+    }else{
+        $("#orderrunid").val(id);
+        var tr = $("#table_orders"+{{ vendor.wc_vendor_id }}+" input:checked").parents("tr").remove().clone();
+        $("#table_orders"+id+ " tbody").append(tr);
+        $("#processloading").show();
+
+        var array = [];
+        $("#table_orders"+id+ " input[type=checkbox]:checked").each(function () {
+            var row = $(this).closest("tr")[0];
+            array.push( {
+                recid: row.cells[22].innerHTML
+            });
+        });
+        
+        var arrStr = encodeURIComponent(JSON.stringify(array));
+        var token = $("#token").val();
+        var path = 'unallocated';
+        
+        // Check if send email checkbox is checked
+        var sendEmail = $("#sendEmail" + id).is(":checked");
+        
+        window.location.href = "{{ siteUrl('v/orders/vendororderrun') }}?array=" + arrStr +   
+            "&token=" + encodeURIComponent(token) +
+            "&redirect=" + encodeURIComponent(path) +                       
+            "&sendEmail=" + encodeURIComponent(sendEmail) +
+            "&runid=" + encodeURIComponent(id);   
+    }                                  
+}
+
+    function removeorder(id){
+
+        var rowCount = $("#table_orders"+id+ " input[type=checkbox]:checked").length;
+        if(rowCount==0){
+            let run = $("#runid"+id).html();
+            showWarningAlert("Warning", "No selected items in "+run.toUpperCase());
+        }else{
+            $("#processloading"+id).show();
+            var array = [];
+                $("#table_orders"+id+ " input[type=checkbox]:checked").each(function () {    
+                    var row = $(this).closest("tr")[0];
+                    array.push( {
+                        recid: row.cells[18].innerHTML
+                    });
+                });
+                var tr = $("#table_orders"+id+ " input:checked").parents("tr").remove();
+                $("#table_orders"+{{ vendor.wc_vendor_id }}+" tbody").append(tr);
+
+                var arrStr = encodeURIComponent(JSON.stringify(array));
+                window.location.href = "{{ siteUrl('v/orders/removeorderrun') }}?array=" + arrStr +                         
+                                                "&runid=" + encodeURIComponent(id);
+        }
+
+    }
+
+    function sendmessage(id){
+        showInfoAlert("Info", "Send Message - Ongoing Development: "+id);
+    }
+
+    
+    function viewrun(id){
+
+        var rowCount = $("#table_orders"+id+ " tbody tr").length;
+            if(rowCount==0){
+              
+                let run = $("#runid"+id).html();
+                showWarningAlert("Warning", "No selected items in "+run.toUpperCase());
+            }else{
+               
+                $("#processloading"+id).show();
+                var array = [];
+                $("#table_orders"+id+ " tbody tr").each(function () {  
+                    var row = $(this).closest("tr")[0];
+                    array.push( {
+                        recid: row.cells[18].innerHTML
+                    });
+                });
+                var arrStr = encodeURIComponent(JSON.stringify(array));
+                var token =  $("#token").val();
+                var path =  'sendemail';
+                window.location.href = "{{ siteUrl('v/orders/vendororderrun') }}?array=" + arrStr +   
+                    "&token=" + encodeURIComponent(token) +     
+                    "&redirect=" + encodeURIComponent(path) +                   
+                    "&runid=" + encodeURIComponent(id);
+            }
+    }
+
+
+</script>
+
+<script>
+function initRunSummaryDropdowns() {
+  var dropdowns = document.querySelectorAll('.run-summary-dropdown');
+  dropdowns.forEach(function(dropdown) {
+    if (dropdown.dataset.summaryBound === "1") {
+      return;
+    }
+    dropdown.dataset.summaryBound = "1";
+
+    var summaryContainer = dropdown.closest('.tablesum');
+    if (!summaryContainer) {
+      return;
+    }
+    var panel = summaryContainer.querySelector('.run-summary-content');
+    if (!panel) {
+      return;
+    }
+
+    var updateState = function() {
+      panel.style.display = dropdown.value === 'hide' ? 'none' : 'block';
+    };
+
+    updateState();
+    dropdown.addEventListener('change', updateState);
+  });
+}
+
+initRunSummaryDropdowns();
+
+function runsData() {
+    const inputData = '{{ craft.app.request.getParam('inputData') ?? "No data received" }}';
+    const faceData = '{{ craft.app.request.getParam('faceData') ?? "No data received" }}';
+    const runs = [
+        {
+            internalRunName: inputData,
+            customerFacingRunName: faceData
+        }
+    ];
+
+    return {
+        open: false,
+        runs: runs
+    };
+}
+
+    // SweeAlert function - 'Go Back'
+    document.addEventListener('DOMContentLoaded', function () {
+    var goBackButton = document.getElementById('goBackBtn');
+
+    goBackButton.addEventListener('click', function (e) {
+    e.preventDefault(); // Prevent default action
+
+    Swal.fire({
+        title: 'Are you sure?',
+        text: 'You are about to leave this page. If you proceed, you will lose all changes you made in this page.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626', // Equivalent to Tailwind's red-700
+        cancelButtonColor: '#3b82f6', // Equivalent to Tailwind's blue-700
+        confirmButtonText: '<span class="px-4 py-2 text-white bg-red-700 rounded">OK, proceed</span>',
+        cancelButtonText: '<span class="px-4 py-2 text-white bg-green-700 rounded">Cancel2</span>',
+        reverseButtons: true,
+        customClass: {
+        actions: 'flex justify-end',
+        confirmButton: 'ml-3',
+        cancelButton: 'mr-3'
+        },
+    buttonsStyling: false, // Disable default buttons styling
+    }).then((result) => {
+    if (result.isConfirmed) {
+    window.location.href = "{{ siteUrl('v/orders') }}"; // Navigate to the desired URL
+    }
+    });
+    });
+    });
+</script>
+
+<style>
+    .table {
+        overflow-y: auto;
+    }
+
+    table {
+        border-collapse: collapse;
+        border: 1px solid rgb(140 140 140);
+        font-size: 0.8rem;
+        min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+    }
+
+    caption {
+        caption-side: bottom;
+        padding: 10px;
+        font-weight: bold;
+    }
+    thead tr th {
+        border: none;
+    }
+
+    thead,
+    tfoot {
+        background-color: rgb(228 240 245);
+    }
+
+    tr {
+        text-align: center;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    th,
+    td {
+        border: 1px solid #eeeeee;
+        padding: 8px 10px;
+    }
+
+    td:last-of-type {
+        text-align: center;
+    }
+
+    tbody > tr:nth-of-type(even) {
+        background-color: rgb(237 238 242);
+    }
+
+    tfoot th {
+        text-align: right;
+    }
+
+    tfoot td {
+        font-weight: bold;
+    }
+
+    .pl-10 {
+        padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+    }
+
+    .selected {
+        background-color: #f0f0f0; /* or any highlight color */
+    }
+
+    .product,
+    .notes {
+        position: relative;
+    }
+    .product-full,
+    .notes-full {
+        display: none;
+        position: absolute;
+        background-color: white;
+        border: 1px solid #ccc;
+        padding: 5px;
+        z-index: 10;
+        width: auto;
+        max-width: 300px;
+        word-wrap: break-word;
+    }
+    .product:hover .product-full,
+    .notes:hover .notes-full {
+        display: block;
+    }
+
+    /* custom-padding.css */
+
+    .custom-padding.pb-0 {
+        @apply -mb-10; /* Adjust the value as required */
+    }
+    .main-styling.pt-0 {
+        @apply -pt-0;
+    }
+
+    .clickable-row:hover {
+        background-color: rgb(219 234 254);
+    }
+    .ploading{display:none;}
+
+    table.dataTable>thead .sorting:before{
+        display:none;
+    }
+    table.dataTable>thead .sorting_asc:before, table.dataTable>thead .sorting_desc:after {
+        display:none;
+    }
+
+    .table-container {
+        max-height: 100% !important; 
+        overflow-y: auto;
+    }
+
+.collapsible {
+background-color: #504c4c;
+color: white;
+cursor: pointer;
+padding: 18px;
+width: 100%;
+border: none;
+text-align: left;
+outline: none;
+font-size: 15px;
+border-top-left-radius: 8px;
+border-top-right-radius: 8px;
+}
+
+.collapsible .active, .collapsible:hover {
+background-color: #555;
+}
+
+.content {
+padding: 18px;
+display: none;
+overflow: hidden;
+background-color: #f1f1f1;
+}
+.collapsible:after {
+content: '\02795'; /* Unicode character for "plus" sign (+) */
+font-size: 13px;
+color: white;
+float: right;
+margin-left: 5px;
+}
+
+.active:after {
+content: "\2796"; /* Unicode character for "minus" sign (-) */
+}
+
+.tablesum tr td{
+    border:1px solid #ccc;
+}
+.dataTables_filter {
+/* float: left !important;  */
+margin-bottom:5px;
+
+}
+div.dataTables_wrapper div.dataTables_filter {
+    text-align: right;
+    display: contents;
+}
+hr.dotted {
+    border-top: 1px dotted #333333;
+}
+.order-modal {
+        position: fixed;
+        overflow: auto;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background: rgb(0 0 0 / 60%);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        padding: 30px;
+        z-index:99999;
+    }
+    .order-modal-dialog {
+        max-width: 620px;
+        width: 100%;
+        border-radius: 0px;
+        position: relative;
+    }
+    .order-modal-content {
+        background: #ffffff;
+        padding: 30px 30px;
+        border-radius: 10px;
+    }
+    .close-modal {
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        width: 30px;
+        height: 30px;
+        background: #f56142;
+        opacity: 1;
+        color: #ffffff;
+        border-radius: 100%;
+        border: 2px solid #ffffff;
+        z-index: 9;
+        box-shadow: 0px 0px 30px 0px rgb(0 0 0 / 8%);
+        padding: 0;
+        text-align: center;
+        line-height: 30px;
+        cursor: pointer;
+    }
+    .order-modal {
+        opacity: 0;
+        visibility: hidden;
+    }
+    body.modal-open .order-modal {
+        opacity: 1;
+        visibility: visible;
+    }
+    body.modal-open .order-modal {
+        opacity: 1;
+        visibility: visible;
+    }
+    .order-modal .order-modal-dialog{
+        -webkit-transform: scale(0);
+        -moz-transform: scale(0);
+        -ms-transform: scale(0);
+        -o-transform: scale(0);
+        transform: scale(0);
+    }
+    body.modal-open .order-modal .order-modal-dialog {
+        -webkit-transform: scale(1);
+        -moz-transform: scale(1);
+        -ms-transform: scale(1);
+        -o-transform: scale(1);
+        transform: scale(1);
+    }
+    .order-modal, body .order-modal, body.modal-open .order-modal .order-modal-dialog, body .order-modal .order-modal-dialog{
+        -webkit-transition: all 0.5s;
+        -moz-transition: all 0.5s;
+        -ms-transition: all 0.5s;
+        -o-transition: all 0.5s;
+        transition: all 0.5s;
+    }
+
+    .send-modal {
+        position: fixed;
+        overflow: auto;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background: rgb(0 0 0 / 60%);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        padding: 30px;
+        z-index:99999;
+    }
+    .send-modal-dialog {
+        max-width: 620px;
+        width: 100%;
+        border-radius: 0px;
+        position: relative;
+    }
+    .send-modal-content {
+        background: #ffffff;
+        padding: 30px 30px;
+        border-radius: 10px;
+    }
+    .close-modal-send {
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        width: 30px;
+        height: 30px;
+        background: #f56142;
+        opacity: 1;
+        color: #ffffff;
+        border-radius: 100%;
+        border: 2px solid #ffffff;
+        z-index: 9;
+        box-shadow: 0px 0px 30px 0px rgb(0 0 0 / 8%);
+        padding: 0;
+        text-align: center;
+        line-height: 30px;
+        cursor: pointer;
+    }
+    .send-modal {
+        opacity: 0;
+        visibility: hidden;
+    }
+    body.modal-open-send .send-modal {
+        opacity: 1;
+        visibility: visible;
+    }
+    body.modal-open-send .send-modal {
+        opacity: 1;
+        visibility: visible;
+    }
+    .send-modal .send-modal-dialog{
+        -webkit-transform: scale(0);
+        -moz-transform: scale(0);
+        -ms-transform: scale(0);
+        -o-transform: scale(0);
+        transform: scale(0);
+    }
+    body.modal-open-send .send-modal .send-modal-dialog {
+        -webkit-transform: scale(1);
+        -moz-transform: scale(1);
+        -ms-transform: scale(1);
+        -o-transform: scale(1);
+        transform: scale(1);
+    }
+    .send-modal, body .send-modal, body.modal-open-send .send-modal .send-modal-dialog, body .send-modal .send-modal-dialog{
+        -webkit-transition: all 0.5s;
+        -moz-transition: all 0.5s;
+        -ms-transition: all 0.5s;
+        -o-transition: all 0.5s;
+        transition: all 0.5s;
+    }
+
+    input[type=checkbox] {
+        transform: scale(1.5);
+    }
+    @media (max-width: 575.98px) {}
+  div.dataTables_wrapper div.dataTables_length select {
+    width: 80px;
+}
+    .txt {
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
+        display: block;
+        width: 100%;
+        border-radius: 0.5rem;
+        border-width: 1px;
+        --tw-border-opacity: 1;
+        border-color: rgb(156 163 175 / var(--tw-border-opacity));
+        --tw-bg-opacity: 1;
+        background-color: rgb(255 255 255 / var(--tw-bg-opacity));
+        padding: 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        --tw-text-opacity: 1;
+        color: rgb(17 24 39 / var(--tw-text-opacity));
+    }
+    [type='text'], input:where(:not([type])), [type='email'], [type='url'], [type='password'], [type='number'], [type='date'], [type='datetime-local'], [type='month'], [type='search'], [type='tel'], [type='time'], [type='week'], [multiple], textarea, select {
+    border-radius: 6px;
+    width:100%;
+    margin-top:6px;
+    }
+</style>
+    </section>

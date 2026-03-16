@@ -1,0 +1,53 @@
+{# Define the table headers #}
+{% if currentUser.admin %}
+	{% set _table_headers = [
+		{ handle: 'id', label: 'ID', sortable: false, width: 'w-16'	},
+		{ handle: 'title',	label: 'Title',	sortable: false},
+		{ handle: 'vendor',	label: 'Vendor (admin only)',	sortable: true, },
+		{ handle: 'link',	label: '', sortable: false, width: 'w-16' },
+	] %}
+{% else %}
+	{% set _table_headers = [
+		{ handle: 'id', label: 'ID', sortable: false, width: 'w-16'	},
+		{ handle: 'title',	label: 'Title',	sortable: false},
+		{ handle: 'link',	label: '', sortable: false, width: 'w-16' },
+	] %}
+{% endif %}
+
+{% set sortBy = (sortBy ?? 'desc')|lower %}
+{% set orderBy = orderBy ?? _table_headers[0].handle %}
+{% set query = (query ?? false) ? ("title:*" ~ query ~ "*") : "" %}
+
+{% set _zones = craft.entries().section('shippingZones').type('pickupZone').status(null).vendorId(_vendorId).search(query).all() %}
+
+{% set _table_rows = [] %}
+
+{# Define Data to send to table component #}
+{% for zone in _zones %}
+	{# Here we define the html for the link, this contains an svg icon #}
+	{% set _link %}
+		<div class="block w-full text-center">
+		<a href="{{siteUrl(base_url ~ '/' ~ zone.id)}}" class="btn-green">
+		Edit {{ inlineSvg('pencil-square', 'ml-5 w-5 h-5') }}
+		</a>
+		</div>
+	{% endset %}
+
+	{# Create new data structure for this cutsheet #}
+	{% set _row = {
+		id: zone.id, 
+		title: zone.title|truncate(50), 
+		vendor: zone.vendorId.one().title ?? '',
+		link: _link
+	} %}
+
+	{# Add this cutsheet data to list of cutsheets #}
+	{% set _table_rows = _table_rows|merge([_row]) %}
+{% endfor %}
+
+{% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+	_table_sortby: sortBy,
+	_table_orderby: orderBy,
+} %}

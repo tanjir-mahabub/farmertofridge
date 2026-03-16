@@ -1,0 +1,131 @@
+{% extends 'shop/_private/layouts' %}
+{% set page_title = "Farmertofrdge | Account setting" %}
+
+{% block head_content %}
+<meta name="robots" content="noindex">
+
+{% endblock %}
+
+{% block main %}
+    
+<div class="max-w-7xl  mx-auto px-6 py-12" >
+    <!-- Breadcrumb -->
+    <nav class="flex py-4 text-sm" aria-label="Breadcrumb">
+        <ol class="inline-flex items-center space-x-1 md:space-x-3">
+            <li class="inline-flex items-center">
+                <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+                    {{inlineSvg('home','h-4 w-4 mr-2')}}
+                    Home
+                </a>
+            </li>
+            <li aria-current="page">
+                <div class="flex items-center">
+                    <svg class="w-3 h-3 mx-1 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+                    </svg>
+                    <span class="ml-1 font-medium text-gray-800">Account Settings</span>
+                </div>
+            </li>
+        </ol>
+    </nav>
+
+    <div class="bg-white rounded-lg border p-6 mb-6">
+        <div class="flex items-center mb-6">
+            <div class="bg-green-100 rounded-full p-3 mr-4">
+                {{inlineSvg('user-circle','h-8 w-8 text-green-600')}}
+            </div>
+            <div>
+                <h1 class="text-2xl font-semibold text-gray-800">Account Settings</h1>
+                <p class="text-gray-600">Manage your personal information and preferences</p>
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+            <a href="{{ url('/shop/customer/settings/personaldetails') }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <div class="bg-green-100 rounded-full p-2 mr-3">
+                    {{inlineSvg('user','h-6 w-6 text-blue-600')}}
+                </div>
+                <div>
+                    <h2 class="font-medium text-gray-800">Personal Details</h2>
+                    <p class="text-sm text-gray-600">Update your name and personal information</p>
+                </div>
+                <div class="ml-auto">
+                    {{inlineSvg('chevron-right','h-5 w-5 text-gray-400')}}
+                </div>
+            </a>
+
+            <a href="{{ url('/shop/customer/settings/addresses') }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <div class="bg-purple-100 rounded-full p-2 mr-3">
+                    {{inlineSvg('map-pin','h-6 w-6 text-purple-600')}}
+                </div>
+                <div>
+                    <h2 class="font-medium text-gray-800">Manage Addresses</h2>
+                    <p class="text-sm text-gray-600">Add or update your delivery addresses</p>
+                </div>
+                <div class="ml-auto">
+                    {{inlineSvg('chevron-right','h-5 w-5 text-gray-400')}}
+                </div>
+            </a>
+
+            {# <a href="{{ url('/shop/customer/settings/cards') }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <div class="bg-yellow-100 rounded-full p-2 mr-3">
+                    {{inlineSvg('credit-card','h-6 w-6 text-yellow-600')}}
+                </div>
+                <div>
+                    <h2 class="font-medium text-gray-800">Manage Stored Cards</h2>
+                    <p class="text-sm text-gray-600">Manage your saved payment methods</p>
+                </div>
+                <div class="ml-auto">
+                    {{inlineSvg('chevron-right','h-5 w-5 text-gray-400')}}
+                </div>
+            </a> #}
+
+            <a href="{{ url('/shop/customer/orders') }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <div class="bg-green-100 rounded-full p-2 mr-3">
+                    {{inlineSvg('shopping-bag','h-6 w-6 text-green-600')}}
+                </div>
+                <div>
+                    <h2 class="font-medium text-gray-800">Order History</h2>
+                    <p class="text-sm text-gray-600">View your past orders and order status</p>
+                </div>
+                <div class="ml-auto">
+                    {{inlineSvg('chevron-right','h-5 w-5 text-gray-400')}}
+                </div>
+            </a>
+            
+            <a href="{{ url('/shop/customer/tickets') }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <div class="bg-green-100 rounded-full p-2 mr-3">
+                    {{inlineSvg('ticket','h-6 w-6 text-blue-600')}}
+                </div>
+                <div>
+                    <h2 class="font-medium text-gray-800">My Tickets</h2>
+                    <p class="text-sm text-gray-600">View and manage your support tickets</p>
+                </div>
+                <div class="ml-auto">
+                    {{inlineSvg('chevron-right','h-5 w-5 text-gray-400')}}
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg border p-6">
+        <div class="flex items-center mb-4">
+            <div class="bg-red-100 rounded-full p-2 mr-3">
+                {{inlineSvg('lock-closed','h-6 w-6 text-red-600')}}
+            </div>
+            <h2 class="font-medium text-gray-800">Account Security</h2>
+        </div>
+        
+        <a href="{{ logoutUrl }}" class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-red-50 transition-colors">
+            <div class="bg-red-100 rounded-full p-2 mr-3">
+                {{inlineSvg('arrow-right-on-rectangle','h-6 w-6 text-red-600')}}
+            </div>
+            <div>
+                <h2 class="font-medium text-gray-800">Sign Out</h2>
+                <p class="text-sm text-gray-600">Securely sign out of your account</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+{% endblock %}

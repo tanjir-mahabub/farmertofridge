@@ -1,0 +1,228 @@
+{% extends '_layout.twig' %}
+
+{% block body_content %}
+
+{% set this_business = craft.entries().section('businesses').type('farm').status(null).id(farmId).one() ?? false %}
+{% if this_business == false %}
+    Invalid Farm ID.
+    {% exit %}
+{% endif %}
+{% set zone = craft.entries().section('shippingZones').status(null).businessId(this_business).id(zoneId).one() ?? false %}
+{% if zone == false %}
+    Invalid Zone ID.
+    {% exit %}
+{% endif %}
+
+<div x-data="zone" class="grow flex flex-col w-full">
+
+    {#<div class="w-full flex mb-2">
+        <div class="mr-2">
+            <div class="text-sm font-semibold mb-1">Postcode:&nbsp;<span x-text="current_postcode == '' ? 'None Selected' : current_postcode"></span></div>
+        </div>
+        <div class="text-xs">Suburbs Included: <span x-text="get_postcode_suburbs(current_postcode).join(', ')"></span></div>
+    </div>#}
+    
+    <div class="w-full grow flex flex-col">
+    {{googleMaps.map([],{
+        id: 'zone_map',
+        mapOptions: {
+            streetViewControl: false,
+            fullscreenControl: false,
+            mapTypeControl: false,
+            maxZoom: 12,
+            minZoom: 3,
+        }
+        }
+    ).tag({
+        'assets': false,
+        callback: "() => { googleMaps.getMap('zone_map').center({lat: #{this_business.location.lat ?? -25}, lng: #{this_business.location.lng ?? 133}}) }",
+    })}}
+
+    </div>
+
+</div>
+
+<style>
+#zone_map {
+    height: 100%;
+    min-height: 100px;
+    flex-grow: 1;
+}
+</style>
+
+
+
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('zone', () => ({ 
+        map: false,
+        icons: {},
+        postcodes: [],
+        importerror: "",
+        current_postcode: "",
+        current_feature: null,
+        suburbs: [],
+        get_postcode_suburbs(_postcode) {
+            //returns list of suburbs with the given postcode
+            var sbs = (this.suburbs['pc'+_postcode] ?? []).map((_sb) => _sb.name);
+            return sbs;
+        },
+        add_postcodes(_postcodes) {
+            var _newpostcodes = [];
+            for (var _p = 0; _p < _postcodes.length; _p++) {
+                var _pc = String(_postcodes[_p]);
+                if (!this.postcodes.includes(_pc)) {
+                    _newpostcodes.push(_pc);
+                    //this.map._map.data.overrideStyle(event.feature, { fillOpacity: 0.6 });
+                }
+            }
+            //add new postcodes to list
+            this.postcodes.push(..._newpostcodes);
+            this.postcodes.sort((a,b)=>a-b);
+
+            //update map colours
+            if (this.current_feature != null) {
+                this.map._map.data.revertStyle(this.current_feature);
+            }
+
+            //get new postcodes geojson
+            //var _request = new Request("{{siteUrl()}}/actions/hacmod/geo/get-postcode-geo?postcode=" + _newpostcodes.join(','));
+            
+        },
+		init() {
+
+            var _request = new Request("{{siteUrl()}}/geojson/sbs.json");
+            fetch(_request)
+            .then((_response) => _response.json())
+            .then((_data) => {
+                this.suburbs = _data;
+            });
+
+            window.zz = this;
+
+            setTimeout(() => {
+
+                this.business_loc = {id: 'myself', lat: {{this_business.location.lat ?? -25}}, lng: {{this_business.location.lng ?? 133}}};
+                
+                this.icons = {
+                    red: {
+                        url: "{{siteUrl('webassets/marker_red.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                    blue: {
+                        url: "{{siteUrl('webassets/marker_blue.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                    green: {
+                        url: "{{siteUrl('webassets/marker_green.png')}}",
+                        scaledSize: new google.maps.Size(30,40)
+                    },
+                }
+
+                this.map = googleMaps.getMap('zone_map');
+                
+                this.map.markers([this.business_loc], {
+                    icon: this.icons.blue,
+                    markerOptions: {
+                        id: "myself"
+                    } 
+                });
+
+                this.map.center(this.business_loc).zoom(4);
+
+                this.map._map.data.setStyle((feature) => {
+
+                    let _fillcolor = '#000000';
+                    let _fillopacity = 0.1;
+                    let _strokecolor = '#666666';
+                    let _strokeweight = 1;
+                    let _id = feature.getProperty("id");
+                    let _included = this.postcodes.includes(_id);
+
+                    if (_included) {
+                        _fillcolor = '#aa0000';
+                        _fillopacity = 0.4;
+                        _strokecolor = '#770000';
+                    }
+
+                    if (_id == this.current_postcode) {
+                        _fillcolor = _included ?  '#ff0000' : '#00ff00';
+                        _strokecolor = _included ? '#550000' : '#005500';
+                        _fillopacity = 0.7;
+                        _strokeweight = 2;
+                    }
+
+                    return {
+                        fillColor: _fillcolor,
+                        fillOpacity: _fillopacity,
+                        strokeColor: _strokecolor,
+                        strokeWeight: _strokeweight,
+                    };
+                });
+
+                this.map._map.data.addListener("mouseover", (event) => {
+                    this.map._map.data.revertStyle();
+                    this.map._map.data.overrideStyle(event.feature, { fillOpacity: 0.6 });
+                });
+
+                this.map._map.data.addListener("click", (event) => {
+                    if (this.current_feature != null) {
+                        this.map._map.data.revertStyle(this.current_feature);
+                    }
+                    this.current_postcode = event.feature.getProperty("id");
+                    this.current_feature = event.feature;
+                    this.map._map.data.revertStyle();
+                });
+
+                this.map._map.data.addListener("mouseout", (event) => {
+                    this.map._map.data.revertStyle();
+                });
+
+                this.add_postcodes({{(zone.zonePostcodes ?? '[]')|raw}});
+
+                var _request = new Request("{{siteUrl()}}/geojson/alls.json");
+                fetch(_request)
+                .then((_response) => _response.json())
+                .then((_data) => {
+                    var _gmap = this.map._map;
+                    var _geo = _gmap.data.addGeoJson(_data);
+
+                    var _bounds = new google.maps.LatLngBounds();
+
+                    // Loop through features
+                    _gmap.data.forEach((feature) => {
+                        let _id = feature.getProperty("id");
+                        if (this.postcodes.includes(_id)) {
+                            var geo = feature.getGeometry();
+                            geo.forEachLatLng(function(LatLng) {
+                                _bounds.extend(LatLng);
+                            });
+                        }
+                    });
+
+                    /*var rect = new google.maps.Rectangle({
+                        strokeColor: "#FF0000",
+                        strokeOpacity: 0.8,
+                        strokeWeight: 2,
+                        fillColor: "#FF0000",
+                        fillOpacity: 0.35,
+                        _gmap,
+                        bounds: _bounds,
+                    });
+
+                    rect.setMap(_gmap);*/
+
+
+                    //console.log(_bounds);
+                    _gmap.fitBounds(_bounds);
+                });
+
+            }, 1000);
+		}
+	}));
+});
+
+{% endjs %}
+
+{% endblock %}

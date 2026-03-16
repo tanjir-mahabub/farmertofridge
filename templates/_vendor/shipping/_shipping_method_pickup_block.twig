@@ -1,0 +1,50 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+
+    <div class="flex flex-col mr-4 mb-4">
+        <span class="field-label">Pickup Location</span>
+        <select class=" max-w-sm capitalize" autocomplete="off" x-bind:name="matrix_item_field+'[fields][pickupLocation][]'">
+            <option value="">Select a Pickup Location</option>
+            {% for zone in zones %}
+                <option value="{{zone.id}}" {% if (zone.id == (matrix_item.pickupLocation.one.id ?? 0)) %}selected{% endif %}>{{zone.title}}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-4 mr-4" x-data="{amount: {{ moneyvalue(matrix_item.cost ?? 0) }}}">
+        <span class="field-label">Cost</span>
+        <div class="relative">
+            <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+            <input type="hidden" x-bind:name="matrix_item_field+'[fields][cost][value]'" x-model="craft_money_value(amount)">
+        </div>
+    </div>
+
+    <div class="mb-4 mr-4" x-data="{amount: {{ moneyvalue(matrix_item.additionalItemCost ?? 0) }}}">
+        <span class="field-label">Additional Item Cost</span>
+        <div class="relative">
+            <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+            <input type="hidden" x-bind:name="matrix_item_field+'[fields][additionalItemCost][value]'" x-model="craft_money_value(amount)">
+        </div>
+    </div>
+
+    <div class="grow">
+        <span class="field-label">Days Available</span>
+        <input type="hidden" x-bind:name="matrix_item_field+'[fields][daysAvailable]'" value="">
+        <div class="grid gap-2 grid-cols-[repeat(auto-fill,minmax(_8rem,_1fr))]">
+        {% for dy in getfield('shippingMethodZones.daysAvailable').options %}
+            <label class="flex text-sm">
+            <input type="checkbox" {{(matrix_item.daysAvailable.contains(dy.value) ?? false) ? 'checked' : ''}} value="{{dy.value}}" class="mr-2" x-bind:name="matrix_item_field+'[fields][daysAvailable][]'"/>
+            <span>{{dy.label}}</span>
+            </label>
+        {% endfor %}
+        </div>
+    </div>
+
+{% endblock %}

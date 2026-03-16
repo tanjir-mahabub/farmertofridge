@@ -1,0 +1,408 @@
+{% js %}
+document.addEventListener('alpine:init', () => {
+	Alpine.data('zone', () => ({ 
+        map: false,
+        icons: {},
+        postcodes: {},
+        importerror: "",
+        current_postcode: false,
+        current_feature: null,
+        suburbs: [],
+        drawingManager: null,
+        drawing_selected: [],
+        isDrawing: false,
+        postcode_has_suburbs: false,
+        select_all() {
+            let all_selected = this.postcode_selected_suburbs(this.current_postcode).length == this.get_postcode_suburbs(this.current_postcode).length;
+            if (all_selected) {
+                this.postcodes[this.current_postcode] = [];
+            } else {
+                this.get_postcode_suburbs(this.current_postcode).forEach((_sb) => {
+                    this.postcode_toggle_suburb(this.current_postcode,_sb.name, true);
+                });
+            }
+        },
+        postcode_toggle_suburb(_postcode, _suburb, _enabled) {
+            if (_enabled) {
+                if (!this.postcodes[_postcode].includes(_suburb)) {
+                    this.postcodes[_postcode].push(_suburb);
+                }
+            } else {
+                this.postcodes[_postcode] = _.without(this.postcodes[_postcode],_suburb);
+            }
+            this.postcode_has_suburbs = (this.postcodes[this.current_postcode] ?? []).length > 0;
+            let _feat = this.map._map.data.getFeatureById(_postcode);
+            this.map._map.data.overrideStyle(_feat, {});
+            this.map._map.data.revertStyle(_feat);
+            //console.log(this.postcodes[_postcode]);
+        },
+        postcode_selected_suburbs(_postcode) {
+            let _pc = this.postcodes[_postcode] ?? [];
+            return _pc;
+        },
+        suburb_is_enabled(_postcode, _suburb) {
+            let _pc = this.postcodes[_postcode] ?? [];
+            return _pc.includes(_suburb);
+        },
+        get_postcode_suburbs(_postcode) {
+            //returns list of suburbs with the given postcode
+
+            for (const _state in this.suburbs) {
+                if (_postcode in this.suburbs[_state]) {
+                    let _sarr = this.suburbs[_state][_postcode];
+                    return _.sortBy(_sarr, 'name');
+                }
+            }
+
+            return [];
+        },
+        import_postcodes() {
+            this.importerror = "";
+            var _pcs = this.$refs.postcodeimport.value.split(",");
+            var _l = _pcs.length;
+            for (var _p = 0; _p < _l; _p++) {
+                var _pc = _pcs[_p].trim();
+                if ((_pc.length != 4) || (/^\d+$/.test(_pc) == false)) {
+                    this.importerror = '"'+_pc+'" in not a valid postcode';
+                    break;
+                }
+            }
+            if (this.importerror == "") {
+                this.add_postcodes(_pcs);
+                close_modal('import_modal');
+            }
+        },
+        _add_postcode(_postcode) {
+            if (_postcode in this.postcodes) { return false; } //already added
+            this.postcodes[_postcode] = this.get_postcode_suburbs(_postcode).map((_sb) => _sb.name);
+            this.postcode_has_suburbs = true;
+        },
+        add_postcodes(_postcodes) {
+            _postcodes = _.uniq(_postcodes);
+            var _newpostcodes = [];
+            for (var _p = 0; _p < _postcodes.length; _p++) {
+                var _pc = String(_postcodes[_p]);
+                //if (!this.postcodes.includes(_pc)) {
+                if (!(_pc in this.postcodes)) {
+                    _newpostcodes.push(_pc);
+                    var _gmap = this.map._map;
+                    var _feat = _gmap.data.getFeatureById(_pc);
+                    _gmap.data.overrideStyle(_feat, {});
+                    _gmap.data.revertStyle(_feat);
+                    this._add_postcode(_pc);
+                }
+            }
+            console.log(this.postcodes);      
+        },
+        remove_postcodes(_postcodes) {
+            _postcodes = _.uniq(_postcodes);
+            _postcodes.forEach((_pc) => {
+                delete this.postcodes[_pc];
+            });
+            this.map._map.data.revertStyle();
+            this.map._map.data.revertStyle(this.current_feature);
+        },
+		deletezone() {
+			let _mdl = open_modal('delete_zone_modal');
+			_mdl.confirm_callback = () => { 
+				document.getElementById('delete_zone').submit()
+				close_modal('delete_zone_modal');
+			};
+		},
+        latlng2arr(_latlng) {
+            return [_latlng.lng(),_latlng.lat()];
+        }
+        ,
+        feature_get_polys(_feat) {
+            let _featgeo = _feat.getGeometry();
+            let _polys = [];
+            if (_featgeo.getType() == "MultiPolygon") {
+                _featgeo.getArray().forEach((_p) => {
+                    let _points = _p.getArray()[0].getArray() ?? [];
+                    //console.log(_points);                        
+                    _polys.push(_points.map(_pnt => this.latlng2arr(_pnt)));
+                });
+            } 
+            else if (_featgeo.getType() == "Polygon") {
+                let _points = _featgeo.getArray()[0].getArray() ?? [];
+                //console.log(_points);
+                _polys.push(_points.map(_pnt => this.latlng2arr(_pnt)));
+            }
+
+            return _polys;
+        },
+        poly_intersect(_poly1_points, _poly2_points) {
+            _poly1 = [..._poly1_points,_poly1_points[0]];
+            _poly2 = [..._poly2_points,_poly2_points[0]];
+            var poly1 = turf.polygon([_poly1]);
+            var poly2 = turf.polygon([_poly2]);
+            return turf.intersect(poly1, poly2);
+        },
+        drawing_start() {
+            if (this.current_feature != null) { this.map._map.data.revertStyle(this.current_feature); }
+            this.current_feature = null;
+            this.current_postcode = false;
+
+            this.isDrawing = true;
+            this.drawingManager.setDrawingMode('polygon');
+        },
+        drawing_end(_action) {
+            this.isDrawing = false;
+            this.drawingManager.setDrawingMode(null);
+            let _prevselected = [...this.drawing_selected];
+            this.drawing_selected = [];
+            _prevselected.forEach((_feat) => {
+                this.map._map.data.overrideStyle(_feat, {});
+                this.map._map.data.revertStyle(_feat);
+            });
+            if (_action == 1) {
+                this.add_postcodes(_prevselected.map((_p) => _p.getId()));
+            }
+            else if (_action == 2) {
+                this.remove_postcodes(_prevselected.map((_p) => _p.getId()));
+            }
+        },
+        _init_map() {
+            this.map = googleMaps.getMap('zone_map');
+
+            //Default to centering in middle of Australia
+            this.map.center({lat: -25, lng: 133});
+
+            //Map styling
+            this.map._map.data.setStyle((feature) => {
+
+                let _fillcolor = '#000000';
+                let _fillopacity = 0.1;
+                let _strokecolor = '#666666';
+                let _strokeweight = 1;
+                let _id = feature.getId();
+                let _included = (_id in this.postcodes);
+                let _has_suburbs = _included ? ((this.postcodes[_id] ?? []).length > 0) : false;
+
+                if (_included) {
+                    _fillcolor = _has_suburbs ? '#aa0000' : '#ffcc00';
+                    _fillopacity = _has_suburbs ? 0.4 : 1.0;
+                    _strokecolor = _has_suburbs ? '#770000' : '#775500';
+                }
+
+                if ((_id == this.current_postcode) || (this.drawing_selected.includes(feature))) {
+                    _fillcolor = _included ?  (_has_suburbs ? '#ff0000' : '#ffcc00') : '#00ff00';
+                    _strokecolor = _included ? (_has_suburbs ? '#550000' : '#ffaa00') : '#005500';
+                    _fillopacity = _has_suburbs ? 0.7 : 1.0;
+                    _strokeweight = 2;
+                }
+
+                return {
+                    fillColor: _fillcolor,
+                    fillOpacity: _fillopacity,
+                    strokeColor: _strokecolor,
+                    strokeWeight: _strokeweight,
+                };
+            });
+
+            //Unselect outside of map
+            this.map._map.addListener("click", (event) => {
+                if (this.current_feature != null) { this.map._map.data.revertStyle(this.current_feature); }
+                this.current_feature = null;
+                this.current_postcode = false;
+            });
+
+            //Highlight on hover
+            this.map._map.data.addListener("mouseover", (event) => {
+                if (this.isDrawing) { return }
+                let _feat = event.feature;
+                this.map._map.data.overrideStyle(_feat, { fillOpacity: 0.6 });
+            });
+
+            //Revert to normal style when not hovering
+            this.map._map.data.addListener("mouseout", (event) => {
+                let _feat = event.feature;
+                this.map._map.data.revertStyle(_feat);
+            });
+
+            //Action when clicked on
+            this.map._map.data.addListener("click", (event) => {
+                let _feat = event.feature;
+
+                //Clear highlight on currently selected feature (if any)
+                if (this.current_feature != null) { this.map._map.data.revertStyle(this.current_feature); }
+
+                //Get postcode of clicked feature
+                this.current_feature = _feat;
+                this.current_postcode = _feat.getId();
+                this.postcode_has_suburbs = (this.postcodes[this.current_postcode] ?? []).length > 0;
+                
+
+                this.map._map.data.overrideStyle(_feat, {});
+                this.map._map.data.revertStyle(_feat);
+
+                console.log(event.feature.getId());
+
+                //let _ppp = this.feature_get_polys(_feat);
+
+                //console.log(_ppp);
+
+                
+            });
+
+            //Load zone postcodes
+            let _pcdata = {{(zone.zonePostcodes ?? [])|json_encode|raw}};
+            if ((typeof _pcdata === 'object') && (_pcdata !== null) && !Array.isArray(_pcdata)) {
+                this.postcodes = _pcdata;
+            }
+
+            this.map._map.data.loadGeoJson("{{siteUrl()}}/geojson/alls2.json",{
+                        idPropertyName: "id"
+                }, () => {
+
+                    //Set map to zone bounds
+                    var _zone_bounds = new google.maps.LatLngBounds();
+
+                    for (let _pc in this.postcodes) {
+                        let _feat_bounds = this.map._map.data.getFeatureById(_pc).getProperty('bounds') ?? null;
+                        if (_feat_bounds != null) {
+                            _zone_bounds.union(_feat_bounds);
+                        }
+                    }
+
+                    if (!_zone_bounds.isEmpty()) {
+                        setTimeout(() => {
+                            this.map._map.fitBounds(_zone_bounds,2);    
+                        }, 1000);
+                    }
+
+            });
+
+
+            this.drawingManager = new google.maps.drawing.DrawingManager({
+                drawingMode: null,
+                drawingControl: false,
+                drawingControlOptions: {
+                position: google.maps.ControlPosition.TOP_CENTER,
+                drawingModes: [
+                    google.maps.drawing.OverlayType.POLYGON,
+                    google.maps.drawing.OverlayType.RECTANGLE,
+                ],
+                },
+                rectangleOptions: {
+                    fillColor: "#00aaff",
+                    strokeColor: "#0000ff",
+                    zIndex: 1,
+                },
+                polygonOptions: {
+                    fillColor: "#000000",
+                    strokeColor: "#000000",
+                    zIndex: 1,
+                }
+            });
+
+            this.drawingManager.setMap(this.map._map);
+
+            google.maps.event.addListener(this.drawingManager, 'overlaycomplete', (event) => {
+
+                    if (!this.isDrawing) {
+                        event.overlay.setMap(null);
+                        console.log("cancel drawing");
+                        return;
+                    }
+
+                    var _selected_postcodes = [];
+                    var _poly_bounds, _polypoints;
+
+                    if (event.type == "rectangle") { 
+                        _poly_bounds = event.overlay.getBounds(); 
+
+                        //convert rect bounds to poly
+                        let _ne = _poly_bounds.getNorthEast();
+                        let _sw = _poly_bounds.getSouthWest();
+
+                        _polypoints = [
+                            [_sw.lng(),_ne.lat()], //north west
+                            [_ne.lng(),_ne.lat()], //north east
+                            [_ne.lng(),_sw.lat()], //south east
+                            [_sw.lng(),_sw.lat()], //south west
+                        ];
+                    }
+
+                    if (event.type == "polygon") {
+                        
+                        _polypoints = event.overlay.getPath().getArray();
+
+                        //get bounds of polygon
+                        _poly_bounds = new google.maps.LatLngBounds();
+                        _polypoints.forEach(function(LatLng) {
+                            _poly_bounds.extend(LatLng);
+                        });
+
+                        //convert polygon points to geojson standard
+                        _polypoints = _polypoints.map(_pnt => this.latlng2arr(_pnt));
+                    }
+                    
+                    let start = Date.now();
+
+                    //check for intersection with each postcode area
+                    this.map._map.data.forEach((_feat) => {
+
+                        //first check for basic bounds intersection
+                        let _feat_bounds = _feat.getProperty('bounds');
+                        if (_poly_bounds.intersects(_feat_bounds)) {
+                            
+                            //bounds intersect, so lets check for poly intersection
+                            let _polys = this.feature_get_polys(_feat);
+                        
+                            for (_p = 0; _p < _polys.length; _p++) {
+                                var _intersect = this.poly_intersect(_polypoints, _polys[_p]);
+                                if (_intersect != null) {
+                                    this.drawing_selected.push(_feat);
+                                    break;
+                                }
+                            }
+                        }
+                    });
+
+                    let timeTaken = Date.now() - start;
+                    console.log("Total time taken : " + timeTaken + " milliseconds");
+                    
+                    /*event.overlay.setOptions({
+                        strokeColor: "#ffff00",
+                    });*/
+
+                    event.overlay.setMap(null);
+
+                    this.drawing_selected.forEach((_feat) => {
+                        this.map._map.data.overrideStyle(_feat, {});
+                        this.map._map.data.revertStyle(_feat);
+                    });
+
+
+                    //this.drawingManager.setDrawingMode(null);
+                
+            });
+
+
+        },
+		init() {
+            //Get list of all postcodes and their suburbs
+            axios.get("{{siteUrl()}}/geojson/final_suburbs_data.json")
+                .then((_rsp) => { 
+                    //console.log(_rsp.data);
+
+                    //sort suburbs into state and postcode (for faster searching)
+                    this.suburbs = {sa:{},nt:{},wa:{},qld:{},nsw:{},vic:{},tas:{},act:{}};
+                    for (let _s = _rsp.data.length-1; _s >= 0; _s--) {
+                        let _sb = _rsp.data[_s];
+                        let _state_data = this.suburbs[_sb.state];
+                        if (!(_sb.pc in _state_data)) { _state_data[_sb.pc] = []; }
+                        _state_data[_sb.pc].push(_sb);
+                    }
+
+                    //console.log(this.suburbs);
+                })
+                .finally(() => {
+                    //Initialise the map
+                    googleMaps.init('zone_map', () => {this._init_map();});
+                });
+		}
+	}))
+});
+{% endjs %}

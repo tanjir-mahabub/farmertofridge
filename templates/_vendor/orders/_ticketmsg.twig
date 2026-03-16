@@ -1,0 +1,622 @@
+{% if not currentUser %}
+    {# {% exit 404 %} #}
+    {% redirect "v/orders" %}
+{% endif %}
+
+
+
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Customer Tickets" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Ticketing Messages</h1>
+</div>
+
+{% endblock %}
+
+
+{% block dashboard_content %}
+
+<div class="p-10">
+{# {% if not currentUser.admin %}
+{% redirect "v/orders" %}
+{% endif %} #}
+    <h2 class="text-3xl font-bold">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}Customer Tickets</h2>  
+    <div style="margin-top:20px;">
+
+{% set getTicketsinfo = craft.app.craftController.getTicket(token)  %}
+{% if getTicketsinfo is empty %}
+    {# {% exit 404 %} #}
+    {% redirect "v/orders" %}
+{% endif %}
+{% set Ticketorder = craft.app.craftController.getTicketOrder(getTicketsinfo[0].idrec)  %}
+
+
+
+ <div class="mb-3">
+    <label class="form-label"><b><u>ORDER INFO</u></b></label><br><br>
+    <label class="form-label">TICKET Number: <b>{{ getTicketsinfo[0].ticket_id }}</b></label><br>
+    <label class="form-label">Order Number: <b>{{ getTicketsinfo[0].order_number }}</b></label><br>
+    <label class="form-label">Customer Name: {{ Ticketorder[0].billing_first_name }} {{ Ticketorder[0].billing_last_name }}</label><br>
+    <label class="form-label">Phone Number: {{ Ticketorder[0].billing_phone }}</label><br>
+    <label class="form-label">Order Status: {{ Ticketorder[0].order_status }}</label><br>
+    <label class="form-label">Date Order: {{ Ticketorder[0].order_date }}</label><br><br>
+    <label class="form-label">Ticket Type: {{ getTicketsinfo[0].tickettype }}</label><br><br>
+</div>
+<div class="w-full my-0">
+{% if(getTicketsinfo[0].isclosed=='0') %}
+    <button type="button" id="btnclose" onclick="closeticket('{{token}}','{{getTicketsinfo[0].idrec}}');" class="w-8/3 mb-3 btn btnclose">Close this Ticket</button>
+{% else %}
+<p style="color:#f61212;"><b>This Ticket was Closed!</b></p>
+{% endif %}
+</div>
+
+      <h2 style="font-size:30px;font-weight:bold;">Ticket Messages</h2>
+      {# <div class="" style="display:inline-flex;border-radius:5px;min-height:200px;width:70%;vertical-align: top;"> #}
+      <div class="" style="display:inline-flex;border-radius:5px;min-height:200px;width:100%;vertical-align: top; ">
+          <main style="min-width:600px;">
+          <header>
+              <img src="https://s3-us-west-2.amazonaws.com/s.cdpn.io/1940306/ico_star.png" alt="">
+              <div>
+                  <h2>Ticket #: {{ getTicketsinfo[0].ticket_id }} | Order Number: {{ getTicketsinfo[0].order_number }}</h2>
+              </div>
+              <img src="https://s3-us-west-2.amazonaws.com/s.cdpn.io/1940306/ico_star.png" alt="">
+          </header>
+
+            {# <form id="myform" action="Group_chat.php" method="POST" > #}
+          {# <form method="post" x-data="" x-on:submit.prevent="confirm('Are you sure you want to Send this Ticket?') ? $el.submit() : false"> #}
+          <form method="post" x-data="">
+                          {{ csrfInput() }}
+                          {{ actionInput('v/orders/msgticket')}}
+
+            <div class="inner_div" id="chathist">
+              <input type="hidden" id="ticketid" value="{{ getTicketsinfo[0].ticket_id }}">
+              <input type="hidden" id="orderid" value="{{ getTicketsinfo[0].order_number }}">
+              <input type="hidden" id="vendorname" value="{{ getTicketsinfo[0].vendor_name }}">
+              <input type="hidden" id="vendorid" value="{{ getTicketsinfo[0].wc_vendorid }}">
+              <input type="hidden" id="custemail" value="{{ getTicketsinfo[0].custemail }}">
+              <input type="hidden" id="token" value="{{ getTicketsinfo[0].token }}">
+                
+              <table id="chat" width="100%">
+                {% set getTickets = craft.app.craftController.getTicketMessage(getTicketsinfo[0].ticket_id,getTicketsinfo[0].order_number)  %}
+              {% for ticket in getTickets %}
+                <tr>
+                    {% if (ticket.sender =='vendor') %}
+                        <td><div class='bubble'><div id='dvvendor' class='dvvendor'>{{ ticket.vendor_name}}</div><div id='triangle1' class='triangle1'></div><div id='message1' class='message1'> <span style='color:white;float:right;'>{{ ticket.message }}</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: {{ ticket.datesend }}</span></div></div></div></td>
+                    {% else %}
+                        <td><div class='bubble'><div id='dvuser' class='dvuser'>{{ ticket.username }}d</div><div id='triangle' class='triangle'></div><div id='message' class='message'> <span style='color:white;float:left;'>{{ ticket.message }}</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: {{ ticket.datesend }}</span></div></div></div></td>
+                    {% endif %}
+                </tr>
+              {% endfor %}
+              </table>
+              
+            </div>
+             {% if(getTicketsinfo[0].isclosed=='0') %}
+                <footer>
+                    <table>
+                    <tr>
+                      <th>
+                        <input  class="input1" type="text" id="uname" name="uname" value="Send to: {{ getTicketsinfo[0].custemail }}" placeholder="From">
+                      </th>
+                      <th><textarea id="msg" name="msg" rows='3' cols='50' placeholder="Type your message"></textarea></th>
+                      <th><input class="input2" type="button" onclick="sendmessage();" id="submit" name="submit" value="SEND"></th>
+                      <th></th>       
+                    </tr>
+                   
+                    </th><th></th><th></th>
+                
+                    </table>     
+                           
+                </footer>
+
+                 {% endif %}
+            </form>
+            </main> 
+      </div>   
+    </div>
+    <p id="msgres" style="margin-top:15px;"></p>
+  
+<div>
+     
+
+<script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script>                                       
+<script type="text/javascript">
+
+
+ function getChat(a,b,c,d,e,f){
+  if(f==''){
+    alert("No Customer Name!");
+    return false;
+  }
+    $("#ticketid").val(a);
+    $("#orderid").val(b);
+    $("#vendorname").val(c);
+    $("#vendorid").val(d);
+  //  $("#custemail").val(e);
+    $("#uname").val('Send to: '+f); 
+    $("#ticketno").html(a);
+    $("#orderno").html(b);
+    getmessage(a,b); 
+  }
+  function getmessage(a,b){
+      
+      var formData = '';
+        var formData = {
+            ticketid: $("#ticketid").val(),
+            ordernumber: $("#orderid").val(),
+        };
+        window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+        window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+        formData[csrfTokenName] = csrfTokenValue;        
+
+
+        $.ajax({  
+           url:"{{siteUrl}}v/orders/getticket",  
+          
+          method:"POST",  
+          data: formData,  
+          dataType:"json", 
+          beforeSend:function(){  
+              //  $("#processloading").show(); 
+              $('#msgres').html('Loading...');
+          },  
+          success: function (res) {
+            $('#msgres').html('');
+            $('#chat').html('');
+            $.each(res, function(i, item) {
+              sender = res[i].sender;
+              if(sender=='user'){
+                $('<tr>').html("<td><div class='bubble'><div id='dvuser' class='dvuser'>" + res[i].username + "</div><div id='triangle' class='triangle'></div><div id='message' class='message'> <span style='color:white;float:left;'>" + res[i].message + "</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: " + res[i].datesend + "</span></div></div></div></td>").appendTo('#chat');
+              }else{
+                $('<tr>').html("<td><div class='bubble'><div id='dvvendor' class='dvvendor'>" + res[i].vendor_name + "</div><div id='triangle1' class='triangle1'></div><div id='message1' class='message1'> <span style='color:white;float:right;'>" + res[i].message + "</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: " + res[i].datesend + "</span></div></div></div></td>").appendTo('#chat');
+              }
+            });
+    
+          }
+        
+      }); 
+  }
+  function sendmessage(){
+      
+      if(document.getElementById("msg").value == "")
+      {
+        $('#msgres').html('<span style="color:red;">Message is Empty!</span>');
+        return false;
+      }
+
+      $('#smail').is(':checked');
+      if($('input[name="smail"]').is(':checked'))
+      {
+        check=1;
+      }else
+      {
+        check=0;
+      }
+
+      var formData = '';
+        var formData = {
+            ticketid: $("#ticketid").val(),
+            isSend: check,
+            ordernumber: $("#orderid").val(),
+            vendorname: $("#vendorname").val(),
+            vendorid: $("#vendorid").val(),
+          //  custemail: $("#custemail").val(),
+            uname: $("#uname").val(),
+            message: $("#msg").val(),
+            sender: 'vendor',
+            token: $("#token").val()
+        };
+        window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+        window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+        formData[csrfTokenName] = csrfTokenValue;        
+
+        $.ajax({  
+           url:"{{siteUrl}}v/orders/msgticket",  
+          
+          method:"POST",  
+          data: formData,  
+          dataType:"json", 
+          beforeSend:function(){  
+              $('#msgres').html('Sending...');
+          },  
+          success: function (data, textStatus, jqXHR) {
+          var status = data.status;
+          var message = data.message;
+            $('#msgres').fadeIn();
+            if(status=='done'){
+              $('#msgres').html(message);
+              header('Location: v/orders/tickets'); 
+            }else{
+              $('#msgres').html(message);
+            }
+
+            setTimeout(function() {
+              $('#msgres').fadeOut('fast');
+            }, 6000);
+          }  
+      }); 
+
+      $("#msg").val('');
+  }
+
+function closeticket(token,id){
+      
+      Swal.fire({
+        title: 'Are you sure?',
+        html: `This Ticket Thread will Close!`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ok, Continue',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Closing Ticket...',
+                text: 'This Ticket will closed.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                  Swal.showLoading();
+
+                    var formData = '';
+                    var formData = {
+                        token: token,
+                        id: id
+                    };
+                    window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+                    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+                    formData[csrfTokenName] = csrfTokenValue;   
+
+                    $.ajax({  
+                        url:"{{siteUrl}}v/orders/closeticket",  
+                        method:"POST",  
+                        data: formData,  
+                        //dataType:"json", 
+                          
+                        success:function(data){  
+                          if(data=='ok'){
+                              setTimeout(() => {              
+                                  Swal.fire({
+                                      title: 'Ticket Closed',
+                                      text: "Ticket was Closed Successfully!",
+                                      icon: 'success',
+                                      confirmButtonText: 'OK',
+                                      allowOutsideClick: false
+                                  });
+                              }, 2000);
+                            $("#msg").val('');
+                            window.location='{{siteUrl}}v/orders/tickets'
+                          }else{
+                              setTimeout(() => {              
+                                  Swal.fire({
+                                      title: 'Failed',
+                                      text: "Unable to Close the Ticket",
+                                      icon: 'error',
+                                      confirmButtonText: 'OK',
+                                      allowOutsideClick: false
+                                  });
+                              }, 2000);
+                          }
+                        }  
+                    });  
+   
+                }
+            });
+        }
+    });
+
+      
+  }
+  
+</script>
+
+<style>
+
+ {# .table {
+            overflow-y: auto;
+            width:100%;
+        }
+
+
+        table {
+            border-collapse: collapse;
+            border: 1px solid #cccccc;
+            font-size: 0.8rem;
+        }
+        table tbody {
+            border:0px solid #cccccc !important;
+        }
+        thead tr th {
+            border: none;
+     
+        }
+
+        thead,
+        tfoot {
+            background-color: rgb(228 240 245);
+        }
+
+        tr {
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+             height:50px;
+        }
+
+        th,
+        td {
+           
+            border: 1px solid #cccccc !important;
+            padding: 8px 10px;
+        }
+
+        td:last-of-type {
+            text-align: center;
+        }
+
+        tbody > tr:nth-of-type(even) {
+            background-color: rgb(237 238 242);
+        }
+
+        table tbody{
+          height:50px !important;
+        }
+
+        tfoot th {
+            text-align: right;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        } #}
+
+.btnclose{
+    background-color:#6b7280;
+    border:1px solid rgb(86, 91, 102);
+    color:#ffffff;
+}
+.btnclose:hover{
+    background-color:#97a0b3;
+    border:1px solid rgb(124, 129, 141);
+    color:#ffffff;
+}
+
+  #chat th, #chat td {
+  border: 0px !important;
+  padding: 8px;
+  }
+    footer th, footer td {
+  border: 0px !important;
+  }
+ footer table tbody {
+   border: 0px !important;
+}
+
+main{
+  min-height:200px;
+    display:inline-block;
+    font-size:15px;
+    vertical-align:top;
+    -webkit-box-shadow: 10px 14px 5px -3px rgba(0,0,0,0.2);
+-moz-box-shadow: 10px 14px 5px -3px rgba(0,0,0,0.2);
+box-shadow: 10px 14px 5px -3px rgba(0,0,0,0.2);
+}
+main header{
+    height:60px;
+    padding:10px 20px 30px 40px;
+    background-color:#89bdaa;   
+    border:1px solid #afb6b0;
+}
+main header > *{
+    display:inline-block;
+    vertical-align:top;
+}
+main header img:first-child{
+    width:24px;
+    margin-top:8px;
+}   
+main header img:last-child{
+    width:24px;
+    margin-top:8px;
+}
+main header div{
+    margin-left:90px;
+    margin-right:90px;
+}
+main header h2{
+    font-size:25px;
+    margin-top:5px;
+    text-align:center;
+    color:#000000;   
+}
+main .inner_div{
+    padding-left:0;
+    margin:0;
+    list-style-type:none;
+    position:relative;
+    overflow-y:scroll;
+    height:auto;
+    background-image:url(
+https://media.geeksforgeeks.org/wp-content/cdn-uploads/20200911064223/bg.jpg);
+    background-position:center;
+    background-repeat:no-repeat;
+    background-size:cover;
+    position: relative;
+    border-top:2px solid #fff;
+    border-bottom:2px solid #fff;
+    padding-top: 10px;
+    max-height:600px;
+    border:1px solid #afb6b0;
+}
+
+main .dvuser{
+    float:left;
+    clear:both;
+    color:#fff;
+    margin-right:20px;
+}
+
+main .triangle{
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 8px 8px 8px;
+    border-color: transparent transparent
+      #58b666 transparent;
+    margin-left:20px;
+    clear:both;
+}
+main .message{
+    padding:10px;
+    color:#000;
+    margin-left:15px;
+    background-color:#58b666;
+    line-height:20px;
+    max-width:90%;
+    display:inline-block;
+    text-align:left;
+    border-radius:5px;
+    clear:both;
+    margin-bottom: 15px;
+    float:left;
+}
+main .triangle1{
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 8px 8px 8px;
+    border-color: transparent 
+      transparent #6fbced transparent;
+    margin-right:20px;
+    float:right;
+    clear:both;
+}
+
+
+main .dvvendor{
+    float:right;
+    clear:both;
+    color:#fff;
+    margin-left:20px;
+}
+main .message1{
+    padding:10px;
+    color:#000;
+    margin-right:15px;
+    background-color:#6fbced;
+    line-height:20px;
+    max-width:90%;
+    display:inline-block;
+    text-align:left;
+    border-radius:5px;
+    float:right;
+    clear:both;
+    margin-bottom: 15px;
+}
+main .bubble{
+  margin-bottom:20px;
+}
+ main table {
+    border: 0px;
+    margin-top: 15px;
+}
+ main th, main td {
+    border: 0px;
+ }
+main footer{
+    height:auto;
+    padding:5px 30px 10px 20px;
+    background-color:#72a693;
+    border:1px solid #afb6b0;
+}
+main footer .input1{
+    resize:none;
+    border:100%;
+    display:block;
+    width:120%;
+    height:55px;
+    border-radius:3px;
+    padding:20px;
+    font-size:13px;
+    margin-bottom:13px;
+}
+main footer textarea{
+    resize:none;
+    border:100%;
+    display:block;
+    width:140%;
+    height:55px;
+    border-radius:3px;
+    padding:20px;
+    font-size:13px;
+    margin-bottom:13px;
+    margin-left:20px;
+}
+main footer .input2{
+    resize: none;
+    border: 100%;
+    display: block;
+    width: 80px;
+    height: 53px;
+    padding: 15px;
+    font-size: 13px;
+    margin-bottom: 13px;
+    margin-left: 132px;
+    color: white;
+    text-align: center;
+    background-color: black;
+}
+
+main footer textarea::placeholder{
+    color:#ddd;
+}
+ ::-webkit-scrollbar {
+  width: 10px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: #f1f1f1; 
+}
+ 
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #888; 
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #555; 
+}
+
+.badge {
+    display: inline-block;
+    padding: .25em .4em;
+    font-size: 75%;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: .25rem;
+}
+.badge-success {
+    color: #fff;
+    background-color: #28a745;
+}
+.badge-danger {
+    color: #fff;
+    background-color: #dc3545;
+}
+
+
+
+</style>
+
+{% endblock %}

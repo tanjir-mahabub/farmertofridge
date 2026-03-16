@@ -1,0 +1,53 @@
+{# NO LAYOUT EXTEND — SAFE TO INCLUDE AS PARTIAL #}
+
+{% set category = category ?? null %}
+{% set postCategories = craft.categories().group('postCategories').all() %}
+
+{% set blogTags = craft.tags().group('blogTags').all() %}
+
+{# Optional: keep for internal logic if you ever need it #}
+{# {% set page_title = (category == null) ? "Blog" : "Blog | " ~ ((postCategories|where(cat => cat.slug == category)|first).title ?? 'Category') %} #}
+
+{# {% cache %} #}
+
+
+
+{% set blogQuery = craft.entries()
+  .section('blog')
+  .orderBy('postDate desc')
+  .limit(3)
+%}
+
+{# Apply filters if they exist #}
+{% set categoryFilter = craft.app.request.getQueryParam('category') %}
+{% set tagFilter      = craft.app.request.getQueryParam('tag') %}
+{% set searchFilter   = craft.app.request.getQueryParam('search') %}
+
+{% if categoryFilter %}
+  {% set blogQuery = blogQuery.postCategories(categoryFilter) %}
+{% elseif category %}
+  {% set blogQuery = blogQuery.postCategories(category) %}
+{% endif %}
+
+{% if tagFilter %}
+  {% set blogQuery = blogQuery.relatedTo({
+    targetElement: tagFilter,
+    field: 'blogTags'
+  }) %}
+{% endif %}
+
+{% if searchFilter %}
+  {% set blogQuery = blogQuery.search(searchFilter) %}
+{% endif %}
+
+{% paginate blogQuery as pageInfo, blogPosts %}
+
+{% include '_components/guide/post_list.twig' with {
+  blogPosts: blogPosts,
+  postCategories: postCategories,
+  blogTags: blogTags,
+  pageInfo: pageInfo,
+  blogType: 'blog'
+} %}
+
+{# {% endcache %} #}

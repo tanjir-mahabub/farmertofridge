@@ -1,0 +1,44 @@
+<div class="field">
+    <div class="heading">
+        <h3>Two-Factor Authentication Settings</h3>
+        <p class="instructions">Manage global two-factor authentication settings for all users.</p>
+    </div>
+</div>
+
+<div class="readable">
+    <p><strong>Status:</strong> {{ settings.enabled ? 'Enabled' : 'Disabled' }}</p>
+    <p><strong>Enforced for All:</strong> {{ settings.enforceForAll ? 'Yes' : 'No' }}</p>
+    <p><strong>Users Can Disable:</strong> {{ settings.allowUserDisable ? 'Yes' : 'No' }}</p>
+</div>
+
+<div class="buttons">
+    <a href="{{ cpUrl('two-factor/admin') }}" class="btn submit">Manage Settings</a>
+</div>
+
+<hr>
+
+<div class="field">
+    <div class="heading">
+        <h4>Quick Statistics</h4>
+    </div>
+    <div id="quickStats">
+        <p>Loading...</p>
+    </div>
+</div>
+
+<script>
+// Load quick stats
+fetch('{{ actionUrl('twofactor/admin/stats') }}')
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('quickStats').innerHTML = `
+            <div class="readable">
+                <p><strong>Total Users:</strong> ${data.totalUsers}</p>
+                <p><strong>Users with 2FA:</strong> ${data.usersWithTwoFactor} (${data.percentage}%)</p>
+            </div>
+        `;
+    })
+    .catch(error => {
+        document.getElementById('quickStats').innerHTML = '<p>Error loading statistics.</p>';
+    });
+</script>

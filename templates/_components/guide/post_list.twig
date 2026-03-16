@@ -1,0 +1,162 @@
+{% set isHome = craft.app.request.segments|length == 0 %}
+{% set blogIndexUrl = url(blogType ?? 'guide') %}
+
+{% set categories = [] %}
+
+{% for post in blogPosts %}
+	{% set catsField = attribute(post, 'postCategories') ?? null %}
+	{% if catsField %}
+		{% for cat in catsField.all() %}
+			{% if cat not in categories %}
+				{% set categories = categories | merge([cat]) %}
+			{% endif %}
+		{% endfor %}
+	{% endif %}
+{% endfor %}
+
+
+<div id="blog-root" class="w-full " x-data="{
+					  selectedCategory: '{{ craft.app.request.getQueryParam('category')|e('js') }}',
+						selectedTag: '{{ craft.app.request.getQueryParam('tag')|e('js') }}',
+						searchQuery: '{{ craft.app.request.getQueryParam('search')|e('js') }}'
+					}">
+
+
+	<div>
+		<div
+			class="max-w-7xl mx-auto py-10 px-6">
+
+			{# Title + subtitle only on homepage #}
+			{% if isHome %}
+				<div class="text-center mt-20 pb-4">
+					<h2 class="text-4xl sm:text-4xl font-extrabold text-gray-900">
+						Latest from the Journal
+					</h2>
+					<p class="mt-3 text-md text-gray-600">
+						Stories, tips, and updates from Journal to plate
+					</p>
+				</div>
+			{% else %}
+				{# Filters only off the homepage #}
+				{% include '_components/guide/filters.twig' with {
+          postCategories: categories,
+          blogTags: blogTags,
+          selectedCategory: craft.app.request.getQueryParam('category'),
+          selectedTag: craft.app.request.getQueryParam('tag')
+        } %}
+			{% endif %}
+
+
+			<!-- Blog Posts Grid -->
+			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-10">
+				{% if blogPosts|length %}
+					{% for post in blogPosts %}
+						{% include '_components/guide/post_card.twig' with {
+              post: post,
+              blogType: blogType
+            } %}
+					{% endfor %}
+				{% else %}
+					<div class="col-span-3 py-12 text-center">
+						<p class="text-gray-500 text-xl">No blog posts found matching your criteria.</p>
+						<a href="{{ siteUrl('getting-started-with-farmer-to-fridge') }}" class="btn-light mt-4 inline-block">Clear filters</a>
+					</div>
+				{% endif %}
+			</div>
+
+			{# Pagination only off the homepage #}
+			{% if not isHome and pageInfo is defined and pageInfo.totalPages > 1  %}
+				<div class="mt-12 mb-8 flex justify-center items-center">
+					<nav
+						class="flex items-center gap-1" aria-label="Pagination">
+						{# Build proper base URL #}
+						{% set baseUrl = url(blogType ?? 'guide') %}
+						{% set queryParams = craft.app.request.queryParams %}
+
+						{# Previous Button #}
+						{% if pageInfo.prevUrl %}
+							<a href="{{ pageInfo.prevUrl }}" class="px-3 py-2 text-gray-600 hover:text-gray-900 transition-colors">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+								</svg>
+							</a>
+						{% else %}
+							<span class="px-3 py-2 text-gray-300 cursor-not-allowed">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+								</svg>
+							</span>
+						{% endif %}
+
+					{# Page Numbers #}
+					{% set currentPage = pageInfo.currentPage %}
+					{% set totalPages = pageInfo.totalPages %}
+					{% set startPage = max(1, currentPage - 2) %}
+					{% set endPage = min(totalPages, currentPage + 2) %}
+
+					{# First page if not in range #}
+					{% if startPage > 1 %}
+						<a href="{{ pageInfo.getPageUrl(1) }}" class="min-w-[40px] h-10 flex items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 transition-colors">
+							1
+						</a>
+						{% if startPage > 2 %}
+							<span class="px-2 text-gray-400">...</span>
+						{% endif %}
+					{% endif %}
+
+					{# Page number buttons #}
+					{% for page in startPage..endPage %}
+						{% if page == currentPage %}
+							<span class="min-w-[40px] h-10 flex items-center justify-center rounded-md bg-black text-white font-medium">
+								{{ page }}
+							</span>
+						{% else %}
+							<a href="{{ pageInfo.getPageUrl(page) }}" class="min-w-[40px] h-10 flex items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 transition-colors">
+								{{ page }}
+							</a>
+						{% endif %}
+					{% endfor %}
+
+					{# Last page if not in range #}
+					{% if endPage < totalPages %}
+						{% if endPage < totalPages - 1 %}
+							<span class="px-2 text-gray-400">...</span>
+						{% endif %}
+						<a href="{{ pageInfo.getPageUrl(totalPages) }}" class="min-w-[40px] h-10 flex items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 transition-colors">
+							{{ totalPages }}
+						</a>
+					{% endif %}
+
+						{# Next Button #}
+						{% if pageInfo.nextUrl %}
+							<a href="{{ pageInfo.nextUrl }}" class="px-3 py-2 text-gray-600 hover:text-gray-900 transition-colors">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+								</svg>
+							</a>
+						{% else %}
+							<span class="px-3 py-2 text-gray-300 cursor-not-allowed">
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+								</svg>
+							</span>
+						{% endif %}
+					</nav>
+				</div>
+			{% endif %}
+
+			{# Centered "See all" button only on homepage #}
+			{% if isHome %}
+				<div class="mt-10 text-center">
+					<a href="{{ siteUrl('getting-started-with-farmer-to-fridge') }}" class="group inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-green-600 text-white font-semibold hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition">
+						<span>See all of our Journal</span>
+						<svg class="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+						</svg>
+					</a>
+				</div>
+			{% endif %}
+
+		</div>
+	</div>
+</div>

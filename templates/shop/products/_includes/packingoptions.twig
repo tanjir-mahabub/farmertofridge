@@ -1,0 +1,410 @@
+<div x-data="packingOptions()" class="p-2 mb-8 w-full bg-white rounded-lg shadow-md transition-all duration-300 sm:p-6 hover:shadow-lg">
+    <h4 class="pb-2 mb-4 text-xl font-semibold text-gray-800 border-b-2 border-gray-200">Packing Options</h4>
+
+    <div class="p-4 mb-4 text-sm bg-green-50 rounded-lg border border-green-200">
+        <p class="text-green-800">Where offered, the butcher may be able to package your meat to better suit your eating habits.</p>
+        <p class="mt-2 text-green-800">The butcher may use a combination of trays, bags and cryovac storage depending on the cut of meat.</p>
+    </div>
+
+{% set radiooptions = (product.type.handle == "wholeAnimal")
+    ? "() => packingSelections.filter(po => po.portions[options.portion]?.enabled ?? false)"
+    : "packingSelections" %}
+
+<div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+  {% include '_includes/components/radio_input.twig' with {
+      options: radiooptions,
+      options_is_var: true,
+      fieldname: "''",
+      wide: true,
+      select_first: true,
+      xmodel: "packingSelectionId",
+      radio_layout: "horizontal",
+      image_field: "imageUrl"
+  } %}
+</div>
+
+    <div class="p-4 mt-4 rounded-lg alert-blue" x-show="(product_type == 'wholeAnimal') && (options.portion == null)">
+        <p>Please select a portion size to display packing options.</p>
+    </div>
+
+    <input type="hidden" name="options[packingSelection]" x-bind:value="packingSelectionFieldValue || ''" required x-validate data-error-msg="You must select a packing option.">
+</div>
+
+{% set packingOptions = (product.type.handle == "wholeAnimal") ? product_cutsheet.cutsheetPacking.all() : product.cutsheetPacking.all() %}
+{% set packingOptions = packingOptions|map(p => {
+    label: p.packingName ~ "<br>" ~ p.packingType|map(t => t.label)|join(", ") ~ "<br>",
+    description:  p.packingDescription,
+    value: p.id,
+    id: p.id,
+    type: p.packingType|map(t => t.value),
+    name: p.packingName,
+    imageUrl: p.packingImage.one() ? p.packingImage.one().getUrl() : null,
+    image: p.packingImage.one() ? p.packingImage.one().getUrl() : null, 
+    portions: {
+        "1": {enabled: p.portion1Enabled, price: moneyvalue(p.portion1Price) },
+        "2": {enabled: p.portion2Enabled, price: moneyvalue(p.portion2Price) },
+        "4": {enabled: p.portion4Enabled, price: moneyvalue(p.portion4Price) },
+        "8": {enabled: p.portion8Enabled, price: moneyvalue(p.portion8Price) },
+    },
+}) %}
+{% set cutOptions = [] %}
+{% if product.type.handle == "productBox" %}
+{% set product_cuts = product.productBoxCuts.all() %}
+
+{# build lookup map of saved data keyed by cut option id #}
+{% set productCutsMap = {} %}
+{% for pc in product_cuts %}
+    {% set optionId = pc.cutOption ?? pc.id ?? '' %}
+    {% if optionId %}
+        {% set productCutsMap = productCutsMap | merge({
+            (optionId): {
+                description: pc.cutDescription ?? pc.description ?? '',
+                qty: pc.cutWeightQuantity ?? '',
+                image: (pc.cutImage is defined and pc.cutImage.one())
+                    ? pc.cutImage.one().getUrl('medium')
+                    : (pc.image ?? ''),
+                id: optionId    
+            }
+        }) %}
+    {% endif %}
+{% endfor %}
+
+{# this will be the final array we use #}
+
+
+{# pull all possible cuts/options from cutsheets #}
+{% set productbox_cutsheets = craft.entries()
+    .section('cutsheets')
+    .type('productBoxCutsheet')
+    .orderBy('entrySortOrder asc, postDate desc')
+    .all()
+%}
+
+{# Create flat array of all cuts from all cutsheets #}
+{% set allCuts = [] %}
+{% for sheet in productbox_cutsheets %}
+    {% set cuts = sheet.cutsheettable
+        |map(c => {
+            id: '' ~ c.cutType[0].id,
+            title: c.cutType[0].title,
+            cutOptions: c.cutOptions.all()|map(co => {
+                value: '' ~ co.id,
+                label: co.cutOptionName,
+                image: (co.cutOptionImage.one() ? co.cutOptionImage.one().getUrl('medium') : ''),
+                description: c.shortDescription ?? ''
+            }),
+            shortDescription: c.shortDescription,
+            showDescription: null
+        })
+    %}
+    
+    {# Flatten cuts and their options into allCuts array #}
+    {% for cut in cuts %}
+        {% for option in cut.cutOptions %}
+            {% set allCuts = allCuts|merge([{
+                id: option.value,
+                label: option.label,
+                image: option.image,
+                description: option.description,
+                cutTypeId: cut.id,
+                cutTypeTitle: cut.title,
+                qty: ''
+            }]) %}
+        {% endfor %}
+    {% endfor %}
+{% endfor %}
+
+{# Match productCutsMap with all cuts and get images #}
+{% for p in productCutsMap %}
+{% for option in allCuts %}
+    {% if p.id == option.id %}
+
+        {% if option.cutTypeId %}
+            {# {{dump(option)}} #}
+        {% set cutOptions = cutOptions|merge([{
+                label: option.label,
+                id: option.id,
+                name: option.label ?? '',
+                description: p.description ?: option.description,
+                image: p.image ?: option.image ?: '',
+                qty: p.qty ?: option.qty
+        }]) %}
+        {% endif %}
+    {% endif %}
+{% endfor %}
+{% endfor %}
+
+{# Debug output #}
+{# {{ dump(cutOptions) }} #}
+
+{# use it #}
+{# {{ dump(cutOptions) }} #}
+
+{% if (product.type.handle != 'productBox') %}
+
+    <div x-data="cutOptions()" class="mt-7 mb-8 w-full bg-white rounded-lg transition-all duration-300 sm:p-6 sm:mt-4 sm:shadow-md hover:shadow-lg">
+        <h4 class="pb-2 mb-4 text-xl font-semibold text-gray-800 border-b-2 border-gray-200">Choose Your Cut</h4>
+
+        <div class="p-4 mb-4 text-sm bg-green-50 rounded-lg border border-green-200">
+            <p class="text-green-800">Select your preferred cut option for this product.</p>
+        </div>
+
+        <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+            {% include '_includes/components/radio_input.twig' with {
+                options: cutOptions,
+                fieldname: "'options[cut]'",
+                wide: true,
+                select_first: true,
+                required: true,
+                xmodel: "selectedCutId",
+                image_field: "image"
+            } %}
+
+            <p class="mt-4 mb-2 text-sm text-gray-800" x-text="selectedCut?.description"></p>
+        </div>
+
+        <input type="hidden" x-bind:name="fieldname" x-bind:value="cutOptionFieldValue || ''" required x-validate data-error-msg="You must select a cut.">
+    </div>
+{% else %}
+<div x-data="cutOptions()"
+     class="mt-7 mb-8 w-full bg-white rounded-lg transition-all duration-300 sm:p-6 sm:mt-4 sm:shadow-md hover:shadow-lg">
+
+  <h4 class="pb-2 mb-4 text-xl font-semibold text-gray-800 border-b-2 border-gray-200">
+    Items in the box
+  </h4>
+
+   
+{# Optional: preselect a value (e.g., from POST/DB). If none, first item will be selected in JS. #}
+{% set selectedCut = selectedCut ?? null %}
+<div class="w-full md:w-1/2">
+
+<div id="cutCards" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  {% for cut in cutOptions %}
+    {% set value = cut.value ?? cut.label %}
+
+    <label class="block cursor-pointer relative">
+      <!-- Hidden radio controls selection -->
+      <input
+        type="radio"
+        name="cutOption"
+        value="{{ value }}"
+        class="sr-only peer"
+        data-desc="{{ (cut.description ?? '')|striptags|e('html_attr') }}"
+        {# preselect saved value; otherwise first item #}
+        {% if (selectedCut is not null and selectedCut == value) or (selectedCut is null and loop.first) %}checked{% endif %}
+      >
+       
+      <!-- Card -->
+      <div class="overflow-hidden bg-white rounded-xl border-2 border-gray-300 shadow-sm transition card hover:shadow-md peer-checked:border-green-600 peer-checked:shadow-md peer-checked:ring-2 peer-checked:ring-green-200 h-full">
+        <!-- Image - Made larger for 2x2 grid -->
+        <div class="aspect-square relative">
+          {% if cut.qty is defined and cut.qty > 0 %}
+            <!-- Quantity Badge -->
+            <div class="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 shadow-md z-10">
+              <span class="text-xs font-bold text-green-800 flex items-center gap-1">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd"/>
+                </svg>
+                {{ cut.qty }}
+              </span>
+            </div>
+          {% endif %}
+          
+          {% if cut.image %}
+            <img 
+              src="{{ cut.image }}" 
+              alt="{{ cut.label }}" 
+              class="object-cover w-full h-full"
+              loading="lazy"
+            >
+          {% else %}
+            <div class="w-full h-full bg-gray-200 flex items-center justify-center">
+              <span class="text-gray-400">No image</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- Green header (title) -->
+        <div class="px-3 py-4 text-center text-white bg-green-700">
+          <div class="text-sm font-semibold leading-tight truncate">
+            {{ cut.name ?? cut.label }}
+          </div>
+        </div>
+      </div>
+    </label>
+  {% endfor %}
+</div>
+</div>
+
+
+
+
+
+{# Selected description BELOW the flex container #}
+<p id="cutDesc" class="mt-3 text-sm text-gray-700"></p>
+
+{% js %}
+(function(){
+  var wrap = document.getElementById('cutCards');
+  var out  = document.getElementById('cutDesc');
+  if(!wrap || !out) return;
+
+  var radios = wrap.querySelectorAll('input[name="cutOption"]');
+
+  function updateDesc(){
+    var active = wrap.querySelector('input[name="cutOption"]:checked');
+    out.textContent = active ? (active.getAttribute('data-desc') || '') : '';
+  }
+
+  // If nothing preselected, select the first one
+  if(!wrap.querySelector('input[name="cutOption"]:checked') && radios.length){
+    radios[0].checked = true;
+  }
+
+  radios.forEach(function(r){ r.addEventListener('change', updateDesc); });
+  updateDesc();
+})();
+{% endjs %}
+<style>
+/* base (smooth transitions) */
+#cutCards .card{
+  position: relative;
+  transition: background-color .2s ease, box-shadow .2s ease, border-color .2s ease, opacity .2s ease;
+}
+
+/* selected border + glow (your current rule) */
+#cutCards input[type="radio"]:checked + .card{
+  border-color:#16a34a;                 /* green-600 */
+  box-shadow:0 0 0 2px rgba(22,163,74,.15);
+}
+
+/* translucent green overlay on selected */
+#cutCards input[type="radio"]:checked + .card::after{
+  content:"";
+  position:absolute;
+  inset:0;                              /* cover the whole card */
+  background:#22c55e;                   /* Tailwind green-500 */
+  opacity:.10;                          /* <<< adjust intensity (.06–.16 works well) */
+  border-radius:inherit;                 /* match rounded corners */
+  pointer-events:none;                   /* keep card clickable */
+}
+
+</style>
+
+</div>
+{% endif %}
+{% endif %}
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('packingOptions', () => ({
+        packingSelectionId: null, 
+        packingSelection: null,
+        packingSelections: {{packingOptions|json_encode|raw}},
+        packingSelectionFieldValue: null,
+
+        updatePackingSelection() {
+            this.packingSelection = _.find(this.packingSelections, {id: this.packingSelectionId}) ?? null;
+
+            if (this.product_type == 'wholeAnimal') {
+                if (this.packingSelection && this.packingSelection.portions[this.options.portion]?.enabled == false) {
+                    const availableOptions = this.packingSelections.filter(po => po.portions[this.options.portion]?.enabled ?? false);
+                    if (availableOptions.length > 0) {
+                        this.packingSelectionId = availableOptions[0].id;
+                        this.packingSelection = availableOptions[0];
+                    } else {
+                        this.packingSelection = null;
+                    }
+                }
+
+                this.packingSelectionFieldValue = this.packingSelection ? JSON.stringify({
+                    type: this.packingSelection.type,
+                    name: this.packingSelection.name,
+                    price: this.packingSelection.portions[this.options.portion].price,
+                }) : '';
+            }
+            else {
+                this.packingSelectionFieldValue = this.packingSelection ? JSON.stringify({
+                    type: this.packingSelection.type,
+                    name: this.packingSelection.name,
+                    price: 0,
+                }) : '';
+            }
+        },
+        
+        selectFirstAvailableOption() {
+            if (this.product_type == 'wholeAnimal' && this.options.portion) {
+                const availableOptions = this.packingSelections.filter(po => po.portions[this.options.portion]?.enabled ?? false);
+                if (availableOptions.length > 0) {
+                    this.packingSelectionId = availableOptions[0].id;
+                }
+            } 
+            else if (this.product_type != 'wholeAnimal' && this.packingSelections.length > 0) {
+                this.packingSelectionId = this.packingSelections[0].id;
+            }
+        },
+        
+        init() {
+            this.$watch('packingSelectionId', () => this.updatePackingSelection());
+            this.$watch('options.portion', () => {
+                this.$nextTick(() => {
+                    this.selectFirstAvailableOption();
+                    this.updatePackingSelection();
+                });
+            });
+            
+            this.$nextTick(() => {
+                this.selectFirstAvailableOption();
+                this.updatePackingSelection();
+            });
+            
+            // Push packing cost line directly with image + flag
+            if (!this.costs.find(c => c.name === 'Packing' && c._isPackingLine)) {
+                this.costs.push({
+                    name: 'Packing',
+                    description: () => this.packingSelection?.description,
+                    amount: () => {
+                        let _cost = this.product_type == 'wholeAnimal' ? (this.packingSelection?.portions[this.options.portion].price) : 0;
+                        return _cost ?? 0;
+                    },
+                    _perOrder: false,
+                    _isPackingLine: true,
+                    image: () => this.packingSelection?.image ?? '',
+                });
+            }
+        }
+    }));
+
+    Alpine.data('cutOptions', () => ({
+        selectedCutId: null,
+        selectedCut: null,
+        cutOptions: {{ cutOptions|json_encode|raw }},
+        fieldname: 'options[cutSelection]',
+        cutOptionFieldValue: null,
+
+        updateSelectedCut() {
+            this.selectedCut = this.cutOptions.find(co => co.id == this.selectedCutId) || null;
+            this.cutOptionFieldValue = this.selectedCut ? JSON.stringify({
+                id: this.selectedCut.id,
+                name: this.selectedCut.name,
+                description: this.selectedCut.description
+            }) : null;
+        },
+
+        init() {
+            // Initialize with first cut option if available
+            if (this.cutOptions.length > 0) {
+                this.selectedCutId = this.cutOptions[0].id;
+                this.updateSelectedCut();
+            }
+
+            this.$watch('selectedCutId', () => this.updateSelectedCut());
+
+            this.add_product_selection("cut",
+                () => this.selectedCut?.name,
+                () => 0
+            );
+        }
+    }));
+});
+{% endjs %}

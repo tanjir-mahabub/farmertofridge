@@ -1,0 +1,28 @@
+{# _includes/components/option_description.twig #}
+{# Props:
+   - options: JS var name or Twig array (set options_is_var accordingly)
+   - options_is_var: bool
+   - selected_model: JS expression that yields the selected id (e.g. 'cutOptionId')
+   - wrapper_class, title, plain: optional
+#}
+
+{% set options_is_var = options_is_var ?? false %}
+{% set title          = title ?? null %}
+{% set wrapper_class  = wrapper_class ?? '' %}
+{% set plain          = plain ?? false %}
+
+<div
+  x-data="optionDescription({{ options_is_var ? options : options|json_encode }})"
+  x-init="$nextTick(() => { setSelected({{ selected_model }}); compute(); })"
+  x-effect="setSelected({{ selected_model }});"
+  class="{{ wrapper_class }}"
+>
+  <template x-if="text">
+    <div :class="plain ? '' : 'mt-4 bg-green-50 p-3 rounded border border-blue-100'">
+      {% if title %}
+        <p class="text-sm font-medium text-blue-800 mb-1">{{ title }}</p>
+      {% endif %}
+      <p class="text-sm" :class="plain ? 'text-gray-700' : 'text-blue-900'" x-text="text"></p>
+    </div>
+  </template>
+</div>

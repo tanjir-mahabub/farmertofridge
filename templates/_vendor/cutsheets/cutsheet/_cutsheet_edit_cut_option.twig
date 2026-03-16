@@ -1,0 +1,96 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+
+    <div class="grow">
+        <div class="flex mb-3">
+            <label><span class="field-label">Name</span>
+                <input type="text" x-bind:name="matrix_item_field+'[fields][cutOptionName]'" class="" placeholder="Enter Name" value="{{ matrix_item.cutOptionName ?? 'New Cut Option' }}" />
+            </label>
+        </div>
+
+  
+      {# grab whatever was saved already #}
+{% set savedDescription = matrix_item.fieldValues['cutOptionDescription'] ?? '' %}
+
+<div class="flex flex-col mb-4">
+  <label class="field-label">Description</label>
+
+  <div
+    x-data="{ 
+      content: '',      
+      limit: 200,        
+      touched: false     
+    }"
+  >
+    <textarea
+      class="resize-none"
+      rows="2"
+      x-model="content"
+      x-bind:placeholder="savedDescription || 'Enter description…'"
+      x-bind:maxlength="limit"
+      @input="touched = true"
+    ></textarea>
+
+    <p class="text-xs text-gray-400">
+      You have <span x-text="limit - content.length"></span> characters remaining
+    </p>
+
+    <!-- only when user types do we include the real field -->
+    <template x-if="touched">
+      <input
+        type="hidden"
+        x-bind:name="matrix_item_field + '[fields][cutOptionDescription]'"
+        x-model="content"
+      />
+    </template>
+  </div>
+
+  {# always show the “old” description below #}
+  {% if savedDescription %}
+    <div class="mt-2 p-2 bg-gray-50 border border-gray-200 rounded text-sm">
+      <p class="font-medium text-gray-600">Saved Description:</p>
+      <p>{{ savedDescription }}</p>
+    </div>
+  {% endif %}
+</div>
+    </div>
+
+
+    <div class="flex flex-col mb-4">
+        <span class="field-label">Cut Image</span>
+
+        {% include "_includes/components/file_input.twig" with {
+            'fieldname' : "matrix_item_field + '[fields][cutOptionImage]'",
+            'accepted_types' : ['image'],
+            'allow_existing' : true,
+            'volumes': ['cutImages'],
+            'files': matrix_item.cutOptionImage.all() ?? []
+        }%}
+    </div>
+
+    <div>
+        <span class="field-label whitespace-nowrap">Portion Options</span>
+        <div class="p-2 bg-gray-100 rounded-lg">
+            {% set portion_names = ["Eighth","Quarter","Half","Whole"] %}
+            {% for i in ["8","4","2","1"] %}
+                {% set cop_enabled = (matrix_item.fieldValues["cutPortion" ~ i ~ "Enabled"] ?? false) %}
+                {% set cop_price = moneyvalue(matrix_item.fieldValues["cutPortion" ~ i ~ "Price"] ?? 0) %}                    
+                <div class="flex items-center mb-2 last:mb-0" x-data="{amount: {{ cop_price }}}">
+                    <input type="hidden" x-bind:name="matrix_item_field+'[fields][{{"cutPortion" ~ i ~ "Enabled"}}]'" value="" />
+                    <span class="text-sm w-16">{{ portion_names[loop.index0] }}</span>
+                    
+                    <div class="relative mr-2">
+                        <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                            <span class="text-gray-500 sm:text-sm">$</span>
+                        </div>
+                        <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+                        <input type="hidden" x-bind:name="matrix_item_field+'[fields][{{"cutPortion" ~ i ~ "Price"}}][value]'" x-model="craft_money_value(amount)">
+                    </div>
+                    <input {{ cop_enabled ? 'checked' : '' }} type="checkbox" value="1" class="" x-bind:name="matrix_item_field+'[fields][{{"cutPortion" ~ i ~ "Enabled"}}]'"/>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+{% endblock %}

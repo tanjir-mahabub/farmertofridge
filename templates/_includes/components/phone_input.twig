@@ -1,0 +1,39 @@
+{% set ph_region = ph_region ?? 'AU' %}
+{% set ph_number = ph_number ?? '' %}
+{% set ph_fieldname = ph_fieldname ?? '' %}
+{% set ph_required = (ph_required ?? false) ? 'required' : '' %}
+
+<div x-data="phoneinput('{{ph_region}}','{{ph_number}}')">
+    <div class="flex">
+    <select class="w-16 mr-1" name="{{ph_fieldname}}[region]" x-model="ph_region">
+        <option value="AU">AU</option>
+        <option value="NZ">NZ</option>
+    </select>
+
+    <input type="tel" {{ph_required}} x-mask:dynamic="(_input) => { return ph_format(_input); }" class="" name="{{ph_fieldname}}[number]" x-model="ph_number">
+    </div>
+    {{fieldError(ph_fieldname ~ "[number]", "Phone Number is required.")}}
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('phoneinput', (_region, _number) => ({
+        ph_region: _region,
+        ph_number: _number,
+        ph_format(_input = '') {
+            let _format = "";
+            switch(this.ph_region) {
+                case 'AU':
+                _format = (_input.startsWith('04') || _input.startsWith('1300') || _input.startsWith('1800')) ? '9999 999 999' : '99 9999 9999';
+                break;
+                case 'NZ':
+                _format = _input.startsWith('02') ? '999 999 99999' : '99 9999 99999';
+                break;
+            }
+            return _format;
+        },
+        init() {
+        }
+    }))
+});
+{% endjs %}

@@ -1,0 +1,9 @@
+<div class="absolute w-full h-full bg-gray-100 overflow-auto">
+<div class="flex flex-col w-full">
+	<div class="flex justify-between items-center mb-3 px-4 pt-4">
+		<h2 class="text-xl font-bold">Pickup Locations</h2>
+		<a class="btn-green" href="{{siteUrl(base_url ~ '/new')}}">{{inlineSvg('plus','h-5 mr-2')}}New</a>
+	</div>
+	{{ sprig(dirname(_self) ~ '_shipping_pickups_list_sprig.twig',{ _vendorId: vendor.id ?? (currentUser.admin ? 0 : -1), base_url: base_url},{'class': 'w-full grow md:p-4'}) }}
+</div>
+</div>

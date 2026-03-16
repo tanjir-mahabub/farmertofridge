@@ -1,0 +1,72 @@
+{% set _cutsheets = craft.entries().section('cutsheets').relatedTo(butcher.id).all() %}
+
+{% set animals = getfield('meatCategoryMultiSelect').options %}
+
+{% if (animal is defined and (animal != '') and animals|contains('value',animal)) %}
+	{% set cutsheet = {
+		id: '',
+		title: 'New Cutsheet',
+		meatCategoryMultiSelect: animals|where('value',animal)|first,
+		type: (craft.app.sections.getEntryTypesByHandle(cutsheetType)|first),
+	} 
+%}
+
+<div class="flex absolute flex-col w-full h-full">
+	<div class="flex flex-col justify-between items-center pt-2 h-12 bg-gray-700 md:flex-row md:px-4 shrink-0">
+			<h2 class="mb-2 text-lg font-semibold text-gray-100 md:text-xl md:mb-0">New {{cutsheet.type == 'default' ? 'Cutsheet' : 'Product Box Cutsheet'}}: {{animal|capitalize}}</h2>
+		</div>
+
+		<div class="overflow-y-scroll grow">
+	{% include dirname(_self) ~'_cutsheet_edit.twig' with {new: true} %}
+	</div>
+</div>
+{% else %}
+
+	<div class="p-4">
+			<h2 class="text-xl font-bold">Add New Cutsheet</h2>
+
+	{% set doneanimals = {} %}
+	{% for animal in animals %}
+		{% set doneanimal = {
+			label: animal.label,
+			value: animal.value,
+			default: _cutsheets|where('type','default')|contains('meatCategoryMultiSelect',animal.value),
+			productBoxCutsheet: _cutsheets|where('type','productBoxCutsheet')|contains('meatCategoryMultiSelect',animal.value),
+		} %}
+		{% set doneanimals = doneanimals|merge([doneanimal]) %}
+	{% endfor %}
+	
+	<div x-data="{doneanimals: {{doneanimals|json_encode}},animal: '', type: 'default'}">
+
+		{#
+		<div class="flex flex-col my-4">
+			<span class="field-label">Product Type</span>
+			{% include '_includes/components/radio_input.twig' with {
+				options: [{value:'default',label:'Whole Animal'},{value:'productBoxCutsheet',label:'Product Box'}],
+				fieldname: "'product-type'",
+				xmodel: 'type',
+				xon: "animal = ''", 
+			} %}
+		</div>
+		#}
+
+		<div class="flex flex-col my-4">
+			<span class="field-label">Animal Category</span>
+			<select class="max-w-sm capitalize" x-model="animal">
+				<template x-for="da in doneanimals" :key="da.value">
+					<template x-if="da[type] == false">
+						<option x-bind:value="da.value" x-text="da.label"></option>
+					</template>
+				</template>
+			</select>
+		</div>
+
+		
+
+		<button class="btn-green" type="button" x-bind:disabled="animal == ''" x-on:click="window.location.href = '{{siteUrl(base_url)}}/'+type+'\/'+animal">Next</button>
+
+	</div>
+
+	</div>
+
+{% endif %}

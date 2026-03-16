@@ -1,0 +1,311 @@
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = 'Payment ' %}
+{% set pageTitle = 'Payment ' %}
+
+
+{% set location = craft.app.request.getQueryParam("l")|split(',')|map((l) => l|trim) %}
+
+{# Cart resolve #}
+{% set cart = craft.commerce.carts.cart %}
+
+{# Note: Addon prices are already included in cart.totalPrice via line item pricing in Module.php #}
+{# Do NOT add cartAddonsTotal again - this was causing PayPal to charge double for addons #}
+{% set totalInclAddons = cart ? cart.totalPrice : 0 %}
+
+{% if cart is empty or cart.lineItems is empty %}
+  {% set currentUser = currentUser ?? craft.app.user.identity %}
+  {% if currentUser %}
+    {% set userCarts = craft.orders().customer(currentUser).isCompleted(false).all() %}
+    {% if userCarts|length > 0 %}
+      {% set cart = userCarts[0] %}
+    {% endif %}
+  {% endif %}
+{% endif %}
+
+{% if cart and cart.number %}
+  {% do craft.app.session.set('last_cart_number', cart.number) %}
+{% endif %}
+
+{% if (cart is empty or cart.lineItems is empty) and craft.app.session.get('commerce_cart') %}
+  {% set cartNumber = craft.app.session.get('commerce_cart') %}
+  {% set cart = craft.orders().number(cartNumber).isCompleted(false).one() %}
+{% endif %}
+
+{# Stripe check #}
+{% set isStripeGateway = false %}
+{% if cart.gateway %}
+  {% set stripeGatewayClass = className(cart.gateway) %}
+  {% if stripeGatewayClass starts with 'craft\\commerce\\stripe\\' %}
+    {% set isStripeGateway = true %}
+  {% endif %}
+{% endif %}
+
+{% block main %}
+<div class="max-w-7xl mx-auto py-12">
+  {% if not cart or cart.lineItems is empty %}
+    {% redirect 'shop/checkout/payment-method' %}
+  {% endif %}
+  {% if not cart.gateway %}
+    {% redirect 'shop/checkout/payment-method' %}
+  {% endif %}
+  {% if cart.gateway and className(cart.gateway) == 'craft\\commerce\\models\\MissingGateway' %}
+    {% redirect 'shop/checkout/payment-method' %}
+  {% endif %}
+
+  {% if craft.app.request.getParam('debug') %}
+    <div class="p-4 bg-yellow-100 mb-4 text-xs">
+      <p>Cart Number: {{ cart.number }}</p>
+      <p>Cart Email: {{ cart.email }}</p>
+      <p>Line Items: {{ cart.lineItems|length }}</p>
+      <p>Gateway: {{ cart.gateway ? className(cart.gateway) : 'None' }}</p>
+    </div>
+  {% endif %}
+
+  {# {% include "shop/checkout/_includes/stripe-test.twig" with { cart: cart } %} #}
+
+  <div class="md:flex px-4" hx-disable>
+    <div class="md:w-2/3 md:px-8">
+
+      {% if craft.commerce.settings.allowCheckoutWithoutPayment %}
+        <div class="border-b border-gray-300 pb-10 mb-10">
+          <h1 class="font-bold text-xl">{{ 'Pay Later'|t }}</h1>
+          <p>{{ 'Commit to buy now, and make payment later...'|t }}</p>
+          <div class="mt-1">
+            <form id="completeForm" method="post" action="">
+              {{ csrfInput() }}
+              {{ actionInput('commerce/cart/complete') }}
+              {{ redirectInput(siteUrl('/shop/customer/orders/' ~ cart.shortNumber ~ '?success=true')) }}
+              {{ successMessageInput("Thank you for your order. We've received it and are awaiting payment."|t) }}
+              <div class="flex flex-col sm:flex-row sm:justify-between w-full mt-5 gap-4">
+                <a href="{{ siteUrl('shop/checkout/payment-method') }}" class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center">Back</a>
+                <button type="submit" id="commit" name="commit" class="btn-green bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium">Commit</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
+      <h1 class="font-bold text-xl">{{ 'Payment'|t }}</h1>
+
+      {% include "shop/checkout/_includes/bank-transfer-instructions.twig" with { cart: cart } %}
+
+      {% if cart.gatewayId or cart.paymentSourceId %}
+        {% if paymentForm is defined %}
+          {% for key, errors in paymentForm.getErrors() %}
+            {% for error in errors %}
+              {% if loop.first %}<ul class="text-red-600 p-4 bg-red-50 rounded-lg mb-4">{% endif %}
+                <li><strong>{{ key }}</strong> {{ error }}</li>
+              {% if loop.last %}</ul>{% endif %}
+            {% endfor %}
+          {% endfor %}
+        {% endif %}
+
+        <div class="mt-3">
+          <form id="paymentForm" method="post" action="">
+            {{ csrfInput() }}
+            {{ actionInput('commerce/payments/pay') }}
+
+            {# ✅ Only whitelisted params #}
+            {{ redirectInput(siteUrl('/shop/customer/orders/' ~ cart.shortNumber ~ '?success=true')) }}
+
+              {% if cart.gatewayId %}
+         {{ hiddenInput('gatewayId', cart.gatewayId) }}
+
+      {% if isStripeGateway %}
+        <div class="gateway-payment-form mb-6">
+          <div class="alert-blue p-4 mb-4">
+            <p class="text-sm">Using Stripe for secure payment processing</p>
+          </div>
+
+          {# Let the Stripe gateway render its own payment form #}
+          {% namespace cart.gateway.handle|commercePaymentFormNamespace %}
+            {{ cart.gateway.getPaymentFormHtml({})|raw }}
+          {% endnamespace %}
+        </div>
+
+        {% include 'shop/checkout/_includes/base-payment-form-styles' %}
+
+        {% if cart.gateway.handle != 'stripeDev' %}
+          {% if cart.gateway.supportsPaymentSources() and currentUser %}
+            <div class="form-group mb-4">
+              <label class="field-label flex items-center">
+                {{ input('checkbox', 'savePaymentSource', 1, { class: ['mr-2'] }) }}
+                {{ 'Save card for future purchases'|t }}
+              </label>
+            </div>
+          {% endif %}
+
+          <div id="payment-errors" class="hidden mt-4 p-4 bg-red-100 text-red-800 rounded"></div>
+
+          <div class="flex flex-col sm:flex-row sm:justify-between w-full mt-5 gap-4">
+            <a href="{{ siteUrl('shop/checkout/payment-method') }}"
+               class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center">
+              {{ 'Back'|t }}
+            </a>
+            <button type="submit"
+                    id="pay"
+                    name="pay"
+                    class="btn-green bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium">
+              {{ 'Pay'|t }} {{ totalInclAddons|commerceCurrency(cart.paymentCurrency ?? cart.currency) }}
+            </button>
+          </div>
+        {% endif %}
+
+        {% js %}
+          document.addEventListener('DOMContentLoaded', function() {
+            const paymentForm   = document.getElementById('paymentForm');
+            const paymentButton = document.getElementById('pay');
+            const paymentErrors = document.getElementById('payment-errors');
+
+            function displayError(msg) {
+              if (paymentErrors) {
+                paymentErrors.textContent = msg;
+                paymentErrors.classList.remove('hidden');
+              }
+              if (paymentButton) {
+                paymentButton.disabled = false;
+                paymentButton.innerHTML = 'Try Again';
+              }
+            }
+
+            if (paymentForm && paymentButton) {
+              paymentForm.addEventListener('submit', function(e) {
+                // Just UI state; let Commerce + Stripe handle the rest
+                paymentButton.disabled = true;
+                paymentButton.innerHTML = 'Processing...';
+              });
+            }
+
+            document.addEventListener('stripe-error', function(e) {
+              if (e.detail) {
+                displayError(e.detail);
+              }
+            });
+          });
+        {% endjs %}
+
+
+              {% elseif cart.gateway.handle == 'paypalCheckout' %}
+
+                {# ✅ Keep custom Smart Buttons, but FIX CSRF + ensure redirect #}
+                <script src="https://www.paypal.com/sdk/js?client-id={{ cart.gateway.clientId }}&currency=AUD"></script>
+                <div id="paypal-button-container"></div>
+                <script>
+                  (function(){
+                    const successUrl = "{{ siteUrl('/shop/customer/orders/' ~ cart.shortNumber ~ '?success=true') }}";
+                    const cancelUrl  = "{{ siteUrl('/shop/checkout/payment?number=' ~ cart.number) }}";
+                    const callbackUrl = "{{ siteUrl('shop/paypal/callback') }}";
+                    const csrfToken = "{{ craft.app.request.csrfToken|e('js') }}";
+                    let paypalApproved = false;
+
+                    paypal.Buttons({
+                      createOrder: function(data, actions) {
+                        return actions.order.create({
+                          intent: "CAPTURE",
+                          purchase_units: [{
+                            amount: { currency_code: "AUD", value: "{{ totalInclAddons|number_format(2, '.', '') }}" }
+                          }]
+                        });
+                      },
+                      onApprove: function(data, actions) {
+                        if (paypalApproved) {
+                          return;
+                        }
+                        paypalApproved = true;
+                        return actions.order.capture().then(function(details) {
+                          // Call server to complete the Commerce order
+                          return fetch(callbackUrl, {
+                            method: 'POST',
+                            headers: {
+                              "Accept": "application/json", 
+                              'Content-Type': 'application/json',
+                              'X-CSRF-Token': csrfToken
+                            },
+                            body: JSON.stringify({
+                              orderID: data.orderID,
+                              payerID: data.payerID,
+                              cartNumber: "{{ cart.number }}"
+                            })
+                          }).then(function(res){
+                            // Redirect regardless, but log failures for debugging
+                            if (!res.ok) {
+                              console.warn('Callback failed with status', res.status);
+                            }
+                            window.location.assign(successUrl);
+                          }).catch(function(err){
+                            console.warn('Callback error', err);
+                            window.location.assign(successUrl);
+                          });
+                        });
+                      },
+                      onCancel: function() {
+                        window.location.assign(cancelUrl);
+                      },
+                      onError: function(err) {
+                        console.error('PayPal error', err);
+                        window.location.assign(cancelUrl);
+                      }
+                    }).render('#paypal-button-container');
+                  })();
+                </script>
+
+                <div class="flex flex-col sm:flex-row sm:justify-between w-full mt-5 gap-4">
+                  <a href="{{ siteUrl('shop/checkout/payment-method') }}" class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center">{{ 'Back'|t }}</a>
+                </div>
+
+              {% elseif cart.gateway.handle == 'Bank-Transfer' %}
+                <div class="flex flex-col sm:flex-row sm:justify-between w-full mt-5 gap-4">
+                  <a href="{{ siteUrl('shop/checkout/payment-method') }}" class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center">{{ 'Back'|t }}</a>
+                </div>
+
+              {% endif %}
+            {% else %}
+              {{ cart.gateway.getPaymentConfirmationFormHtml({})|raw }}
+              <div class="flex flex-col sm:flex-row sm:justify-between w-full mt-5 gap-4">
+                <a href="{{ siteUrl('shop/checkout/payment-method') }}" class="btn-light bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium text-center">{{ 'Back'|t }}</a>
+                <button type="button" class="js-confirm-payment btn-green bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-sm hover:shadow-md px-5 py-2.5 font-medium">{{ 'Confirm Payment'|t }}</button>
+              </div>
+            {% endif %}
+
+            {% set user = cart.email ? craft.users.email(cart.email).one() : null %}
+            {% if not user or not user.getIsCredentialed() %}
+              <div class="mt-3">
+                <label for="registerUserOnOrderComplete">
+                  {{ hiddenInput('registerUserOnOrderComplete', false) }}
+                  {{ input('checkbox', 'registerUserOnOrderComplete', 1, { id: 'registerUserOnOrderComplete' }) }}
+                  {{ 'Create an account'|t }}
+                </label>
+              </div>
+            {% endif %}
+
+            {{ include('shop/checkout/_includes/partial-payment', { cart: cart }) }}
+          </form>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="mt-8 md:w-1/3 md:px-8 md:mt-0">
+      {{ include('shop/checkout/_includes/order-summary', {
+        showShippingAddress: true,
+        showShippingMethod: true,
+        cart: cart
+      }) }}
+    </div>
+  </div>
+</div>
+
+<style>
+  .stripe-payment-elements-submit-button {
+    background-color: #14803c;
+    padding: 10px 30px;
+    border-radius: 5px;
+    color: white;
+  }
+  /* Removed: .paypal-button-container { z-index:-1; } */
+</style>
+
+{% js %}
+  document.write('<script src="{{ siteUrl }}js/checkout.js?v=' + Date.now() + '"><\/script>');
+{% endjs %}
+{% endblock %}

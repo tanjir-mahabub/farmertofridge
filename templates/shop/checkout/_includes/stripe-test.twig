@@ -1,0 +1,31 @@
+<!-- This file is for testing Stripe payment forms -->
+{% if cart.gateway %}
+  {% set isStripe = className(cart.gateway) starts with 'craft\\commerce\\stripe\\' %}
+  {% set isStripeGateway = isStripe %}
+  
+  {# {% if devMode and isStripe %}
+    <div class="bg-green-100 text-blue-800 p-4 rounded mb-6">
+      <h3 class="font-semibold">Stripe Gateway Debug Info</h3>
+      <p>Gateway: {{ cart.gateway.name }} ({{ className(cart.gateway) }})</p>
+      <p>Mode: {{ craft.app.config.general.devMode ? 'Test' : 'Live' }}</p>
+      <p>Selected Currency: {{ cart.paymentCurrency ?: cart.currency }}</p>
+ 
+      {% if cart.gateway.publishableKey %}
+        <p>Publishable Key: {{ cart.gateway.publishableKey}}</p>
+      {% endif %}
+    </div>
+  {% endif %} #}
+{% else %}
+  {% set isStripeGateway = false %}
+{% endif %} 
+
+{% if isStripeGateway %}
+  <div class="stripe-payment-form">
+    
+    <div id="card-errors" class="hidden text-red-600 p-3 bg-red-50 rounded mb-4"></div>
+    
+    <input type="hidden" name="paymentMethodId" id="paymentMethodId">
+    
+  
+  </div>
+{% endif %}

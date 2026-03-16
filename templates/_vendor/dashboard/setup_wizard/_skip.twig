@@ -1,0 +1,3 @@
+{% do craft.app.getSession().remove("wizard") %}
+{% do craft.app.getSession().remove("wizard_url") %}
+{% redirect "/v/home" %}

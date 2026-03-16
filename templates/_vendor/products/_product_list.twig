@@ -1,0 +1,15 @@
+<div class="absolute w-full h-full bg-gray-100 overflow-auto">
+<div class="flex flex-col w-full p-4 rounded-lg">
+	<div class="flex justify-between items-center mb-3">
+		<h2 class="text-xl font-bold">Products</h2>
+		<a class="btn-green" href="{{siteUrl('v/products/new')}}">{{inlineSvg('plus','h-5 mr-2')}}Add New Product </a>
+	</div>
+	{% if farm is defined %}
+		{{ sprig(dirname(_self) ~ '_product_list_sprig.twig',{ _farmId: farm.id },{'class': 'w-full grow'}) }}
+	{% elseif butcher is defined %}
+		{{ sprig(dirname(_self) ~ '_product_list_sprig.twig',{ _butcherId: butcher.id },{'class': 'w-full grow'}) }}
+	{% else %}
+		{{ sprig(dirname(_self) ~ '_product_list_sprig.twig',{ _vendorId: vendor.id ?? -1 },{'class': 'w-full grow'}) }}
+	{% endif %}
+</div>
+</div>

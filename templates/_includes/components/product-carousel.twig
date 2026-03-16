@@ -1,0 +1,129 @@
+{# _includes/components/product-carousel.twig #}
+{% if images is not empty %}
+
+
+    {# Main #}
+    <div class="w-full  min-h-[457px]  hide-on-modal" >
+      <div class="mb-4 swiper main-swiper product-carousel " >
+        <div class="swiper-wrapper">
+          {% for image in images %}
+            <div class="rounded-md swiper-slide">
+            
+              <div class="overflow-hidden rounded-md">
+                <img
+                  src="{{ image.getUrl('large') }}"
+                  alt="{{ product.title }} slide {{ loop.index }}"
+                  class="object-cover w-full"
+                  style="height: 447px" 
+                >
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="swiper-button-prev"></div>
+        <div class="swiper-button-next"></div>
+        <div class="swiper-pagination"></div>
+      </div>
+ 
+
+    {# Thumbs #}
+  
+      <div class="flex-1 swiper thumbs-swiper">
+        <div class="w-full swiper-wrapper lg:max-width:400px" style="">
+          {% for image in images %}
+             <div class="flex-shrink-0 swiper-slide md:rounded-md" style="width:60px; height:60px;">
+                <img
+                  src="{{ image.getUrl('medium') }}"
+                  alt="{{ product.title }} medium {{ loop.index }}"
+                  class="object-cover w-full h-full rounded-md cursor-pointer"
+                >
+              </div>
+            
+          {% endfor %}
+        </div>
+      </div>
+
+    
+    </div>
+
+  
+{% endif %}
+  <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        // thumbs slider
+        const thumbs = new Swiper('.thumbs-swiper', {
+          spaceBetween: 10,
+          slidesPerView: 6,
+          freeMode: true,
+          watchSlidesProgress: true,
+        });
+
+        // main slider
+        new Swiper('.main-swiper', {
+          loop: true,
+          spaceBetween: 20,
+          navigation: {
+            nextEl: '.swiper-button-next',
+            prevEl: '.swiper-button-prev',
+          },
+          pagination: {
+            el: '.swiper-pagination',
+            clickable: true,
+          },
+          thumbs: {
+            swiper: thumbs,
+          },
+        });
+      });
+    </script>
+
+    <style>
+
+.swiper-button-next {
+  color: transparent !important;
+}
+.swiper-button-prev{
+    color: transparent !important;
+}
+.swiper-button-prev::after,
+.swiper-button-next::after {
+  content: none;
+}
+.swiper-button-prev,
+.swiper-button-next {
+  width: 40px;
+  height: 40px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.swiper-button-prev::before,
+.swiper-button-next::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: invert(1) brightness(1.2);
+}
+.swiper-button-prev::before {
+  background-image: url("/webassets/arrow-left.svg");
+}
+.swiper-button-next::before {
+  background-image: url("/webassets/arrow-right.svg");
+}
+.swiper-pagination-bullet-active {
+  background: rgb(22 163 74);
+}
+
+/* Scope to your gallery wrapper if you have one, e.g., .product-gallery */
+.product-gallery .swiper-button-prev,
+.product-gallery .swiper-button-next {
+  display: none !important;
+}
+    </style>

@@ -1,0 +1,54 @@
+{% if sprig.isInclude %}
+<div class="flex flex-col w-full h-full">
+    <div id="pagedata"></div>
+<div class="flex justify-between items-center w-full px-4 py-2 bg-green-800">
+    <span class="text-white font-semibold">Store Page Preview</span>
+    
+    <button type="button" class="btn-light whitespace-nowrap" x-on:click="close_modal()">Close{{inlineSvg('x-mark','h-5 ml-2')}}</button>
+</div>
+<div class="relative grow overflow-y-auto" x-data="businesspagepreview" x-bind="binds">
+    <div sprig s-method="post" s-trigger="updatepreview from:window" s-target="this" s-swap="innerHTML">
+    {% else %}
+
+    {# Parse input fields for use in business page #}
+    {% set businessPageBlockTypes = getfield('businessPageBlocks').blocktypes %}
+    {% set businessPageBlocks = (((fields.businessPageBlocks ?? "") != "") ? fields.businessPageBlocks.blocks : [])|map(b => {
+        typeId: businessPageBlockTypes|where(bt => bt.handle == b.type)|first.id,
+        text: b.fields.text ?? '',
+        image: craft.assets().id(b.fields.image),
+    }) %}
+
+    {% set business = craft.entries().section('businesses').status(null).id(_businessId).one() %}
+
+    {% include '_vendor/common/business_page/_business_page.twig' %}
+
+    {% endif %}
+
+    {% if sprig.isInclude %}
+    </div>
+    <div x-cloak x-show="loading" class="absolute top-0 left-0 right-0 bottom-0 flex justify-center items-center bg-[rgba(0,0,0,0.5)] text-white z-10">
+        {% include '_includes/loader.twig' %}
+    </div>
+</div>
+</div>
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('businesspagepreview', () => ({
+        loading: false,
+        binds: {
+            ['@htmx:before-send.window']() {
+                if (this.loading == false) {
+                    this.loading = true;
+                }
+            },
+            ['@htmx:after-swap.window']() {
+                this.loading = false;
+            }
+        }
+    }))
+});
+
+{% endjs %}
+
+{% endif %}

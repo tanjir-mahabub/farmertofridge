@@ -1,0 +1,331 @@
+<style>
+.article-body .align-center { text-align: center; }
+.article-body .align-right  { text-align: right; }
+.article-body .align-left   { text-align: left; }
+.article-body figure.align-center,
+.article-body img.align-center { display:block; margin-left:auto; margin-right:auto; }
+/* 12-col grid */
+.article-body .grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0 0 24px;
+}
+
+/* Base + spans */
+.article-body .column { min-width: 0; }
+.article-body .column-12 { grid-column: span 12; }
+.article-body .column-6  { grid-column: span 6; }
+.article-body .column-4  { grid-column: span 4; }
+.article-body .column-3  { grid-column: span 3; }
+.article-body .column-2  { grid-column: span 2; }
+
+/* Mobile: stack */
+@media (max-width: 768px) {
+  .article-body .grid { gap: 16px; }
+  .article-body .column-12,
+  .article-body .column-6,
+  .article-body .column-4,
+  .article-body .column-3,
+  .article-body .column-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Helpful defaults for WYSIWYG content inside grids */
+.article-body .grid img { display:block; max-width:100%; height:auto; }
+.article-body .grid figure { margin:0; }
+
+</style>
+<div class="w-full mb-4 px-[20px] py-[30px] poppinsFont bg-white dressed-weight-info">
+  {% if product.type.handle == 'wholeAnimal' %}
+  {% set portion_weight = ((product.dressedWeight ?? 0) / 8)|number(2) %}
+  {% set product_prices = productGetPrices(product, false, true) %}
+  {% set pricePerKg = productGetKgPrice(product, true) %}
+  {% set portionOptions = [] %}
+  {% set portions_labels = {
+    "1": "Whole",
+    "2": "Half",
+    "4": "Quarter",
+    "8": "Eighth",
+  } %}
+
+  {% for portion, priceData in product_prices %}
+    {% set kgData = pricePerKg[portion] ?? null %}
+    {% set portionOptions = portionOptions|merge([{
+      id: portion,
+      name: portions_labels[portion],
+      hasDiscount: priceData.hasDiscount ?? false,
+      originalPrice: priceData.original ?? priceData.final,
+      finalPrice: priceData.final,
+      details: (product.dressedWeight / portion)|number(2) ~ ' kg ' ~
+               (product.isBoxedWeight ? 'Boxed' : 'Dressed') ~
+               ' Weight • $' ~ (
+                 kgData
+                   ? kgData.final|number(2)
+                   : (priceData.final / (product.dressedWeight / portion))|number(2)
+               ) ~ '/kg'
+    }]) %}
+  {% endfor %}
+  <div class="w-full mb-6">
+    <h3 class="text-lg font-semibold text-gray-800 mb-3">Available Portions</h3>
+    <div class="bg-green-50 border border-green-200 rounded-lg p-4 w-full">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <p class="text-sm text-gray-600 mb-1">Portion Size</p>
+          <p class="text-xl font-bold text-green-700" x-text="portionOptionId ? (({ '1': 'Whole', '2': 'Half', '4': 'Quarter', '8': 'Eighth' })[portionOptionId] || 'Eighth') : 'Eighth'">Eighth</p>
+        </div>
+        <div class="text-right">
+          <p class="text-sm text-gray-600 mb-1">Approx. Weight</p>
+          <p class="text-lg font-semibold text-gray-800"><span x-text="portionOptionId ? Math.round({{ portion_weight }} / (parseInt(portionOptionId) / 8) * 10) / 10 : {{ portion_weight }}">{{ portion_weight }}</span> kg</p>
+        </div>
+      </div>
+      <div class="mt-4 pt-4 border-t border-green-200">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {% for opt in portionOptions %}
+            <button
+              type="button"
+              class="text-left rounded-lg border-2 p-3 transition-all duration-200"
+              :class="String(portionOptionId) === '{{ opt.id }}'
+                ? 'border-green-600 bg-green-700 text-white'
+                : 'border-gray-300 bg-white hover:bg-green-50'"
+              @click="
+                portionOptionId = '{{ opt.id }}';
+                Alpine.store('portion').set('{{ opt.id }}');
+                window.dispatchEvent(new CustomEvent('change-portion', { detail: { portion: '{{ opt.id }}', skipConfirm: true } }));
+                $dispatch('modal-open', {detail: true});
+                open_modal('add_product_modal');
+                $nextTick(() => { document.querySelector('#productoptions')?.scrollTo(0,0); });
+              "
+            >
+              <div class="text-sm font-semibold leading-tight text-center">
+                {{ opt.name }}
+              </div>
+              <div class="mt-1 text-center">
+                {% if opt.hasDiscount %}
+                  <span class="text-lg font-bold">${{ opt.finalPrice|number(2) }}</span>
+                  <span class="text-sm line-through opacity-70 ml-1">${{ opt.originalPrice|number(2) }}</span>
+                {% else %}
+                  <span class="text-lg font-bold">${{ opt.finalPrice|number(2) }}</span>
+                {% endif %}
+              </div>
+              <div class="mt-1 text-xs text-center"
+                   :class="String(portionOptionId) === '{{ opt.id }}' ? 'text-green-100' : 'text-gray-500'">
+                {{ opt.details }}
+              </div>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="flex flex-col mb-4 items-start md:flex-row gap-6">
+    <!-- Left column: full width on mobile, 2/3 on md+ -->
+    <div class="w-full md:w-2/3 pb-4 px-2">
+      {% if product.insideProductBox %}
+      <div class="mb-3">
+        <h1 class="text-[24px] font-semibold mb-4">What's in the box?</h1>
+        {{ product.insideProductBox|raw }}
+      </div>
+      {% endif %}
+      {% if product.deliveryInformation %}
+      <hr class="h-px bg-black border-0 mb-2">
+      <div class="mt-6">
+        <h1 class="text-[24px] font-semibold mb-4">Delivery Information</h1>
+        {{ product.deliveryInformation|raw }}
+        <p class="mt-3 text-sm text-gray-700">Pricing is based on dressed weight.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right column: full width on mobile, 1/3 on md+ -->
+    {% set rawSelected = product_cutsheet.cutsheetAdditives ?? [] %}
+    {% set selected = rawSelected |filter(o => (o.selected is defined ? o.selected : true)) %}
+    {% if selected %}
+    <div class="w-full md:w-1/3 bg-[#F9F9F9] px-4 md:px-6 py-5 mt-6 mb-6 md:mb-0 md:mt-0">
+  <p class="text-[15px] font-bold text-black mb-4">Sausage Additives</p>
+<ul class="flex flex-wrap gap-2">
+  {% for opt in selected %}
+    {% set value = opt.value ?? opt %}
+    {% set label = opt.label ?? opt %}
+    {% set imgUrl = "/uploads/additives/" ~ value ~ ".png" %}
+
+    <li class="flex-shrink-0">
+      <label class="flex items-center gap-2 px-3 py-2 rounded-md bg-gray-100 shadow-sm hover:bg-gray-200 transition-colors cursor-default leading-none select-none">
+        <img 
+          src="{{ imgUrl }}" 
+          alt="{{ label }}" 
+          class="w-6 h-6 object-contain block" 
+          loading="lazy"
+        >
+        <span class="text-sm text-gray-800 font-medium">{{ label }}</span>
+      </label>
+    </li>
+  {% endfor %}
+</ul>
+{% set downloadAllergen = product_cutsheet.allergen.one() ?? null %}
+
+<div class="flex justify-end w-full my-8">
+  {% if downloadAllergen %}
+    <a href="{{ siteUrl('pdf/' ~ downloadAllergen.url) }}"
+       download
+       class="inline-flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+       style="width:405px;">
+      {{ inlineSvg('arrow-down-tray', 'w-4 h-4 mr-2') }}
+      Download Allergen
+    </a>
+  {% endif %}
+</div>
+    </div>
+    {% endif %}
+  </div>
+
+{# --- Fetch Product FAQ entry --- #}
+{% set productFaq = craft.entries()
+  .section('productfaq')
+  .siteId(craft.app.sites.currentSite.id)
+  .status(null)
+  .one()
+%}
+
+{# --- Field values --- #}
+{% set dw   = productFaq ? productFaq.getFieldValue('dressedWeightFAQ') : null %}
+{% set cuts = productFaq ? productFaq.getFieldValue('beefCutFAQ') : null %}
+{% set each = productFaq ? productFaq.getFieldValue('eachCutFAQ') : null %}
+
+{# --- Booleans for fallbacks --- #}
+{% set hasDW   = dw   and (dw|striptags|trim|length) %}
+{% set hasCuts = cuts and (cuts|striptags|trim|length) %}
+{% set hasEach = each and (each|striptags|trim|length) %}
+
+{# =======================
+   Dressed Weight (inline)
+   ======================= #}
+
+   {% set showWholeAnimalInfo = (product.type.handle == 'wholeAnimal') and (not product.isBoxedWeight) %}
+
+{% if showWholeAnimalInfo %}
+<section class="my-6">
+
+  <div class="article-body prose max-w-none">
+    {% if hasDW %}
+      {{ dw|raw }}
+    {% else %}
+     <h3 class="text-lg font-semibold mb-3">What is Dressed Weight?</h3>
+      <p>What is &ldquo;dressed weight? and why is it important?</p>
+      <p>When buying a side (or quarter) of a cow/sheep etc, the final weight you receive will be less than the total listed by the farmer.</p>
+      <p>Dressed weight, otherwise known as &ldquo;hanging weight&rdquo; is the weight of the carcass after the animal as been killed and the head, blood and offal removed.</p>
+      <p>So this dressed weight includes all the meat, fat and bones from the &ldquo;side&rdquo; of an animal.</p>
+      <p>From here, the butcher will prepare your &ldquo;side&rdquo; or &ldquo;quarter&rdquo; based on your specifications.</p>
+      <p>Some loss of weight can occur through the process of &ldquo;dry aging&rdquo; where the meat is allowed to safely &ldquo;age&rdquo; this helps to tenderize the meat, but results in some weight loss.</p>
+      <p>The cut specifications can also have an impact on your final weight, for example, T-bones with bone out will weigh less than bone in.</p>
+      <p>Dressed weight is used as it is the &ldquo;most fair&rdquo; and &ldquo;most correct&rdquo; method of weighing an animal for processing.</p>
+      <p>On average, &ldquo;boxed weight&rdquo; can be anywhere from 20% to 30% less than dressed weight.</p>
+      <div class="bg-yellow-50 p-4 border border-black mt-2">
+        <h4 class="font-bold text-black">Important Information for Beef Share Products</h4>
+        <p class="mt-2">For beef share products, the dressed weight can vary significantly…</p>
+        <ul class="list-disc pl-5 mt-2 space-y-1">
+          <li>Bone removal</li><li>Fat trimming</li><li>Moisture loss during aging</li><li>Cutting and processing waste</li>
+        </ul>
+        <p class="mt-2">This is normal and expected…</p>
+      </div>
+      <p class="mt-2">This is general information provided by Farmer to Fridge…</p>
+    {% endif %}
+  </div>
+</section>
+
+{# ===================
+   Beef Cuts (inline)
+   =================== #}
+<section class="my-6">
+ 
+  <div class="article-body prose max-w-none">
+    {% if hasCuts %}
+      {{ cuts|raw }}
+    {% else %}
+     <h3 class="text-lg font-semibold mb-3">What Cuts Of Beef Will I get?</h3>
+      <p>With Farmer to Fridge, it&rsquo;s important to understand exactly what you&rsquo;re buying.</p>
+      <p>Unlike a supermarket where you can choose specific cuts, a whole animal will come with a range of meat cuts.</p>
+      <p>The choices below help the butcher prepare your mixed portion to be as close as possible to your specifications.</p>
+      <p>For 1/4 and 1/8th portion purchases, you&rsquo;ll receive a &lsquo;mixed quarter&rsquo;…</p>
+      <ul class="pl-8 list-disc">
+        <li>29% chuck</li><li>9% ribs</li><li>16% loin</li><li>22% round</li><li>19% thin</li><li>5% misc.</li>
+      </ul>
+      <p><strong>This is general information…</strong></p>
+    {% endif %}
+  </div>
+</section>
+
+{# ===========================
+   How Much Of Each Cut (inline)
+   =========================== #}
+<section class="my-6">
+ 
+  <div class="article-body prose max-w-none">
+    {% if hasEach %}
+      {{ each|raw }}
+    {% else %}
+     <h3 class="text-lg font-semibold mb-3">How Much Of Each Cut?</h3>
+      <p>We took a trip to one of our local farmers and weighed out a side of beef…</p>
+      <p>The following was produced from a dressed weight of approximately 120kg / side.</p>
+      <p><strong>This is general information provided by Farmer to Fridge…</strong></p>
+
+      <table class="table">
+        <thead>
+          <tr class="table-header">
+            <th>Beef Cut</th>
+            <th>Full Side (kg)</th>
+            <th>Half Side (1/4) (kg)</th>
+            <th>Quarter Side (1/8) (kg)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="table-row"><td>Flank Steak</td><td>0.654</td><td>0.327</td><td>0.1635</td></tr>
+          <tr class="table-row"><td>Fillet Steak</td><td>1.1</td><td>0.55</td><td>0.275</td></tr>
+          <tr class="table-row"><td>Rump</td><td>3</td><td>1.5</td><td>0.75</td></tr>
+          <tr class="table-row"><td>T-Bone</td><td>5.2</td><td>2.6</td><td>1.3</td></tr>
+          <tr class="table-row"><td>Porterhouse</td><td>2.8</td><td>1.4</td><td>0.7</td></tr>
+          <tr class="table-row"><td>Topside</td><td>6.6</td><td>3.3</td><td>1.65</td></tr>
+          <tr class="table-row"><td>Gravy Beef</td><td>1.7</td><td>0.85</td><td>0.425</td></tr>
+          <tr class="table-row"><td>Silverside</td><td>5.86</td><td>2.93</td><td>1.465</td></tr>
+          <tr class="table-row"><td>Round</td><td>2.56</td><td>1.28</td><td>0.64</td></tr>
+          <tr class="table-row"><td>Osso Bucco</td><td>3</td><td>1.5</td><td>0.75</td></tr>
+          <tr class="table-row"><td>Bolar Roast</td><td>3.2</td><td>1.6</td><td>0.8</td></tr>
+          <tr class="table-row"><td>Chuck</td><td>3.85</td><td>1.925</td><td>0.9625</td></tr>
+          <tr class="table-row"><td>Brisket</td><td>5.4</td><td>2.7</td><td>1.35</td></tr>
+          <tr class="table-row"><td>Scotch Fillet</td><td>1.5</td><td>0.75</td><td>0.375</td></tr>
+          <tr class="table-row"><td>Beef Ribs</td><td>2.2</td><td>1.1</td><td>0.55</td></tr>
+          <tr class="table-row"><td>Burger, Sausages and Meatballs</td><td>13</td><td>6.5</td><td>3.25</td></tr>
+          <tr class="table-row"><td>Premium Mince</td><td>18</td><td>9</td><td>4.5</td></tr>
+          <tr class="table-row"><td>Dog Bones</td><td>23.3</td><td>11.65</td><td>5.825</td></tr>
+          <tr class="table-row"><td>Total Weight Including Bones</td><td>102.924</td><td>51.462</td><td>25.731</td></tr>
+          <tr class="table-row"><td>Total “Meat” (kg)</td><td>79.624</td><td>39.812</td><td>19.906</td></tr>
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+    <div>   
+    {% set faqs = product.faq.all() %}
+                  {% if faqs %}
+            <h1 class="text-[24px] font-semibold text-center mt-[24px] mb-[20px]">Product FAQs</h1>
+
+
+
+            {% for block in faqs %}
+                 {% embed '_includes/components/expander.twig' with { expander_title: block.question } %}
+    {% block expander_content %}
+        <div class="text-sm flex flex-col space-y-2">
+            {{block.answer|raw}}
+        </div>
+    {% endblock %}
+    {% endembed %}
+            {% endfor %}
+          
+        {% endif %}
+        </div>
+</div>

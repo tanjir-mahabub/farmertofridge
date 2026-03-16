@@ -1,0 +1,112 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Cookie Policy" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-24 bg-gradient-to-r from-gray-800 to-gray-900 text-white">
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Cookie Policy</h1>
+            <p class="text-xl text-gray-300">How we use cookies and similar technologies</p>
+        </div>
+    </div>
+</section>
+
+{# Content Section #}
+<section class="py-16 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="max-w-7xl mx-auto px-6  prose prose-lg prose-green">
+            <p class="text-gray-700">Last Updated: {{ now|date('F d, Y') }}</p>
+            
+            <h2>What Are Cookies?</h2>
+            <p>Cookies are small text files that are placed on your device when you visit a website. They are widely used to make websites work more efficiently and provide information to the website owners. Cookies enhance your browsing experience by:</p>
+            <ul>
+                <li>Remembering your preferences and settings</li>
+                <li>Helping you navigate between pages efficiently</li>
+                <li>Enabling websites to function properly</li>
+                <li>Collecting information about how you use our website</li>
+            </ul>
+            
+            <h2>Types of Cookies We Use</h2>
+            
+            <h3>Essential Cookies</h3>
+            <p>These cookies are necessary for the website to function properly. They enable core functionality such as security, network management, and account access. You cannot opt out of these cookies.</p>
+            
+            <h3>Performance and Analytics Cookies</h3>
+            <p>These cookies collect information about how visitors use our website, including which pages visitors go to most often and if they receive error messages. All information collected is aggregated and anonymous. These cookies help us improve our website's performance.</p>
+            
+            <h3>Functionality Cookies</h3>
+            <p>These cookies allow the website to remember choices you make (such as your username, language preference, or region) and provide enhanced, more personal features. They may also be used to provide services you have requested, such as watching a video or commenting on a blog.</p>
+            
+            <h3>Targeting/Advertising Cookies</h3>
+            <p>These cookies are used to deliver advertisements that are more relevant to you and your interests. They are also used to limit the number of times you see an advertisement and help measure the effectiveness of advertising campaigns. They remember that you have visited a website and this information may be shared with other organizations, such as advertisers.</p>
+            
+            <h2>Third-Party Cookies</h2>
+            <p>In addition to our own cookies, we may also use various third-party cookies to report usage statistics of the Service and deliver advertisements on and through the Service. These third parties may include:</p>
+            <ul>
+                <li>Google Analytics</li>
+                <li>Facebook</li>
+                <li>Payment processors</li>
+                <li>Advertising partners</li>
+            </ul>
+            
+            <h2>Managing Your Cookie Preferences</h2>
+            <p>Most web browsers allow you to manage your cookie preferences. You can:</p>
+            <ul>
+                <li>Delete cookies from your device</li>
+                <li>Block cookies by activating the setting on your browser that allows you to refuse all or some cookies</li>
+                <li>Set your browser to notify you when you receive a cookie</li>
+            </ul>
+            <p>Please note that if you choose to block or delete cookies, you may not be able to access certain areas or features of our website, and some services may not function properly.</p>
+            
+            <h3>How to Manage Cookies in Common Browsers</h3>
+            <ul>
+                <li><strong>Google Chrome:</strong> Settings > Privacy and security > Cookies and other site data</li>
+                <li><strong>Mozilla Firefox:</strong> Options > Privacy & Security > Cookies and Site Data</li>
+                <li><strong>Safari:</strong> Preferences > Privacy > Cookies and website data</li>
+                <li><strong>Microsoft Edge:</strong> Settings > Site permissions > Cookies and site data</li>
+            </ul>
+            
+            <h2>Changes to Our Cookie Policy</h2>
+            <p>We may update our Cookie Policy from time to time to reflect changes in technology, regulation, or our business practices. Any changes will be posted on this page with an updated revision date. Please check back periodically to stay informed about our use of cookies.</p>
+            
+            <h2>Contact Us</h2>
+            <p>If you have any questions about our Cookie Policy or how we use cookies, please contact us at:</p>
+            <p>
+                Farmer to Fridge<br>
+                Email: privacy@farmertofridge.com<br>
+                Phone: (555) 123-4567
+            </p>
+            
+            <div class="mt-10 p-6 bg-gray-50 rounded-lg">
+                <h3 class="text-xl font-semibold mb-4">Your Cookie Choices</h3>
+                <p>You can customize your cookie preferences by selecting which categories of cookies you allow us to use:</p>
+                <div class="mt-4 space-y-3">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="essential-cookies" checked disabled class="h-5 w-5 text-emerald-600 rounded">
+                        <label for="essential-cookies" class="ml-2 text-gray-700">Essential Cookies (Required)</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="performance-cookies" class="h-5 w-5 text-emerald-600 rounded">
+                        <label for="performance-cookies" class="ml-2 text-gray-700">Performance and Analytics Cookies</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="functional-cookies" class="h-5 w-5 text-emerald-600 rounded">
+                        <label for="functional-cookies" class="ml-2 text-gray-700">Functionality Cookies</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="targeting-cookies" class="h-5 w-5 text-emerald-600 rounded">
+                        <label for="targeting-cookies" class="ml-2 text-gray-700">Targeting/Advertising Cookies</label>
+                    </div>
+                </div>
+                <button class="mt-6 px-6 py-2 bg-emerald-600 text-white rounded-md hover:bg-emerald-700 transition-colors duration-200">
+                    Save Preferences
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %} 

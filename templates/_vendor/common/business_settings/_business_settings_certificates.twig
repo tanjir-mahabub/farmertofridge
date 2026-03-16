@@ -1,0 +1,49 @@
+{% include "_includes/components/asset_selector.twig" %}
+
+<form method="post" accept-charset="UTF-8">
+	{{ csrfInput() }}
+    {{ actionInput('entries/save-entry') }}
+    {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+    {{ hiddenInput('entryId', business.id) }}
+
+	<div class="mb-4 flex justify-end sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+		<button type="submit" class="btn-green">Save</button>
+	</div>
+
+	<div class="p-4">
+
+        {% embed '_includes/components/expander.twig' with { expander_title: "Awards" } %}
+            {% block expander_content %}
+            {% include '_includes/components/matrix_input.twig' with {
+                matrix_field: getfield('awards'),
+                matrix_data: business.awards,
+                matrix_field_name: 'fields[awards]',
+                matrix_item_twig: dirname(_self) ~ '_business_award_item.twig',
+                matrix_item_delete_text: "Are you sure you want to delete this award?",
+            } %}
+            {% endblock %}
+        {% endembed %}
+
+        {% set certs = craft.entries().section('certifications').all() %}
+
+        {% embed '_includes/components/expander.twig' with { expander_title: "Certifications" } %}
+            {% block expander_content %}
+            <div x-data="{certs: {{certs|map(c => {
+                id: '' ~ c.id,
+                title: c.title,
+                shortDescription: c.shortDescription,
+            })|json_encode}}}" x-init="console.log(certs)">
+            {% include '_includes/components/matrix_input.twig' with {
+                matrix_field: getfield('certifications'),
+                matrix_data: business.certifications,
+                matrix_field_name: 'fields[certifications]',
+                matrix_item_twig: dirname(_self) ~ '_business_certification_item.twig',
+                matrix_item_delete_text: "Are you sure you want to delete this certification?",
+            } %}
+            </div>
+            {% endblock %}
+        {% endembed %}
+
+    </div>
+
+</form>

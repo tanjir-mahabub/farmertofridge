@@ -1,0 +1,93 @@
+<div class="w-full max-w-4xl">
+    <div class="md:flex w-full">
+    <div class="w-48 max-w-sm shrink-0 mb-4">
+        <span class="field-label">Total Weight</span>
+        <div class="sm:w-32 relative sm:mb-0 ">
+            <div class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center">
+                <span class="text-gray-500 sm:text-sm">kg</span>
+            </div>
+             <input
+            type="number"
+            x-validate.required
+            inputmode="decimal"
+            step="0.01"
+            min="0"
+            class="!py-2 w-full"
+            name="fields[weight]"
+            x-model="weight"
+            />
+        </div>
+        {{fieldError('fields[weight]','Weight required')}}
+    </div>
+
+    <div class="grow mb-2">
+        <span class="field-label">Weight Type</span>
+        {% include '_includes/components/radio_input.twig' with {
+            options: [{label: "Dressed&nbsp;Weight", value: "0"},{label: "Boxed&nbsp;Weight", value: "1"}],
+            fieldname: "'fields[isBoxedWeight]'",
+            radio_layout: "horizontal",
+            wide: true,
+            xmodel: 'isBoxedWeight',
+        } %}     
+    </div>
+    
+    </div>
+
+    <div class="sm:w-32 max-w-sm shrink-0 mb-4">
+        <span class="field-label">Total Price</span>
+        <div class="relative sm:mb-0">
+            <div class="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" required x-mask:dynamic="$money($input)" class="!pl-7 !py-2" placeholder="0.00" x-model.debounce="price"/>
+            <input type="hidden" name="variants[{{product.defaultVariant.id}}][price]" x-model="craft_money_value(price)">
+        </div>
+    </div>
+    <div class="max-w-sm">
+        <span class="field-label">Stock</span>
+        <div class="relative sm:mb-0">
+            <input type="text" x-validate x-validate.required x-mask="9999" class="!py-2" name="variants[{{product.defaultVariant.id}}][stock]" x-model="stock"/>
+        </div>
+        {{fieldError("variants[#{product.defaultVariant.id}][stock]",'Stock required')}}
+    </div>
+    {# {{dump(product.type)}} #}
+    {% if product.type.handle == 'productBox' %}
+     <div class="max-w-sm">
+        <span class="field-label">Number of boxes</span>
+        <div class="relative sm:mb-0">
+           <input 
+                type="number" 
+                name="fields[numberOfBox]" 
+                value="{{ product.numberOfBox ?? '' }}" 
+                placeholder="Enter number of boxes"
+                >
+        </div>
+      {{ fieldError("fields[numberOfBox]", "Boxes required") }}
+
+    </div>
+      <div class="max-w-sm">
+        <span class="field-label">SKU</span>
+        <div class="relative sm:mb-0">
+           <input 
+                type="text" 
+                name="fields[sku]" 
+                value="{{ product.sku ?? '' }}" 
+                placeholder="Enter SKU"
+                >
+        </div>
+      {{ fieldError("fields[sku]", "sku required") }}
+      
+    </div>
+        <div class="flex mt-4 mb-4 space-x-3">
+          <div class="">
+            <span class="field-label">Discount</span>
+            <div class="relative  sm:mb-0 sm:w-32 max-w-sm">
+                <input type="number"  class="!py-2" name="fields[discount]" value="{{product.discount ?? 0}}"/>
+            </div>
+            {{fieldError('fields[discount]')}}
+        </div>
+       
+    </div>
+   <p class="text-sm font-bold">Discount : This amount will appear as the crossed-out price on the product page (original price before discount).</p>
+    {% endif %}
+</div>

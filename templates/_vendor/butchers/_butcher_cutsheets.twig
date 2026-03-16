@@ -1,0 +1,25 @@
+
+{% if cutsheetId is defined %}
+	{# Check if we're requesting a specific cutsheet #}
+	{% if is_int(cutsheetId) %}
+		{# get cutsheet and check it is valid #}
+		{% set cutsheet = craft.entries().section('cutsheets').butcherId(butcher.id).id(cutsheetId).one() ?? false %}
+		{% if cutsheet == false %}
+			{% redirect base_url ~ '/cutsheets' %}
+		{% endif %}
+
+		{% include '_vendor/cutsheets/cutsheet/_cutsheet.twig' with {
+			cutsheet: cutsheet,
+			base_url: base_url ~ '/cutsheets/' ~ cutsheetId,
+		} %}
+	{% elseif cutsheetId == "new" %}
+		{% include '_vendor/cutsheets/cutsheet/_cutsheet_new.twig' with {
+			base_url: base_url ~ '/cutsheets/new',
+		} %}
+	{% endif %}
+{% else %}
+{# display list of butcher cutsheets #}
+  {% include '_vendor/cutsheets/index.twig' with {
+    base_url: base_url ~ '/cutsheets'
+  } %}
+{% endif %}

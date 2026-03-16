@@ -1,0 +1,39 @@
+<div class="max-w-sm">
+{% embed '_includes/components/expander.twig' with { expander_title: "Opening Hours" } %}
+{% block expander_content %}
+
+    {% set openingHours = business.openingHours.one() %}
+    {% set openingHours_blocktype = getfield('openingHours').blockTypes[0].id %}
+    
+    <input type="hidden" name="fields[openingHours]" value="" />
+    <input type="hidden" name="fields[openingHours][sortOrder][]" value="{{openingHours.id ?? 'new1'}}" />
+    <input type="hidden" name="fields[openingHours][blocks][{{openingHours.id ?? 'new1'}}][enabled]" value="1">
+    <input type="hidden" name="fields[openingHours][blocks][{{openingHours.id ?? 'new1'}}][type]" value="{{openingHours_blocktype}}">
+
+    {% set openingHoursFn = "fields[openingHours][blocks][" ~ openingHours.id ?? 'new1' ~ "][fields]" %}
+
+    {% set days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday','publicHolidays'] %}
+    {% set daysname = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Public Holidays'] %}
+
+    {% for day in days %}
+        <div class="mb-4">
+        <input type="hidden" name="{{openingHoursFn}}[{{day}}]" value="" />
+        <p class="text-xs font-semibold mb-2">{{daysname[loop.index0]}}</p>
+        {% for timerange in (openingHours[day]|default([{
+            openingTime: date("9:00 AM"),
+            closingTime: date("5:00 PM"),
+        }])) %}
+        <div class="flex items-center text-sm">
+            {% include '_includes/components/time_input.twig' with {fieldname: openingHoursFn ~ '['~ day ~'][' ~ loop.index0 ~ '][openingTime][time]', time: timerange.openingTime} %}
+            <span class="mx-4">to</span>
+            {% include '_includes/components/time_input.twig' with {fieldname: openingHoursFn ~ '['~ day ~'][' ~ loop.index0 ~ '][closingTime][time]', time: timerange.closingTime} %}
+            <input type="hidden" name="{{openingHoursFn}}[{{day}}][{{loop.index0}}][openingTime][timezone]" value="Australia/Adelaide">
+            <input type="hidden" name="{{openingHoursFn}}[{{day}}][{{loop.index0}}][closingTime][timezone]" value="Australia/Adelaide">
+        </div>
+        {% endfor %}
+        </div>
+    {% endfor %}
+
+{% endblock %}
+{% endembed %}
+</div>

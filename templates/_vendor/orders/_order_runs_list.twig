@@ -1,0 +1,1394 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Management List" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Run List</h1>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+{# {% set leftTableData = [
+    { id: 12345, status: 'Pending Payment', run: 'First Order Run', date: '10/24/2024', farm: 'Nate Farm', orders: '#3456', weight: '10 kgs.' },
+] %} #}
+
+<div class="p-10">
+    <h2 class="my-4 text-4xl font-bold text-start">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}Run List</h2>
+
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div class="text-start"><a class="w-full mx-auto btn-red" href="{{siteUrl('v/orders/my-run')}}">Create Order Run</a></div>
+    </div>
+
+    <div class="table gap-3">
+        <div class="left-table">
+        
+          <div class="flex flex-row items-center my-3">     
+          
+          {# {% block content %}                              #}
+            {# <table class="table"> #}
+            <table class="table sortTable" id="table_runs" style="height: auto;min-height:300px; overflow-y: scroll;table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;width:100%;">
+              <thead class="bg-yellow-400">
+                <tr class="table-rows">
+                  <th scope="col">Farm / Butcher</th>
+                  <th scope="col">Run Name</th>
+                  <th scope="col">Run Status</th> 
+                  <th scope="col">Total Orders</th>
+                  <th scope="col">Weight/Quantity</th>
+                  <th scope="col">Last Send</th>
+                  <th scope="col" style="width: 120px;">Print Packing</th>
+                  <th scope="col" style="width: 100px;">Export Run Data</th>
+                  <th scope="col">Click to View Run</th>
+                  {# <th>
+                    <div class="text-center"><a class="w-full btn-red" href="#" id="sendArchiveButton">Archive Hide</a></div>
+                  </th> #}
+                  <th scope="col">Setting</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% set getOrderRuns = craft.app.craftController.getOrderRunslistall(currentUser.vendorId[0].id)  %}
+                  {% for orderrun in getOrderRuns %}
+
+                    {# {% for row in leftTableData %} #}
+                      <tr class="clickable-row cursor run-row" id="run-row-{{ orderrun.id }}" data-run-id="{{ orderrun.id }}">
+                          <td class="rows-content">
+                            <button type="button" class="toggle-orders-btn p-1 hover:bg-gray-200 rounded" data-run-id="{{ orderrun.id }}" onclick="toggleRunOrders({{ orderrun.id }}); event.stopPropagation();">
+                              <svg id="expand-icon-{{ orderrun.id }}" class="h-5 w-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                              </svg>
+                            </button>
+                            {{ currentUser.vendorId[0].title }}
+                          </td>
+                          <td class="cursor run-name">{{ orderrun.runname }}</td>
+                          <td class="text-blue-700 rows" id="run-status-{{ orderrun.id }}">{{ orderrun.run_status }}</td>
+                          <td class="rows-content">{{ orderrun.totorders }}</td>
+                          <td class="rows-content">{{ orderrun.totqty }}</td>
+                          <td class="rows-content">{{ orderrun.dtsend|date('M d, Y h:i A') }}</td>
+                           <td style="width: 120px;">
+                            <button class="w-full mx-auto btn-green" onclick="exportCSVRunDataPacking({{ vendor.wc_vendor_id ?: vendor.id }},{{ orderrun.id }}, '{{ orderrun.runname|e('js') }}'); event.stopPropagation();">Export Packing</button>
+                          </td>
+                          <td style="width:100px;">
+                            <button class="w-full mx-auto btn-green" onclick="exportCSVRunData({{ vendor.wc_vendor_id ?: vendor.id }},{{ orderrun.id }}, '{{ orderrun.runname|e('js') }}'); event.stopPropagation();">Export Data</button>
+                          </td>
+                          <td>
+                            <div class=""><a class="w-full mx-auto btn-green" onclick="viewrun('{{ orderrun.id }}'); event.stopPropagation();">View Run</a></div>
+                            <div id="processloading{{ orderrun.id }}" class="ploading w-full gap-4 mt-1" style="text-align:right !important;"><span style="font-size:11pt;text-align:right !important;"><img style="display:inline;" width="30" height="30" src="{{ siteUrl('assets/uploads/loading.gif') }}"> Process Loading, please wait...</span></div>
+                          </td>
+                         <td class="relative text-left" onclick="event.stopPropagation();">
+                            <div x-data="{ open:false }" class="relative inline-block text-left">
+                              <button type="button"
+                                      @click="open = !open"
+                                      @keydown.escape.window="open=false"
+                                      class="inline-flex items-center rounded-md border border-gray-300 bg-white px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none">
+                                {{ inlineSvg('ellipsis-vertical','h-5 w-5') }}
+                                <span class="sr-only">Open settings</span>
+                              </button>
+
+                              <div x-cloak x-show="open" @click.away="open=false"
+                                  class="absolute right-0 z-20 mt-2 w-72 origin-top-right rounded-md border border-gray-200 bg-white shadow-lg">
+                                <div class="py-1">
+                                  <button type="button"
+                                          @click="open=false; markRunDelivered({{ orderrun.id }}, '{{ orderrun.runname|e('js') }}')"
+                                          class="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">
+                                    Mark Run as Delivered 
+                                  </button>
+                                   <button type="button"
+                                          @click="open=false; closeRunDonEmail({{ orderrun.id }}, '{{ orderrun.runname|e('js') }}')"
+                                          class="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">
+                                    Close run (DO NOT EMAIL CUSTOMER)
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                      </tr>
+                      {# Expandable Orders Row #}
+                      <tr id="orders-row-{{ orderrun.id }}" class="orders-expansion-row" style="display: none;">
+                        <td colspan="10" class="p-0 bg-gray-50">
+                          <div class="p-4">
+                            <div class="flex items-center justify-between mb-3">
+                              <h3 class="text-lg font-semibold text-gray-800">
+                                Orders in "{{ orderrun.runname }}"
+                                <span id="orders-count-{{ orderrun.id }}" class="text-sm font-normal text-gray-500"></span>
+                              </h3>
+                              <button type="button" class="btn-red text-sm" onclick="unallocateSelectedOrders({{ orderrun.id }})">
+                                {{inlineSvg('arrow-uturn-left','h-4 mr-1')}} Move Selected to Unallocated
+                              </button>
+                            </div>
+                            <div id="orders-loading-{{ orderrun.id }}" class="text-center py-4">
+                              <img src="{{ siteUrl('assets/uploads/loading.gif') }}" width="30" height="30" class="inline">
+                              <span class="text-gray-500 ml-2">Loading orders...</span>
+                            </div>
+                            <div id="orders-container-{{ orderrun.id }}" style="display: none;">
+                              <table class="run-orders-table w-full text-sm" id="run-orders-table-{{ orderrun.id }}">
+                                <thead class="bg-blue-100">
+                                  <tr>
+                                    <th style="width:40px;"><input type="checkbox" onclick="toggleAllRunOrders({{ orderrun.id }}, this)"></th>
+                                    <th style="width:40px;">Edit</th>
+                                    <th>Customer Name</th>
+                                    <th>Order #</th>
+                                    <th>Product</th>
+                                    <th>Order Date</th>
+                                    <th>Qty</th>
+                                    <th>Total</th>
+                                    <th>Address</th>
+                                    <th>City</th>
+                                    <th>State</th>
+                                    <th>Postcode</th>
+                                    <th>Notes</th>
+                                    <th>Status</th>
+                                  </tr>
+                                </thead>
+                                <tbody id="orders-tbody-{{ orderrun.id }}">
+                                </tbody>
+                              </table>
+                            </div>
+                            <div id="orders-empty-{{ orderrun.id }}" style="display: none;" class="text-center py-4 text-gray-500">
+                              No orders found in this run.
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+              </tbody>
+            </table>
+
+            {# {% endblock %} #}
+            
+          </div>
+                            
+          <div class="w-2/4 my-5 text-start"><a class="mx-auto btn-green" href="{{ siteUrl('v/orders') }}">{{inlineSvg('chevron-left','h-6')}}Go Back</a></div>
+            <input type="hidden" id='token' value="{{ craft.app.craftController.makeHash(now|date("Y-m-d h:i:s")) }}">
+        </div>
+    </div>
+</div>
+
+{# Edit Customer Modal #}
+<div id="edit-order-modal" class="edit-order-modal">
+    <div class="edit-order-modal-dialog">
+        <div class="edit-order-modal-content">
+            <span class="close-edit-modal" onclick="closeEditModal()">×</span>
+            <div class="edit-order-modal-body">
+                <div class="edit-order-modal-inner">
+                    <h1 class="text-2xl font-bold flex items-center">
+                        {{inlineSvg('pencil-square','h-9 mr-2 text-blue-700')}}Edit Customer Order
+                    </h1>
+                    <div class="mt-6">
+                        <input type="hidden" id="edit-recid" value="0" />
+                        <input type="hidden" id="edit-runid" value="0" />
+                        <table class="text-left w-full" style="border:0;">
+                            <tbody>
+                                <tr>
+                                    <th class="font-normal py-2 w-1/3">First Name: <span class="text-red-600">*</span></th>
+                                    <td><input type="text" id="edit-fname" class="w-full p-2 border rounded" required /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Last Name: <span class="text-red-600">*</span></th>
+                                    <td><input type="text" id="edit-lname" class="w-full p-2 border rounded" required /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Email: <span class="text-red-600">*</span></th>
+                                    <td><input type="email" id="edit-email" class="w-full p-2 border rounded" required /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Phone Number: <span class="text-red-600">*</span></th>
+                                    <td><input type="text" id="edit-phone" class="w-full p-2 border rounded" /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Street:</th>
+                                    <td><input type="text" id="edit-street" class="w-full p-2 border rounded" /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Suburb:</th>
+                                    <td><input type="text" id="edit-suburb" class="w-full p-2 border rounded" /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Postcode:</th>
+                                    <td><input type="text" id="edit-postcode" class="w-full p-2 border rounded" /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Number of Boxes:</th>
+                                    <td><input type="number" id="edit-box" class="w-full p-2 border rounded" /></td>
+                                </tr>
+                                <tr>
+                                    <th class="font-normal py-2">Customer Notes:</th>
+                                    <td><textarea id="edit-notes" rows="3" class="w-full p-2 border rounded"></textarea></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="flex gap-4 mt-6">
+                        <button type="button" onclick="closeEditModal()" class="flex-1 btn-red py-2">Cancel</button>
+                        <button type="button" onclick="saveCustomerEdit()" class="flex-1 btn-green py-2">Update</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+
+<script>
+function markRunDelivered(runId, runName) {
+  // Build the modal content with a placeholder for Quill
+  Swal.fire({
+    title: 'Mark as Delivered',
+    html: `
+      <div class="text-left">
+        <p class="mb-3 text-sm text-gray-700">
+          Add a message to send to all customers in <b>${_.escape(runName || '')}</b> (optional).
+          Leave blank and choose "Mark only" to skip emails.
+        </p>
+        <div id="quill-wrap" class="border rounded bg-white">
+          <div id="quill-editor" style="height:160px;"></div>
+        </div>
+        <div class="mt-2 text-xs text-gray-500">
+          <span id="char-count">0</span>/2000 characters
+        </div>
+      </div>
+    `,
+    showCancelButton: true,
+    showDenyButton: true,
+    confirmButtonText: 'Send & Mark Delivered',
+    denyButtonText: 'Mark only (no email)',
+    cancelButtonText: 'Cancel',
+    width: 700,
+    didOpen: () => {
+      // Initialize Quill
+      const quill = new Quill('#quill-editor', {
+        theme: 'snow',
+        modules: {
+          toolbar: [
+            [{ header: [1, 2, 3, false] }],
+            ['bold','italic','underline'],
+            [{ list: 'ordered' }, { list: 'bullet' }],
+            ['link','code-block','clean']
+          ]
+        },
+        placeholder: 'Enter your message here...'
+      });
+
+      const LIMIT = 2000;
+      const counter = document.getElementById('char-count');
+
+      quill.on('text-change', () => {
+        const plain = quill.getText().trimEnd();
+        let len = plain.length;
+        if (len > LIMIT) {
+          // hard truncate
+          const delta = quill.getContents();
+          let acc = 0, ops = [];
+          for (const op of delta.ops) {
+            if (acc >= LIMIT) break;
+            if (typeof op.insert === 'string') {
+              const room = LIMIT - acc;
+              if (op.insert.length <= room) {
+                ops.push(op);
+                acc += op.insert.length;
+              } else {
+                ops.push({ ...op, insert: op.insert.slice(0, room) });
+                acc = LIMIT;
+              }
+            } else {
+              ops.push(op);
+            }
+          }
+          quill.setContents({ ops });
+          quill.setSelection(quill.getLength(), 0);
+          len = LIMIT;
+        }
+        counter.textContent = String(len);
+      });
+
+      // Stash on swal for handlers
+      Swal.__quill = quill;
+    },
+    preConfirm: () => {
+      const quill = Swal.__quill;
+      const html = quill ? quill.root.innerHTML : '';
+      const text = quill ? quill.getText().trim() : '';
+      // Allow empty (optional)
+      return { html, text };
+    }
+  }).then((res) => {
+    if (res.isDismissed) return;
+
+    // Mark only (no email)
+    if (res.isDenied) {
+      // existing no-email flow
+      Swal.fire({
+        title: 'Updating…',
+        text: 'Applying delivered status (no emails).',
+        icon: 'info',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        willOpen: () => {
+          Swal.showLoading();
+
+          const data = { runid: runId };
+          data[window.csrfTokenName] = window.csrfTokenValue;
+
+          $.post("{{ siteUrl('v/orders/mark-run-delivered') }}", data)
+            .done((resp) => {
+              const ok = (resp && resp.ok === true) || resp === 'done';
+              if (ok) {
+                updateRunRowAsDelivered(runId);
+                Swal.fire({ title: 'Done', text: 'Run marked as Delivered (no emails).', icon: 'success' });
+              } else {
+                Swal.fire({ title: 'Failed', text: 'Could not update the run.', icon: 'error' });
+              }
+            })
+            .fail(() => Swal.fire({ title: 'Failed', text: 'A network/server error occurred.', icon: 'error' }));
+        }
+      });
+      return;
+    }
+
+    // Send & Mark Delivered (emails everyone in the run)
+    const { html } = res.value || { html: '' };
+    Swal.fire({
+      title: 'Sending…',
+      text: 'Emailing customers and marking run Delivered.',
+      icon: 'info',
+      allowOutsideClick: false,
+      showConfirmButton: false,
+      willOpen: () => {
+        Swal.showLoading();
+
+        const payload = {
+          rid: runId,
+          rs: 'Delivered',
+          msg: html,
+          // Optional extra dates; keep blank or source from your UI if you have pickers:
+          adt: '',
+          bdt: '',
+          ddt: ''
+        };
+        payload[window.csrfTokenName] = window.csrfTokenValue;
+
+        $.post("{{ siteUrl('v/orders/sendmessageorderruns') }}", payload)
+          .done((resp) => {
+            const ok = (resp && resp.ok === true) || resp === 'done';
+            if (ok) {
+              updateRunRowAsDelivered(runId);
+              Swal.fire({
+                title: 'Done',
+                text: 'Messages sent and run marked as Delivered.',
+                icon: 'success'
+              });
+            } else {
+              const err = resp && resp.error ? resp.error : 'Could not complete the operation.';
+              Swal.fire({ title: 'Failed', text: err, icon: 'error' });
+            }
+          })
+          .fail(() => Swal.fire({ title: 'Failed', text: 'A network/server error occurred.', icon: 'error' }));
+      }
+    });
+  });
+}
+
+// Small helper used in both paths
+function updateRunRowAsDelivered(runId) {
+  const cell = document.getElementById(`run-status-${runId}`);
+  if (cell) {
+    cell.textContent = 'Delivered';
+    cell.classList.remove('text-blue-700');
+    cell.classList.add('text-emerald-700','font-semibold');
+  }
+}
+</script>
+
+<script>
+(function initDataTable() {
+  // Wait for window load to ensure all scripts are fully loaded
+  if (document.readyState === 'complete') {
+    setupDataTable();
+  } else {
+    window.addEventListener('load', setupDataTable);
+  }
+
+  function setupDataTable() {
+    if (typeof $ === 'undefined' || !$.fn.dataTable) {
+      return;
+    }
+    const $table = $('#table_runs');
+    if (!$table.length || $.fn.dataTable.isDataTable($table)) {
+      return;
+    }
+    
+    // Remove expansion rows from DOM before initializing DataTables
+    // and store them to re-insert after initialization
+    const expansionRows = $table.find('tr.orders-expansion-row').detach();
+    
+    $table.DataTable({
+      paging: true,
+      pageLength: 10,
+      // Draw callback to re-insert expansion rows after each draw
+      drawCallback: function() {
+        // Re-attach expansion rows after their parent run rows
+        expansionRows.each(function() {
+          const $expansionRow = $(this);
+          const runId = this.id.replace('orders-row-', '');
+          const $runRow = $(`#run-row-${runId}`);
+          if ($runRow.length) {
+            $runRow.after($expansionRow);
+          }
+        });
+      }
+    });
+  }
+})();
+</script>
+<script>
+  function viewrun(id){
+      $("#processloading"+id).show();
+      var token =  $("#token").val();
+      var path =  'sendemail';
+      window.location.href = "{{ siteUrl('v/orders/viewrun') }}?token=" + encodeURIComponent(token) +     
+                                      "&redirect=" + encodeURIComponent(path) +                   
+                                      "&runid=" + encodeURIComponent(id);
+  }
+
+  
+  function exportCSVRunData(vID, runId, runName) {
+    Swal.fire({
+      title: 'Export Confirmation',
+      text: `Are you sure you want to export CSV data for this run, ${runName}?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'Print',
+      denyButtonText: 'Manifest',
+      customClass: {
+        actions: 'btn',
+        confirmButton: 'btn-green',
+        denyButton: 'btn-red',
+        cancelButton: 'btn-dark',
+      },
+      }).then((result) => {
+        if (result.isConfirmed) {
+
+            window.location.href = `{{siteUrl}}v/orders/exportcsv?vid=${vID}&rid=${runId}&filename=${runName}&type=delivery`;
+            Swal.fire('Export Delivery Successfully - Downloading !', '', 'success')
+
+        } else if (result.isDenied) {
+        
+            window.location.href = `{{siteUrl}}v/orders/exportcsv?vid=${vID}&rid=${runId}&filename=${runName}&type=packing`;
+            Swal.fire('Export Packing Successfully - Downloading !', '', 'success')
+
+        }
+    })
+  }
+
+function exportCSVRunDataPacking(vID, runId, runName) {
+
+     Swal.fire({
+      title: 'Export Confirmation',
+      text: `Are you sure you want to export CSV data for this run for Print Packing, ${runName}?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'Print Packing List',
+      denyButtonText: 'Print Packing Sheet',
+      customClass: {
+        actions: 'btn',
+        confirmButton: 'btn-green',
+        denyButton: 'btn-green',
+        cancelButton: 'btn-dark',
+      },
+        }).then((result) => {
+         if (result.isConfirmed) {
+            
+            {# Swal.fire('Export Print Packing Successfully - Downloading!', '', 'success') #}
+
+              Swal.fire({
+                title: 'Are you sure?',
+                type: 'success',
+                title: 'Export Print Packing Successfully',
+                text: "Redirect to Download PDF File",
+                confirmButtonText: 'Ok',
+                showConfirmButton: true,
+                customClass: {
+                    actions: 'btn',
+                    confirmButton: 'btn-green',
+                  }
+              }).then((result) => {
+                if (result.value) {
+
+                  var vID1 = btoa(vID);
+                  var runId1 = btoa(runId);
+                  var runName1 = btoa(runName);
+
+                  window.open(`{{siteUrl}}v/orders/exportcsvpacking?rid=${runId1}&file=${runName1}&vid=${vID1}`, '_blank');
+                }
+              })
+
+          } else if (result.isDenied) {
+        
+            Swal.fire({
+                type: 'success',
+                title: 'Export Printing Packing Sheet',
+                text: "Redirect to Packing List",
+                confirmButtonText: 'Ok',
+                showConfirmButton: true,
+                customClass: {
+                    actions: 'btn',
+                    confirmButton: 'btn-green',
+                  }
+              }).then((result) => {
+                if (result.value) {
+
+                  var vID1 = btoa(vID);
+                  var runId1 = btoa(runId);
+                  var runName1 = btoa(runName);
+
+                   window.open(`{{siteUrl}}v/orders/exportcsvsheet?rid=${runId1}&file=${runName1}&vid=${vID1}`, '_blank');
+                }
+              })
+
+         }
+        }) 
+    
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const rows = document.querySelectorAll('.clickable-row');
+    rows.forEach(row => {
+      row.addEventListener('click', function() {
+        const checkbox = row.querySelector('.checkbox');
+        checkbox.checked = !checkbox.checked;
+      });
+    });
+  });
+  
+
+document.getElementById('sendArchiveButton').addEventListener('click', function(event) {
+    event.preventDefault(); // Prevent the default link behavior
+
+    const checkBoxes = document.querySelectorAll('.checkbox:checked');
+    const orderRunNames = Array.from(document.querySelectorAll('.run-name')).map(el => el.textContent);
+
+    // Check if a checkbox is selected
+    if (checkBoxes.length === 0) {
+        Swal.fire({
+            title: 'No checkbox is selected',
+            text: 'Please select a checkbox before sending the order to archive list.',
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            allowOutsideClick: false
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: 'Are you sure?',
+        html: `This will move the selected run/s to the archive list.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, send it',
+        cancelButtonText: 'No, I changed my mind',
+        allowOutsideClick: false
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Show a loading message while redirecting
+            Swal.fire({
+                title: 'Sending...',
+                text: 'Your run is/are being archived.',
+                icon: 'info',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            // Simulate the redirection delay
+            setTimeout(() => {
+                // Remove selected rows
+                checkBoxes.forEach(cb => {
+                    const row = cb.closest('tr'); // assuming the checkbox is within a table row
+                    row.remove();
+                });
+
+                // Show a confirmation message after redirecting
+                Swal.fire({
+                    title: 'Run/s Sent To Archive List!',
+                    text: `Your run/s has been archived successfully.`,
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    allowOutsideClick: false
+                });
+            }, 2000); // Adjust the timeout as needed
+        }
+    });
+});
+
+
+</script>
+<script>
+  // CSRF (if not already set on the page)
+  if (!window.csrfTokenName) {
+    window.csrfTokenName  = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+    window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+  }
+
+  // HTML escape function (fallback if lodash not available)
+  if (typeof _ === 'undefined' || typeof _.escape !== 'function') {
+    window._ = window._ || {};
+    _.escape = function(str) {
+      if (str == null) return '';
+      var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(str).replace(/[&<>"']/g, function(m) { return map[m]; });
+    };
+  }
+
+  // Track loaded runs to avoid reloading
+  window.loadedRunOrders = window.loadedRunOrders || {};
+
+  // Toggle run orders expand/collapse
+  function toggleRunOrders(runId) {
+    const ordersRow = document.getElementById(`orders-row-${runId}`);
+    const expandIcon = document.getElementById(`expand-icon-${runId}`);
+
+    if (ordersRow.style.display === 'none') {
+      // Expand
+      ordersRow.style.display = 'table-row';
+      expandIcon.classList.add('rotate-180');
+
+      // Load orders if not already loaded
+      if (!window.loadedRunOrders[runId]) {
+        loadRunOrders(runId);
+      }
+    } else {
+      // Collapse
+      ordersRow.style.display = 'none';
+      expandIcon.classList.remove('rotate-180');
+    }
+  }
+
+  // Load orders for a run via AJAX
+  function loadRunOrders(runId) {
+    const loadingEl = document.getElementById(`orders-loading-${runId}`);
+    const containerEl = document.getElementById(`orders-container-${runId}`);
+    const emptyEl = document.getElementById(`orders-empty-${runId}`);
+    const tbodyEl = document.getElementById(`orders-tbody-${runId}`);
+    const countEl = document.getElementById(`orders-count-${runId}`);
+
+    loadingEl.style.display = 'block';
+    containerEl.style.display = 'none';
+    emptyEl.style.display = 'none';
+
+    const formData = { runid: runId };
+    formData[window.csrfTokenName] = window.csrfTokenValue;
+
+    $.ajax({
+      url: "{{ siteUrl('api/run-orders') }}",
+      method: "POST",
+      data: formData,
+      dataType: "json",
+      success: function(response) {
+        loadingEl.style.display = 'none';
+
+        if (response.data && response.data.length > 0) {
+          containerEl.style.display = 'block';
+          countEl.textContent = `(${response.data.length} orders)`;
+
+          let html = '';
+          response.data.forEach(function(order) {
+            const customerName = `${order.billing_first_name || ''} ${order.billing_last_name || ''}`.trim();
+            const address = order.billing_address || order.shipping_address || '';
+            const city = order.billing_city || order.shipping_city || '';
+            const state = order.billing_state_code || order.shipping_state_code || '';
+            const postcode = order.billing_postcode || order.shipping_postcode || '';
+            const notes = order.customer_note || '';
+            const shortNotes = notes.length > 40 ? notes.substring(0, 40) + '...' : notes;
+
+            html += `<tr data-order-id="${order.id}">
+              <td><input type="checkbox" class="run-order-checkbox-${runId}" data-recid="${order.id}"></td>
+              <td>
+                <button type="button" onclick="openEditOrderModal(${order.id}, ${runId})" class="p-1 hover:bg-blue-100 rounded">
+                  <svg class="h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  </svg>
+                </button>
+              </td>
+              <td>${_.escape(customerName)}</td>
+              <td>${_.escape(order.order_number || '')}</td>
+              <td class="max-w-xs truncate" title="${_.escape(order.item_name || '')}">${_.escape((order.item_name || '').substring(0, 50))}${(order.item_name || '').length > 50 ? '...' : ''}</td>
+              <td>${_.escape(order.order_date || '')}</td>
+              <td>${_.escape(order.quantity || '')}</td>
+              <td>$${_.escape(order.order_total_amount || '0')}</td>
+              <td class="max-w-xs truncate" title="${_.escape(address)}">${_.escape(address.substring(0, 30))}${address.length > 30 ? '...' : ''}</td>
+              <td>${_.escape(city)}</td>
+              <td>${_.escape(state)}</td>
+              <td>${_.escape(postcode)}</td>
+              <td class="max-w-xs" title="${_.escape(notes)}">${_.escape(shortNotes)}</td>
+              <td><span class="px-2 py-1 text-xs rounded ${order.order_status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}">${_.escape(order.order_status || '')}</span></td>
+            </tr>`;
+          });
+
+          tbodyEl.innerHTML = html;
+          window.loadedRunOrders[runId] = true;
+        } else {
+          emptyEl.style.display = 'block';
+          window.loadedRunOrders[runId] = true;
+        }
+      },
+      error: function() {
+        loadingEl.style.display = 'none';
+        emptyEl.textContent = 'Error loading orders. Please try again.';
+        emptyEl.style.display = 'block';
+      }
+    });
+  }
+
+  // Toggle all checkboxes for a run
+  function toggleAllRunOrders(runId, checkbox) {
+    const checkboxes = document.querySelectorAll(`.run-order-checkbox-${runId}`);
+    checkboxes.forEach(cb => cb.checked = checkbox.checked);
+  }
+
+  // Unallocate selected orders
+  function unallocateSelectedOrders(runId) {
+    const checkboxes = document.querySelectorAll(`.run-order-checkbox-${runId}:checked`);
+    if (checkboxes.length === 0) {
+      Swal.fire('Warning', 'No orders selected. Please select orders to unallocate.', 'warning');
+      return;
+    }
+
+    const orderIds = [];
+    checkboxes.forEach(cb => orderIds.push({ recid: cb.dataset.recid }));
+
+    Swal.fire({
+      title: 'Unallocate Orders?',
+      text: `Are you sure you want to move ${checkboxes.length} order(s) back to unallocated?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, unallocate',
+      cancelButtonText: 'Cancel'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        const arrStr = encodeURIComponent(JSON.stringify(orderIds));
+        window.location.href = "{{ siteUrl('v/orders/removeorderrun') }}?array=" + arrStr + "&runid=" + encodeURIComponent(runId) + "&returnto=runlist";
+      }
+    });
+  }
+
+  // Open edit modal
+  function openEditOrderModal(orderId, runId) {
+    document.getElementById('edit-recid').value = orderId;
+    document.getElementById('edit-runid').value = runId;
+
+    const formData = { rid: orderId };
+    formData[window.csrfTokenName] = window.csrfTokenValue;
+
+    $.ajax({
+      url: "{{ siteUrl('v/orders/custorder') }}",
+      method: "POST",
+      data: formData,
+      dataType: "json",
+      success: function(data) {
+        document.getElementById('edit-fname').value = data.firstname || '';
+        document.getElementById('edit-lname').value = data.lastname || '';
+        document.getElementById('edit-email').value = data.email || '';
+        document.getElementById('edit-phone').value = data.phone || '';
+        document.getElementById('edit-street').value = data.street || '';
+        document.getElementById('edit-suburb').value = data.suburd || '';
+        document.getElementById('edit-postcode').value = data.postcode || '';
+        document.getElementById('edit-box').value = data.num_box || '';
+        document.getElementById('edit-notes').value = data.note || '';
+
+        document.getElementById('edit-order-modal').classList.add('active');
+      },
+      error: function() {
+        Swal.fire('Error', 'Could not load customer data.', 'error');
+      }
+    });
+  }
+
+  // Close edit modal
+  function closeEditModal() {
+    document.getElementById('edit-order-modal').classList.remove('active');
+  }
+
+  // Save customer edit
+  function saveCustomerEdit() {
+    const recId = document.getElementById('edit-recid').value;
+    const runId = document.getElementById('edit-runid').value;
+
+    const formData = {
+      rid: recId,
+      firstname: document.getElementById('edit-fname').value,
+      lastname: document.getElementById('edit-lname').value,
+      email: document.getElementById('edit-email').value,
+      phone: document.getElementById('edit-phone').value,
+      street: document.getElementById('edit-street').value,
+      suburd: document.getElementById('edit-suburb').value,
+      postcode: document.getElementById('edit-postcode').value,
+      box: document.getElementById('edit-box').value,
+      note: document.getElementById('edit-notes').value
+    };
+    formData[window.csrfTokenName] = window.csrfTokenValue;
+
+    $.ajax({
+      url: "{{ siteUrl('v/orders/updorder') }}",
+      method: "POST",
+      data: formData,
+      dataType: "json",
+      success: function(data) {
+        closeEditModal();
+        Swal.fire({
+          title: 'Updated',
+          text: data.message || 'Customer information updated successfully.',
+          icon: 'success'
+        }).then(() => {
+          // Reload orders for this run
+          window.loadedRunOrders[runId] = false;
+          loadRunOrders(runId);
+        });
+      },
+      error: function() {
+        Swal.fire('Error', 'Could not update customer information.', 'error');
+      }
+    });
+  }
+
+  function closeRunDonEmail(runId, runName) {
+    Swal.fire({
+      title: 'Close this run?',
+      html: `This will <b>archive/close</b> <i>${runName}</i>.<br><br><span class="text-gray-600">No customer emails will be sent.</span>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, close run',
+      cancelButtonText: 'Cancel',
+      allowOutsideClick: false
+    }).then((res) => {
+      if (!res.isConfirmed) return;
+
+      Swal.fire({
+        title: 'Closing…',
+        text: 'Applying changes without sending emails.',
+        icon: 'info',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        willOpen: () => {
+          Swal.showLoading();
+
+          const data = { runid: runId };
+          data[window.csrfTokenName] = window.csrfTokenValue;
+
+          $.ajax({
+            url: "{{ siteUrl('v/orders/archive-run') }}", // see controller+route below
+            method: "POST",
+            data,
+            success: function(resp) {
+              const ok = (resp && resp.ok === true) || resp === 'done';
+              if (!ok) {
+                Swal.fire({ title: 'Failed', text: 'Could not close the run.', icon: 'error' });
+                return;
+              }
+
+              // Update status cell for visual feedback
+              const statusCell = document.getElementById(`run-status-${runId}`);
+              if (statusCell) {
+                statusCell.textContent = 'Closed (Archived)';
+                statusCell.classList.remove('text-blue-700');
+                statusCell.classList.add('text-gray-700', 'italic');
+              }
+
+              // Remove the row (DataTables-aware) and expansion row
+              const rowEl = document.getElementById(`run-row-${runId}`);
+              const expansionRowEl = document.getElementById(`orders-row-${runId}`);
+              
+              // First remove expansion row from DOM (not part of DataTable)
+              if (expansionRowEl) {
+                expansionRowEl.remove();
+              }
+              
+              // Now remove the main row from DataTables
+              if (rowEl && $.fn.dataTable && $.fn.dataTable.isDataTable('#table_runs')) {
+                const dt = $('#table_runs').DataTable();
+                dt.row(rowEl).remove().draw(false);
+              } else if (rowEl) {
+                rowEl.remove();
+              }
+
+              Swal.fire({ title: 'Run closed', text: 'The run was archived successfully.', icon: 'success' }).then(() => {
+                window.location.reload();
+              });
+            },
+            error: function() {
+              Swal.fire({ title: 'Failed', text: 'A network/server error occurred.', icon: 'error' });
+            }
+          });
+        }
+      });
+    });
+  }
+</script>
+<style>
+table {
+  border-collapse: collapse;
+  border: 1px solid rgb(140 140 140 / 50%);
+  font-size: 0.8rem;
+}
+
+caption {
+  caption-side: bottom;
+  padding: 10px;
+  font-weight: bold;
+}
+thead tr th{
+  border: none;
+}
+
+thead,
+tfoot {
+  background-color: rgb(228 240 245);
+}
+
+th {
+  padding: 10px 10px;
+}
+
+td {
+  padding: 4px 10px;
+}
+
+th, 
+td {
+    border: 1px solid rgb(160 160 160 / 50%);
+    text-align: center;
+}
+
+td:last-of-type {
+  text-align: center;
+}
+
+tbody > tr:nth-of-type(even) {
+  background-color: rgb(237 238 242);
+}
+
+tfoot th {
+  text-align: right;
+}
+
+tfoot td {
+  font-weight: bold;
+}
+.ploading{display:none;}
+.cursor {
+    cursor: pointer;
+}
+.dataTables_filter {
+    float: left !important;
+    margin-bottom:5px;
+}
+
+/* Expand icon rotation */
+.rotate-180 {
+    transform: rotate(180deg);
+}
+
+/* Orders expansion row styles */
+.orders-expansion-row td {
+    background-color: #f9fafb !important;
+    border-top: 2px solid #e5e7eb;
+}
+
+.run-orders-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.75rem;
+}
+
+.run-orders-table th,
+.run-orders-table td {
+    padding: 6px 8px;
+    border: 1px solid #e5e7eb;
+    text-align: left;
+}
+
+.run-orders-table thead th {
+    background-color: #dbeafe;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+}
+
+.run-orders-table tbody tr:hover {
+    background-color: #eff6ff;
+}
+
+.run-orders-table .max-w-xs {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Edit Modal Styles */
+.edit-order-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+.edit-order-modal.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.edit-order-modal-dialog {
+    max-width: 550px;
+    width: 100%;
+    margin: 20px;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+}
+
+.edit-order-modal.active .edit-order-modal-dialog {
+    transform: scale(1);
+}
+
+.edit-order-modal-content {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.close-edit-modal {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    font-size: 28px;
+    color: #ef4444;
+    cursor: pointer;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.close-edit-modal:hover {
+    color: #dc2626;
+}
+
+/* Toggle button styling */
+.toggle-orders-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-right: 8px;
+}
+
+.toggle-orders-btn:hover {
+    background-color: #f3f4f6;
+    border-color: #9ca3af;
+}
+
+/* Search highlight */
+.search-highlight {
+    background-color: #fef08a;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.search-results-table {
+    display: none;
+}
+
+.search-results-table.active {
+    display: block;
+}
+
+.original-table.hidden {
+    display: none;
+}
+</style>
+
+<script>
+(function() {
+    const searchInput = document.getElementById('orderRunSearch');
+    const searchBtn = document.getElementById('searchBtn');
+    const clearSearchBtn = document.getElementById('clearSearch');
+    const clearSearchResultsBtn = document.getElementById('clearSearchResults');
+    const searchResultsInfo = document.getElementById('searchResultsInfo');
+    const searchResultsCount = document.getElementById('searchResultsCount');
+    const searchTermDisplay = document.getElementById('searchTermDisplay');
+    const originalTable = document.getElementById('table_runs');
+    let searchResultsContainer = null;
+    let isSearchActive = false;
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        // Create search results container
+        searchResultsContainer = document.createElement('div');
+        searchResultsContainer.id = 'searchResultsContainer';
+        searchResultsContainer.className = 'search-results-table';
+        originalTable.parentNode.insertBefore(searchResultsContainer, originalTable.nextSibling);
+
+        // Event listeners
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+        searchInput.addEventListener('input', function() {
+            clearSearchBtn.classList.toggle('hidden', !this.value);
+        });
+        clearSearchBtn.addEventListener('click', function() {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            clearSearchAndShowOriginal();
+        });
+        clearSearchResultsBtn.addEventListener('click', clearSearchAndShowOriginal);
+    });
+
+    function performSearch() {
+        const searchTerm = searchInput.value.trim();
+        if (searchTerm.length < 2) {
+            Swal.fire('Info', 'Please enter at least 2 characters to search.', 'info');
+            return;
+        }
+
+        // Show loading
+        Swal.fire({
+            title: 'Searching...',
+            text: 'Looking for matches in runs and orders',
+            allowOutsideClick: false,
+            showConfirmButton: false,
+            willOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        const formData = { search: searchTerm };
+        formData[window.csrfTokenName] = window.csrfTokenValue;
+
+        $.ajax({
+            url: "{{ siteUrl('api/search-order-runs') }}",
+            method: "POST",
+            data: formData,
+            dataType: "json",
+            success: function(response) {
+                Swal.close();
+                if (response.success) {
+                    displaySearchResults(response.runs, searchTerm);
+                } else {
+                    Swal.fire('Error', response.error || 'Search failed', 'error');
+                }
+            },
+            error: function() {
+                Swal.close();
+                Swal.fire('Error', 'A network error occurred during search.', 'error');
+            }
+        });
+    }
+
+    function displaySearchResults(runs, searchTerm) {
+        isSearchActive = true;
+
+        // Update info bar
+        searchResultsInfo.classList.remove('hidden');
+        searchResultsCount.textContent = runs.length;
+        searchTermDisplay.textContent = searchTerm;
+
+        // Hide original table, show search results
+        originalTable.style.display = 'none';
+        searchResultsContainer.classList.add('active');
+
+        if (runs.length === 0) {
+            searchResultsContainer.innerHTML = `
+                <div class="text-center py-8 text-gray-500">
+                    <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <p class="mt-2 text-lg">No results found for "${_.escape(searchTerm)}"</p>
+                    <p class="text-sm">Try searching with different keywords</p>
+                </div>
+            `;
+            return;
+        }
+
+        // Build results table
+        let html = `
+            <table class="table w-full" style="border:1px solid #ccc; border-collapse: collapse;">
+                <thead class="bg-yellow-400">
+                    <tr>
+                        <th scope="col">Farm / Butcher</th>
+                        <th scope="col">Run Name</th>
+                        <th scope="col">Run Status</th>
+                        <th scope="col">Total Orders</th>
+                        <th scope="col">Matching Orders</th>
+                        <th scope="col">Weight/Quantity</th>
+                        <th scope="col">Last Send</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        runs.forEach(function(run) {
+            const runNameHighlighted = highlightText(run.runname || '', searchTerm);
+            const lastSend = run.dtsend ? new Date(run.dtsend).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never';
+
+            html += `
+                <tr class="search-result-run-row" data-run-id="${run.id}">
+                    <td class="rows-content">
+                        <button type="button" class="toggle-search-orders-btn p-1 hover:bg-gray-200 rounded" data-run-id="${run.id}">
+                            <svg class="expand-search-icon h-5 w-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        {{ currentUser.vendorId[0].title }}
+                    </td>
+                    <td class="cursor">${runNameHighlighted}</td>
+                    <td class="text-blue-700">${_.escape(run.run_status || '')}</td>
+                    <td>${run.totorders}</td>
+                    <td><span class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-sm">${run.matchingOrdersCount} match${run.matchingOrdersCount !== 1 ? 'es' : ''}</span></td>
+                    <td>${run.totqty || 0}</td>
+                    <td>${lastSend}</td>
+                    <td>
+                        <button class="btn-green text-sm" onclick="viewrun('${run.id}'); event.stopPropagation();">View Run</button>
+                    </td>
+                </tr>
+                <tr class="search-orders-row" data-run-id="${run.id}" style="display: none;">
+                    <td colspan="8" class="p-0 bg-gray-50">
+                        <div class="p-4">
+                            <h4 class="font-semibold mb-2 text-gray-700">Matching Orders in "${_.escape(run.runname)}"</h4>
+                            ${buildMatchingOrdersTable(run.matchingOrders, searchTerm, run.id)}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+
+        html += '</tbody></table>';
+        searchResultsContainer.innerHTML = html;
+
+        // Add toggle event listeners
+        document.querySelectorAll('.toggle-search-orders-btn').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const runId = this.dataset.runId;
+                const ordersRow = document.querySelector(`.search-orders-row[data-run-id="${runId}"]`);
+                const icon = this.querySelector('.expand-search-icon');
+
+                if (ordersRow.style.display === 'none') {
+                    ordersRow.style.display = 'table-row';
+                    icon.classList.add('rotate-180');
+                } else {
+                    ordersRow.style.display = 'none';
+                    icon.classList.remove('rotate-180');
+                }
+            });
+        });
+    }
+
+    function buildMatchingOrdersTable(orders, searchTerm, runId) {
+        if (!orders || orders.length === 0) {
+            return '<p class="text-gray-500 text-sm">No matching orders found in this run.</p>';
+        }
+
+        let html = `
+            <table class="run-orders-table w-full text-sm">
+                <thead class="bg-blue-100">
+                    <tr>
+                        <th>Edit</th>
+                        <th>Customer Name</th>
+                        <th>Order #</th>
+                        <th>Product</th>
+                        <th>Order Date</th>
+                        <th>Qty</th>
+                        <th>Total</th>
+                        <th>Address</th>
+                        <th>City</th>
+                        <th>Postcode</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        orders.forEach(function(order) {
+            const customerName = highlightText(`${order.billing_first_name || ''} ${order.billing_last_name || ''}`.trim(), searchTerm);
+            const orderNumber = highlightText(order.order_number || '', searchTerm);
+            const itemName = highlightText((order.item_name || '').substring(0, 40), searchTerm);
+            const address = highlightText(order.billing_address || order.shipping_address || '', searchTerm);
+            const city = highlightText(order.billing_city || order.shipping_city || '', searchTerm);
+            const postcode = highlightText(order.billing_postcode || order.shipping_postcode || '', searchTerm);
+
+            html += `
+                <tr>
+                    <td>
+                        <button type="button" onclick="openEditOrderModal(${order.id}, ${runId})" class="p-1 hover:bg-blue-100 rounded">
+                            <svg class="h-4 w-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            </svg>
+                        </button>
+                    </td>
+                    <td>${customerName}</td>
+                    <td>${orderNumber}</td>
+                    <td class="max-w-xs truncate" title="${_.escape(order.item_name || '')}">${itemName}${(order.item_name || '').length > 40 ? '...' : ''}</td>
+                    <td>${_.escape(order.order_date || '')}</td>
+                    <td>${_.escape(order.quantity || '')}</td>
+                    <td>$${_.escape(order.order_total_amount || '0')}</td>
+                    <td class="max-w-xs truncate">${address}</td>
+                    <td>${city}</td>
+                    <td>${postcode}</td>
+                    <td><span class="px-2 py-1 text-xs rounded ${order.order_status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}">${_.escape(order.order_status || '')}</span></td>
+                </tr>
+            `;
+        });
+
+        html += '</tbody></table>';
+        return html;
+    }
+
+    function highlightText(text, searchTerm) {
+        if (!text || !searchTerm) return _.escape(text);
+        const escaped = _.escape(text);
+        const regex = new RegExp(`(${escapeRegex(searchTerm)})`, 'gi');
+        return escaped.replace(regex, '<span class="search-highlight">$1</span>');
+    }
+
+    function escapeRegex(string) {
+        return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function clearSearchAndShowOriginal() {
+        isSearchActive = false;
+        searchResultsInfo.classList.add('hidden');
+        searchResultsContainer.classList.remove('active');
+        searchResultsContainer.innerHTML = '';
+        originalTable.style.display = '';
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+    }
+})();
+</script>
+
+{% endblock %}

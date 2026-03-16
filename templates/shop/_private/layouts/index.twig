@@ -1,0 +1,41 @@
+{% extends "_layout.twig" %}
+
+{# Exact /shop route check #}
+{% set isShopRoot = craft.app.request.pathInfo|trim('/') == 'shop' %}
+
+{% block header_content %}
+  {% set flashNotice = craft.app.session.getFlash('notice') %}
+  {% set flashError  = craft.app.session.getFlash('error') %}
+
+  <div>
+    {{ include('shop/_private/layouts/includes/nav-checkout') }}
+  </div>
+
+  <div id="main">
+    {% if flashNotice %}
+      <div class="bg-green-500 text-white">
+        <div class="container mx-auto px-6 py-4">
+          {{ flashNotice }}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if flashError %}
+      <div class="bg-red-500 text-white">
+        <div class="container mx-auto px-6 py-4">
+          {{ flashError }}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block body_content %}
+  {% block hero_section %}{% endblock %}
+
+  <div class="w-full">
+    <div class="{{ isShopRoot ? 'max-w-7xl mx-auto' : '' }}">
+      {% block main %}{% endblock %}
+    </div>
+  </div>
+{% endblock %}

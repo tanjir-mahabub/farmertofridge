@@ -1,0 +1,80 @@
+{% extends "_layouts/cp" %}
+
+{% set title = "Two-Factor Authentication" %}
+{% set selectedSubnavItem = "two-factor" %}
+
+{% block content %}
+<div id="content" class="content-pane">
+    <div class="readable" style="max-width: 800px;">
+        
+        {# Page Header #}
+        <div style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e3e5e8;">
+            <h1 style="font-size: 24px; font-weight: 600; color: #3f4d5a; margin: 0 0 8px 0;">Two-Factor Authentication</h1>
+            <p style="color: #7b8793; margin: 0;">Add an extra layer of security to your account</p>
+        </div>
+
+        <div class="pane">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px;">
+                <div>
+                    <h2 style="font-size: 18px; font-weight: 600; color: #3f4d5a; margin: 0 0 8px 0;">Status</h2>
+                    <p style="color: #7b8793; margin: 0; font-size: 14px;">
+                        {% if twoFactorEnabled %}
+                            Two-Factor Authentication is enabled for your account
+                        {% else %}
+                            Two-Factor Authentication is disabled for your account
+                        {% endif %}
+                    </p>
+                </div>
+                
+                <div style="display: flex; gap: 8px;">
+                    <form method="post" accept-charset="UTF-8" style="display: inline;">
+                        {{ csrfInput() }}
+                        {{ actionInput('twofactor/setup/enable') }}
+                        <button type="submit" 
+                                class="btn{% if twoFactorEnabled %} submit{% endif %}"
+                                style="{% if twoFactorEnabled %}background: #28a745; border-color: #28a745; color: white; cursor: default;{% else %}background: #f8f9fa; border-color: #d1d5db; color: #606d7b;{% endif %} min-width: 100px;"
+                                {% if twoFactorEnabled %}disabled{% endif %}>
+                            Active
+                        </button>
+                    </form>
+                    
+                    <form method="post" accept-charset="UTF-8" style="display: inline;">
+                        {{ csrfInput() }}
+                        {{ actionInput('twofactor/setup/disable') }}
+                        <button type="submit" 
+                                class="btn{% if not twoFactorEnabled %} submit{% endif %}"
+                                style="{% if not twoFactorEnabled %}background: #dc3545; border-color: #dc3545; color: white; cursor: default;{% else %}background: #f8f9fa; border-color: #d1d5db; color: #606d7b;{% endif %} min-width: 100px;"
+                                {% if not twoFactorEnabled %}disabled{% endif %}>
+                            Inactive
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        {# Status indicator #}
+        {% if twoFactorEnabled %}
+            <div class="pane" style="background: #d4edda; border: 1px solid #c3e6cb; margin-top: 24px;">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 16px;">
+                    <span class="status on" style="background: #28a745;"></span>
+                    <div>
+                        <strong style="color: #155724;">Two-Factor Authentication is Enabled</strong>
+                        <p style="color: #155724; margin: 4px 0 0 0; font-size: 13px;">Your account is protected</p>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="pane" style="background: #fff3cd; border: 1px solid #ffeeba; margin-top: 24px;">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 16px;">
+                    <span class="status" style="background: #ffc107;"></span>
+                    <div>
+                        <strong style="color: #856404;">Two-Factor Authentication is Disabled</strong>
+                        <p style="color: #856404; margin: 4px 0 0 0; font-size: 13px;">Click "Active" to enable protection</p>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        
+    </div>
+</div>
+{% endblock %}

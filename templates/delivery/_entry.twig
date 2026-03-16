@@ -1,0 +1,293 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Delivery Information" %}
+
+{% block body_content %}
+
+{# Hero Section #}
+<section class="relative w-full py-32 bg-gradient-to-r from-emerald-700 to-emerald-900 text-white">
+    <div class="absolute inset-0 bg-pattern opacity-10"></div>
+    
+    <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl">
+            <h1 class="text-4xl md:text-5xl font-bold mb-6">Meat Delivery</h1>
+            <p class="text-xl text-emerald-100">Premium quality meat from local farms to your doorstep - convenient, reliable, and eco-friendly.</p>
+        </div>
+    </div>
+</section>
+
+{# How Delivery Works Section #}
+<section class="py-20 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">DELIVERY PROCESS</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">How Our Meat Delivery Works</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">From farm to your fridge in four simple steps, with quality and freshness guaranteed at every stage.</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div class="text-center">
+                <div class="bg-emerald-100 text-emerald-600 w-16 h-16 rounded-full flex items-center justify-center mb-6 text-2xl font-bold mx-auto">1</div>
+                <h3 class="text-xl font-semibold mb-3">Order Selection</h3>
+                <p class="text-gray-600">Choose from our selection of whole animal options, product boxes, or individual meat products.</p>
+            </div>
+            
+            <div class="text-center">
+                <div class="bg-emerald-100 text-emerald-600 w-16 h-16 rounded-full flex items-center justify-center mb-6 text-2xl font-bold mx-auto">2</div>
+                <h3 class="text-xl font-semibold mb-3">Processing & Packaging</h3>
+                <p class="text-gray-600">Your order is prepared with care, properly aged when applicable, and packaged to maintain optimal freshness.</p>
+            </div>
+            
+            <div class="text-center">
+                <div class="bg-emerald-100 text-emerald-600 w-16 h-16 rounded-full flex items-center justify-center mb-6 text-2xl font-bold mx-auto">3</div>
+                <h3 class="text-xl font-semibold mb-3">Cold Chain Logistics</h3>
+                <p class="text-gray-600">We maintain strict temperature control throughout the entire delivery process to ensure meat quality and safety.</p>
+            </div>
+            
+            <div class="text-center">
+                <div class="bg-emerald-100 text-emerald-600 w-16 h-16 rounded-full flex items-center justify-center mb-6 text-2xl font-bold mx-auto">4</div>
+                <h3 class="text-xl font-semibold mb-3">Doorstep Delivery</h3>
+                <p class="text-gray-600">Your premium meat arrives at your door in eco-friendly, insulated packaging that maintains proper temperature.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Delivery Areas Section #}
+<section class="py-20 bg-gray-50 w-full">
+    <div class="container mx-auto px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+            <div>
+                <span class="text-emerald-600 font-medium">DELIVERY AREAS</span>
+                <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Where We Deliver</h2>
+                <p class="text-gray-700 mb-6">We currently deliver premium quality meat to select areas. Our delivery network is constantly expanding as we build relationships with more local farmers and meat producers.</p>
+                
+                <div class="space-y-4 mb-8">
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Major Metropolitan Areas</h3>
+                            <p class="text-gray-600">We deliver to most major cities and their surrounding suburbs.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Rural Communities</h3>
+                            <p class="text-gray-600">We're proud to serve many rural areas where our partner farms are located.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Expanding Network</h3>
+                            <p class="text-gray-600">Our delivery zones are constantly growing - check back often if we don't yet serve your area.</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-gray-700 mb-4">To check if we deliver to your location, enter your zip code during checkout.</p>
+                
+                <a href="{{ url('shop') }}" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
+                    Shop Now
+                </a>
+            </div>
+            
+            <div>
+                <img src="/assets/images/delivery-map.jpg" alt="Delivery areas map" class="rounded-xl shadow-lg w-full h-auto">
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Delivery Policies Section #}
+<section class="py-20 bg-white w-full">
+    <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+            <span class="text-emerald-600 font-medium">POLICIES</span>
+            <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Delivery Policies</h2>
+            <p class="text-gray-600 max-w-3xl mx-auto">Our commitment to quality extends to every aspect of our delivery service.</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">Delivery Schedule</h3>
+                <p class="text-gray-600 mb-4">We deliver Tuesday through Saturday, with specific delivery days depending on your location. You'll be able to select from available delivery slots during checkout.</p>
+                <p class="text-gray-600">For whole animal orders, delivery times are scheduled individually to ensure optimal freshness.</p>
+            </div>
+            
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">Pricing & Payment</h3>
+                <p class="text-gray-600 mb-4">Standard delivery is free for orders over $100. For orders under $100, a $15 delivery fee applies.</p>
+                <p class="text-gray-600">Rush delivery and specific time window deliveries may incur additional fees.</p>
+            </div>
+            
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">Order Minimums</h3>
+                <p class="text-gray-600 mb-4">While there is no minimum order requirement, we encourage combining items to reach the $100 free shipping threshold.</p>
+                <p class="text-gray-600">Product boxes and whole animal options always qualify for free delivery, regardless of order total.</p>
+            </div>
+            
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">Quality Guarantee</h3>
+                <p class="text-gray-600 mb-4">We stand behind the quality of our meat. If you're not satisfied with your order for any reason, please contact us within 48 hours of delivery.</p>
+                <p class="text-gray-600">Our team will work with you to make it right through replacement, credit, or refund.</p>
+            </div>
+            
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">Rescheduling & Cancellations</h3>
+                <p class="text-gray-600 mb-4">Need to adjust your delivery date? You can reschedule up to 24 hours before your scheduled delivery through your account dashboard.</p>
+                <p class="text-gray-600">Cancellations require 48 hours notice. Late cancellations may be subject to a restocking fee.</p>
+            </div>
+            
+            <div class="bg-gray-50 p-8 rounded-xl">
+                <div class="text-emerald-600 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold mb-3">FAQs</h3>
+                <p class="text-gray-600 mb-6">Have more questions about our delivery service? Check out our frequently asked questions:</p>
+                <ul class="space-y-2 text-gray-600">
+                    <li class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-500 mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <a href="#" class="hover:text-emerald-600">What if I'm not home during delivery?</a>
+                    </li>
+                    <li class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-500 mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <a href="#" class="hover:text-emerald-600">How is the meat kept cold during delivery?</a>
+                    </li>
+                    <li class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-500 mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <a href="#" class="hover:text-emerald-600">Can I request a specific delivery time?</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Sustainable Packaging Section #}
+<section class="py-20 bg-emerald-50 w-full">
+    <div class="container mx-auto px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+            <div>
+                <span class="text-emerald-600 font-medium">ECO-FRIENDLY</span>
+                <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">Sustainable Packaging</h2>
+                <p class="text-gray-700 mb-6">We're committed to reducing environmental impact while ensuring your meat arrives in perfect condition. Our packaging solutions are designed with both quality and sustainability in mind.</p>
+                
+                <div class="space-y-4">
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Recyclable Materials</h3>
+                            <p class="text-gray-600">Our boxes and paper products are made from recycled materials and are fully recyclable.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Compostable Insulation</h3>
+                            <p class="text-gray-600">Our plant-based insulation keeps your meat at the ideal temperature and can be composted after use.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Reusable Ice Packs</h3>
+                            <p class="text-gray-600">Our non-toxic ice packs can be reused for picnics, lunch boxes, or returned to us for reuse in future deliveries.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <div>
+                            <h3 class="font-semibold text-lg">Minimal Packaging</h3>
+                            <p class="text-gray-600">We constantly evaluate our packaging to eliminate unnecessary materials while maintaining food safety standards.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div>
+                <img src="/assets/images/sustainable-packaging.jpg" alt="Sustainable packaging" class="rounded-xl shadow-lg w-full h-auto">
+            </div>
+        </div>
+    </div>
+</section>
+
+{# CTA Section #}
+<section class="py-16 bg-emerald-700 text-white w-full">
+    <div class="container mx-auto px-6 text-center">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6">Ready to Experience Premium Meat Delivery?</h2>
+        <p class="text-xl text-emerald-100 mb-10 max-w-3xl mx-auto">Order now and discover the convenience of having quality meat from local farmers delivered directly to your door.</p>
+        
+        <div class="flex flex-wrap justify-center gap-4">
+            <a href="{{ url('shop') }}" class="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200 transform hover:scale-105">
+                Shop Now
+            </a>
+            <a href="/contact" class="border-2 border-white text-white hover:bg-white hover:text-emerald-800 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200 transform hover:scale-105">
+                Contact Us
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block styles %}
+<style>
+.bg-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.2'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+</style>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Monthly Sales Summary" %}
+
+{% block dashboard_header %}
+  <div class="flex flex-row justify-between items-center pr-4 shadow-sm grow lg:px-6 lg:py-3 bg-green-950">
+    <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+      class="p-2 leading-none text-white bg-green-800 rounded-lg lg:hidden">
+      {{ inlineSvg('bars-3','h-6') }}
+    </button>
+    <div class="flex flex-col gap-1">
+      <h1 class="font-semibold text-white lg:text-2xl">Monthly Sales Summary</h1>
+      <p class="text-xs text-green-100/80 lg:text-sm">Line-item report by farm for {{ monthName }} {{ year }}.</p>
+    </div>
+  </div>
+{% endblock %}
+
+{% block dashboard_content %}
+  {% set _table_headers = _table_headers ?? [] %}
+  {% set _table_rows    = _table_rows ?? [] %}
+  {% set sortBy         = sortBy  ?? 'asc' %}
+  {% set orderBy        = orderBy ?? 'date' %}
+  {% set farmId         = farmId is defined ? farmId : craft.app.request.getParam('farmId') %}
+  {% if farms is not defined or farms|length == 0 %}
+    {% set farms = craft.entries()
+      .section('businesses')
+      .type('farm')
+      .status(null)
+      .vendorId(vendor.id ?? -1)
+      .orderBy('title ASC')
+      .all() %}
+  {% endif %}
+  {% set grandTotals    = grandTotals ?? { sales: 0, shipping: 0, creditFee: 0, gatewayFee: 0, refunded: 0, paid: 0, commission: 0, due: 0, netDue: 0 } %}
+
+  {% set baseParams = {
+    vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''),
+    farmId: farmId ?? null,
+    month: month ?? now|date('n'),
+    year: year ?? now|date('Y'),
+    status: statuses ?? []
+  } %}
+
+  <div class="w-full min-h-screen bg-slate-50">
+    <div class="px-4 py-6 space-y-6 w-full lg:px-8 lg:py-8">
+
+      {# Filters #}
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap gap-3 items-center">
+          {# Month select #}
+          <label class="text-sm font-medium text-gray-700">Month</label>
+          <select id="monthSelect" class="px-3 py-2 rounded-md border">
+            {% for m in 1..12 %}
+              <option value="{{ m }}" {{ month == m ? 'selected' : '' }}>
+                {{ ('2024-' ~ '%02d'|format(m) ~ '-01')|date('F') }}
+              </option>
+            {% endfor %}
+          </select>
+
+          {# Year select #}
+          <label class="text-sm font-medium text-gray-700">Year</label>
+          <input id="yearSelect" type="number" class="px-3 py-2 w-24 rounded-md border" min="2000" max="2100" value="{{ year }}">
+
+          {# Farm filter #}
+          <label class="text-sm font-medium text-gray-700">Farm</label>
+          <select id="farmSelect" class="px-3 py-2 rounded-md border">
+            <option value="">All farms</option>
+            {% for f in farms %}
+              <option value="{{ f.id }}" {{ farmId and farmId == f.id ? 'selected' : '' }}>{{ f.title }}</option>
+            {% endfor %}
+          </select>
+               <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-medium text-gray-700">Status</span>
+          <div id="statusSelect" class="flex flex-wrap gap-2">
+            {% for s in statusOptions ?? [] %}
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 text-sm bg-white border rounded-md">
+                <input type="checkbox" class="status-checkbox" value="{{ s }}" {{ (statuses ?? []) and (s in statuses) ? 'checked' : '' }}>
+                <span>{{ s }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+
+          <button type="button" class="px-4 py-2 text-white bg-green-700 rounded-md hover:bg-green-800" onclick="applyFilters()">
+            Apply
+          </button>
+        </div>
+   
+        {# Export buttons #}
+        <div class="flex gap-2 items-center">
+          <a href="{{ siteUrl('v/monthly-sales', baseParams|merge({ export: 'xlsx' })) }}"
+             class="px-3 py-2 text-sm text-white bg-green-700 rounded-md hover:bg-green-800">
+            Export Excel
+          </a>
+          <a href="{{ siteUrl('v/monthly-sales', baseParams|merge({ export: 'csv' })) }}"
+             class="px-3 py-2 text-sm text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300">
+            Export CSV
+          </a>
+        </div>
+      </div>
+
+      {# Summary cards #}
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-7">
+        <div class="p-4 text-white rounded-xl shadow bg-green-700">
+          <p class="text-sm opacity-70">Total Sales</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.sales|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-600">
+          <p class="text-sm opacity-70">Total Shipping</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.shipping|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-500">
+          <p class="text-sm opacity-70">Total Credit Fee</p>
+          <p class="mt-1 text-2xl font-bold">${{ (grandTotals.creditFee ?? grandTotals.gatewayFee)|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-500">
+          <p class="text-sm opacity-70">Total Refunded</p>
+          <p class="mt-1 text-2xl font-bold">${{ (grandTotals.refunded ?? 0)|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-600">
+          <p class="text-sm opacity-70">Total Paid</p>
+          <p class="mt-1 text-2xl font-bold">${{ (grandTotals.paid ?? 0)|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-600">
+          <p class="text-sm opacity-70">Total Commission</p>
+          <p class="mt-1 text-2xl font-bold">${{ grandTotals.commission|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="p-4 text-white rounded-xl shadow bg-green-800">
+          <p class="text-sm opacity-70">Due To Farmer</p>
+          <p class="mt-1 text-2xl font-bold">${{ (grandTotals.due ?? grandTotals.netDue)|number_format(2, '.', ',') }}</p>
+        </div>
+      </div>
+
+      {# Data table #}
+      <div class="overflow-hidden w-full bg-white rounded-xl border shadow-sm border-slate-100">
+        <div class="flex justify-between items-center px-4 py-3 border-b border-slate-100">
+          <h2 class="text-lg font-semibold text-gray-800">Items - {{ monthName }} {{ year }}</h2>
+          <p class="text-sm text-gray-500">{{ _table_rows|length }} rows</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          {% if _table_rows|length %}
+            <table class="min-w-full text-sm font-light text-left table-auto">
+              <thead class="bg-gray-300 border-b">
+                <tr>
+                  {% for _header in _table_headers %}
+                    <th scope="col" class="{{ _header.width ?? '' }} px-3 py-4 leading-none uppercase select-none">
+                      {{ _header.label }}
+                    </th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in _table_rows %}
+                  {% if row.isGroupHeader is defined and row.isGroupHeader %}
+                    <tr class="bg-green-50">
+                      <td colspan="{{ _table_headers|length }}" class="px-4 py-3 font-bold text-green-900">
+                        {{ row.orderNumber }}
+                      </td>
+                    </tr>
+                  {% elseif row.isSubtotal is defined and row.isSubtotal %}
+                    <tr class="font-bold bg-gray-100 border-t-2 border-b-2 border-gray-300">
+                      {% for header in _table_headers %}
+                        <td class="px-4 py-2">{{ row[header.handle] }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% else %}
+                    <tr class="border-b hover:bg-gray-50">
+                      {% for header in _table_headers %}
+                        <td class="px-4 py-2">{{ row[header.handle] }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <div class="px-6 py-8 text-center text-gray-500">
+              <p class="text-lg">No orders found for {{ monthName }} {{ year }}.</p>
+              <p class="mt-1 text-sm">Try selecting a different month or farm.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function applyFilters() {
+      var m = document.getElementById('monthSelect').value;
+      var y = document.getElementById('yearSelect').value;
+      var f = document.getElementById('farmSelect').value;
+      var statusChecks = document.querySelectorAll('.status-checkbox:checked');
+      var params = new URLSearchParams();
+      params.set('vendorId', '{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}');
+      params.set('month', m);
+      params.set('year', y);
+      if (f) { params.set('farmId', f); }
+      statusChecks.forEach(function(cb) { params.append('status[]', cb.value); });
+      window.location.href = '{{ siteUrl("v/monthly-sales") }}' + '?' + params.toString();
+    }
+  </script>
+{% endblock %}

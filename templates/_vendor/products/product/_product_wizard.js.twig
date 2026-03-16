@@ -1,0 +1,437 @@
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('pdwz', () => ({ 
+	
+        title: {{product.title|json_encode|raw}},
+        owner: {{product.productOwner.value|json_encode|raw}},
+     	published: {{product.availableForPurchase ? 'true' : 'false'}},
+		published_target: {{product.availableForPurchase ? 'true' : 'false'}},
+        price: {{product.defaultVariant.price}}, 
+        butcherId: {{(product.butcherId.one().id ?? null)|string|json_encode|raw}},
+		farmerId: {{product.farmId.status(null).one().id}},
+		slug: {{ product.slug | json_encode | raw }},
+        shippingMethod: [],
+        animal: null,
+        type: null,
+        values: [],
+        saving: false,
+		can_save: false,
+        saving_result: '',
+        saving_class: 'hidden',
+        totalPrice: 0,
+		butchers_loading: false,
+
+        butchers: {% if (owner.type.handle == 'butcher') %} [{id: {{product.butcherId.one().id|string|json_encode|raw}}, connected: true}] {% else %} [] {% endif %},
+  
+        shippingMethods: {{shippingMethods|json_encode|raw}},
+		dressedWeight: {{product.dressedWeight|default(0)}},
+		isBoxedWeight: "{{product.isBoxedWeight ? '1' : '0'}}",
+		orderWindow: '{{ product.orderwindow ?? "" }}',
+	
+			{% if product.orderWindowStart %}
+				orderWindowStart: "{{ product.orderWindowStart|date('j M Y, g:i A') }}",  {# e.g. "16 Sep 2024, 9:30 AM" #}
+			{% endif %}
+			{% if product.orderWindowEnd %}
+				orderWindowEnd: "{{ product.orderWindowEnd|date('j M Y, g:i A') }}",      {# e.g. "16 Sep 2024, 5:30 PM" #}
+			{% endif %}
+			{% if product.deliveryWindow == 'deliverywindow' %}
+			{% if product.deliveryWindowStart %}
+				deliverywindowtimestart: "{{ product.deliveryWindowStart|date('j M Y, g:i A') }}",  {# e.g. "12:00 PM" #}
+			{% endif %}
+			{% if product.deliveryWindowEnd %}
+				deliverywindowtimeend: "{{ product.deliveryWindowEnd|date('j M Y, g:i A') }}",      {# e.g. "12:00 AM" #}
+			{% endif %}
+			{% else %}
+			deliveryLeadTime: {{ product.deliveryLeadTimeValue ?? 'null' }},
+			deliveryLeadTimeUnit: {{ product.deliveryLeadTimeUnit.label|json_encode|raw }},
+			{% endif %}
+		insideProductBox: {{product.insideProductBox|json_encode|raw}},
+		deliveryInformation: {{product.deliveryInformation|json_encode|raw}},
+		attributes: [],
+		weight: {{product.weight ?? 0}},
+		stock: {{product.defaultVariant.stock ?? 0}},
+		availableAsAddonProduct: {{(product.availableAsAddonProduct.value ?? null)|string|json_encode|raw}},
+		cutsheetbutcherId: '',
+		getButcher() {
+			if (this.butcherId != '') {
+				return (this.butchers || []).find((b) => String(b.id) === String(this.butcherId)) || null;
+			} 
+			return null;
+		},
+		
+	field_error(_fieldname, _error_msg) {
+		console.log(`${_fieldname}: ${_error_msg}`);
+
+		// per-field inline error (existing behavior)
+		const $el = $(document.getElementById(`error-msg-${_fieldname}`));
+		if ($el.length) {
+			$el.html(_error_msg);
+			$el.removeAttr('hidden');
+		}
+
+		// NEW: also show in the summary under Product Summary
+		this.append_summary_error(_fieldname, _error_msg);
+		},
+
+		append_summary_error(field, msg) {
+		const $summary = $('#product-summary-errors');
+		if (!$summary.length) return;
+
+		// avoid duplicates within a single submit
+		const key = `${field}::${msg}`;
+		const seen = $summary.data('seen') || {};
+		if (seen[key]) return;
+
+		const safeField = this.escapeHtml(field);
+		const safeMsg = this.escapeHtml(msg);
+
+		$summary.append(
+			`<div class="text-red-600">• <strong>${safeField}</strong>: ${safeMsg}</div>`
+		);
+		$summary.data('seen', { ...seen, [key]: true });
+		$summary.removeClass('hidden');
+		},
+
+		clear_summary_errors() {
+		const $summary = $('#product-summary-errors');
+		if ($summary.length) {
+			$summary.empty().addClass('hidden').removeData('seen');
+		}
+		},
+		escapeHtml(s) {
+			return String(s ?? '').replace(/[&<>"'`=\/]/g, (c) => ({
+				'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#x60;','=':'&#x3D;','/':'&#x2F;'
+			}[c]));
+			},
+			errorsToHtml(errorsObj) {
+			if (!errorsObj || typeof errorsObj !== 'object') return '';
+			let html = '<ul style="text-align:left;margin:8px 0 0;padding-left:18px;">';
+			for (const [field, msgs] of Object.entries(errorsObj)) {
+				const line = Array.isArray(msgs) ? msgs.join(', ') : String(msgs ?? '');
+				html += `<li><strong>${this.escapeHtml(field)}</strong>: ${this.escapeHtml(line)}</li>`;
+			}
+			html += '</ul>';
+			return html;
+			},
+			swalError(title, message, errors=null) {
+			const titleText = this.escapeHtml(title || 'Error');
+			const html = `<div>${this.escapeHtml(message || 'Something went wrong.')}</div>${this.errorsToHtml(errors)}`;
+
+			if (window.Swal && typeof window.Swal.fire === 'function') {
+				// SweetAlert2
+				Swal.fire({
+				icon: 'error',
+				title: titleText,
+				html,
+				confirmButtonText: 'OK'
+				});
+			} else if (window.swal) {
+				// SweetAlert v1 (no HTML body – keep it simple)
+				swal(titleText, message || 'Something went wrong.', 'error');
+			} else {
+				// Last resort
+				alert(`${title || 'Error'}: ${message || 'Something went wrong.'}`);
+			}
+			},
+		opencutsheet() {
+			if (this.cutsheetbutcherId != this.butcherId) {
+				this.cutsheetbutcherId = this.butcherId;
+				$("#cutsheetsummary").html('');
+				this.$dispatch('updatecutsheet');
+				console.log("update cutsheet");
+			}
+			open_modal('cutsheet_modal');
+		},
+		deleteproduct() {
+			if (this.published) { return false; }
+			let _mdl = open_modal('delete_product_modal');
+			_mdl.confirm_callback = () => { 
+				document.getElementById('delete_product').submit();
+				close_modal('delete_product_modal');
+			};
+		},
+		
+		normalizeProductBoxCuts(rootEl) {
+    // 1. collect all original inputs for productBoxCuts
+    const originalInputs = rootEl.querySelectorAll(
+        'input[name^="fields[productBoxCuts]"], textarea[name^="fields[productBoxCuts]"], select[name^="fields[productBoxCuts]"]'
+    );
+    if (!originalInputs.length) return;
+
+    // 2. build canonical structure
+    const blockOrder = []; // same as sortOrder
+    const blocks = {};     // { new1: { 'type': ['14'], 'enabled': ['1'], 'fields][cutType][]': ['64919'], ... } }
+
+    originalInputs.forEach((el) => {
+        const name = el.name;
+        const val = el.value ?? '';
+
+        // sortOrder rows
+        // fields[productBoxCuts][sortOrder][]
+        if (/\[productBoxCuts\]\[sortOrder\]\[\]$/.test(name)) {
+            if (!blockOrder.includes(val)) {
+                blockOrder.push(val);
+            }
+            return;
+        }
+
+        // block rows
+        // fields[productBoxCuts][blocks][new1][...rest...]
+        const m = name.match(/\[productBoxCuts\]\[blocks\]\[([^\]]+)\]\[(.+)\]$/);
+        if (m) {
+            const blockId  = m[1]; // e.g. new1
+            const restPath = m[2]; // e.g. type / enabled / fields][cutType][] ...
+
+            if (!blocks[blockId]) {
+                blocks[blockId] = {};
+            }
+            if (!blocks[blockId][restPath]) {
+                blocks[blockId][restPath] = [];
+            }
+            blocks[blockId][restPath].push(val);
+        }
+    });
+
+    // 3. drop all originals so we don't duplicate
+    originalInputs.forEach((el) => el.remove());
+
+    // 4. rebuild ONE clean canonical set of hidden inputs
+    // We'll append them into <div data-productboxcuts-normalized="1"> at the end of the form.
+    const holder = document.createElement('div');
+    holder.setAttribute('data-productboxcuts-normalized', '1');
+
+    // We DO NOT create a dummy <input name="fields[productBoxCuts]"> because Craft doesn't need that.
+    // We just recreate all descendants under that namespace once.
+
+    // sortOrder[]
+    blockOrder.forEach((blockId) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'fields[productBoxCuts][sortOrder][]';
+        inp.value = blockId;
+        holder.appendChild(inp);
+    });
+
+    // blocks[newX]...
+    blockOrder.forEach((blockId) => {
+        const rows = blocks[blockId] || {};
+        Object.entries(rows).forEach(([restPath, values]) => {
+            values.forEach((v) => {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = `fields[productBoxCuts][blocks][${blockId}][${restPath}]`;
+                inp.value = v;
+                holder.appendChild(inp);
+            });
+        });
+    });
+
+    // 5. append canonical version back to the form
+    rootEl.appendChild(holder);
+},
+
+
+	publishproduct() {
+    let _mdl = open_modal('publish_product_modal');
+    _mdl.confirm_callback = () => { 
+        this.published_target = this.published_target ? 0 : 1;
+        
+        // Save and then redirect
+        setTimeout(() => { 
+            alp_call('#pdwzform','_save');
+            
+            // Wait a moment for save to complete, then redirect
+            setTimeout(() => {
+                close_modal('publish_product_modal');
+                
+                // Redirect after modal is closed
+                const ownerId = this.farmerId;
+				console.log(ownerId)
+                if (ownerId) {
+                    window.location.href = `/v/farms/${ownerId}/products`;
+                }
+            }, 300);
+        }, 100);
+    };
+},
+		saveproduct() {
+			if (this.published) {
+				if ((this.getButcher() ?? {connected:false}).connected == false) {
+					let _mdl = open_modal('invalid_butcher_product_modal');
+					_mdl.confirm_callback = () => { 
+						this.published_target = 0;
+						this.$nextTick(() => {this._save();});
+						close_modal('invalid_butcher_product_modal');
+					};
+				}
+				else {
+					this._save();
+				}
+			} else {
+				this._save();
+			}
+		},
+        _save() {
+			{# if (!this.$validate.isComplete(this.$root)) {
+				this.saving_result = "Errors found, unable to save.";
+            	this.saving_class = "alert-red font-semibold";
+				return false;
+			} #}
+
+			{% if product.type.handle == 'productBox' %}
+			{
+				const packingItems = this.$root.querySelectorAll('#fields\\[cutsheetPacking\\] .list_option');
+				if (packingItems.length === 0) {
+					this.swalError('Validation Error', 'Please add at least one packing option before saving.');
+					return false;
+				}
+			}
+			{% endif %}
+
+            this.saving = true;
+            this.saving_result = "Saving...";
+            this.saving_class = "alert-dark";
+		    this.normalizeProductBoxCuts(this.$root);
+	
+			// --- 3. Now actually gather the FormData after we’ve fixed DOM ---
+			let _formdata = new FormData(this.$root);
+			_formdata.append('slug', this.slug); 
+		
+			    console.log("=== productBoxCuts Fields ===");
+			_formdata.forEach((value, key) => {
+				if (key.includes('productBoxCuts')) {
+					console.log(key, ':', value);
+				}
+			});
+			console.log("=============================");
+            console.log(_formdata);
+			const debugData = {};
+			_formdata.forEach((value, key) => {
+			debugData[key] = value instanceof File ? `FILE: ${value.name}` : value;
+			});
+			console.log("Form Data Contents:", debugData);
+            axios.post('{{siteUrl("actions/commerce/products/save-product")}}', _formdata, {
+                headers: {
+                'Accept': 'application/json'
+                }
+            })
+            .then((response) => {
+                let data = response.data;
+                console.log(data);
+                this.saving_result = data.message;
+                this.saving_class = "alert-green";
+				this.published = this.published_target;
+			 const ownerId = this.farmerId;
+				console.log(ownerId)
+                if (ownerId) {
+                    window.location.href = `/v/farms/${ownerId}/products`;
+                }
+            })
+        .catch((error) => {
+				
+					const response = error.response;
+
+					this.published_target = this.published;
+
+					if (response && (response.status == 400 || response.status == "400")) {
+						const data = response.data || {};
+						console.log(data.message);
+						this.saving_result = data.message;
+						this.saving_class = "alert-red font-semibold";
+
+						if (data.errors) {
+						for (const [field, errs] of Object.entries(data.errors)) {
+							this.field_error(field, Array.isArray(errs) ? errs.join(', ') : String(errs ?? ''));
+						}
+						}
+						console.log(data);
+						// NEW: SweetAlert with the message + error list
+						this.swalError("Couldn't save product", data.message, data.errors);
+					} else {
+						// Network/other error
+						const msg = response?.data?.message || error.message || 'Unexpected error.';
+						console.log(response || error);
+						this.swalError('Request failed', msg);
+					}
+					})
+            .finally(() => {
+                this.saving = false;
+				
+            }); 
+        },
+		init() {
+	
+			
+			{% if (craft.app.request.getQueryParam('new') is not same as null) %}
+				history.replaceState(null, "", location.href.split("?")[0]);
+				setTimeout(() => { this._save(); }, 500);
+			{% endif %}
+
+			window.pdwz = this;
+		}
+    }));
+    Alpine.data('portioncontrol', () => ({
+		
+	}));
+Alpine.data('portionrate', (_option, _surcharge, _enabled, _parent) => ({
+  // props from row
+  portion: _option,
+  surcharge: _surcharge,   // masked currency string like "1,234.00"
+  enabled: _enabled,
+
+  // keep a live reference to the parent pdwz data
+  parent: _parent,
+
+  // computed “proxies” that always read the latest parent values
+  get butchers()      { return this.parent?.butchers || []; },
+  get butcherId()     { return this.parent?.butcherId || null; },
+  get totalPrice()    { return Number(this.parent?.totalPrice || 0); },
+  get dressedWeight() { return Number(this.parent?.dressedWeight || 0); },
+
+  // local computed
+  basePrice: 0,
+  butcherRate: 0,
+  butcherFee: 0,
+  finalPrice: 0,
+  disabled: false,
+
+  update_prices() {
+    // find selected butcher from parent
+    const _butcher = (this.butchers || []).find((b) => String(b.id) === String(this.butcherId)) || {};
+    const rates = _butcher.portionRates ?? {};
+	console.log('-----------');
+	console.log(rates);
+	console.log('-------------')
+    const flat = Number(_butcher.flatRate || 0);
+    const processing = Number(_butcher.processingFee || 0);
+    const transport = Number(_butcher.transportFee || 0);
+    const combinedFlat = flat + processing + transport;
+
+    // enable/disable for this portion
+    this.disabled = !(rates[`portion${this.portion}Enabled`] ?? false);
+    this.enabled  = this.disabled ? false : this.enabled;
+
+    // numbers
+    this.butcherRate = Number(rates[`portion${this.portion}Cost`] || 0);
+
+    // base = (farm price per kg * dressedWeight) / portions
+    // parent.totalPrice is already pricePerKg * dressedWeight via your x-effect
+    this.basePrice = (this.totalPrice / Number(this.portion || 1)) || 0;
+
+    // fees = (dressedWeight/portion)*rate + (combinedFlat/portion)
+    const perPortionWeight = (this.dressedWeight / Number(this.portion || 1)) || 0;
+    this.butcherFee = perPortionWeight * this.butcherRate + (combinedFlat / Number(this.portion || 1));
+
+    // surcharge comes in masked; strip commas
+    const adj = Number(String(this.surcharge ?? '0').replace(/,/g, '') || 0);
+
+    this.finalPrice = this.basePrice + adj + this.butcherFee;
+  },
+
+  init() {
+    this.update_prices();
+  }
+}));
+});
+{% endjs %}

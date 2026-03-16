@@ -1,0 +1,230 @@
+{% extends 'shop/_private/layouts' %}
+{% set page_title = "Manage Addresses" %}
+{% if not currentUser %}
+  {% exit 404 %}
+{% endif %}
+
+{# Build the real table name (with your DB prefix) #}
+{% set addressTable = craft.app.db.tablePrefix ~ 'addresses' %}
+
+{# Fetch all addresses where user_id matches the logged-in user #}
+{% set userAddresses = craft.app.db.createCommand(
+    'SELECT * FROM ' ~ addressTable ~ ' WHERE user_id = :uid ORDER BY dateCreated DESC',
+    {':uid': currentUser.id}
+).queryAll() %}
+
+{# {% set userAddresses = craft.app.elements.createQuery('modules\\addresses\\elements\\ExtendedAddress')
+    .userId(currentUser.id)
+    .all() %} #}
+{% block main %}
+  <div class="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-12" >
+    <!-- Breadcrumb -->
+    <nav class="flex py-4 text-xs sm:text-sm" aria-label="Breadcrumb">
+      <ol class="inline-flex items-center space-x-1 md:space-x-3">
+        <li class="inline-flex items-center">
+          <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+            {{ inlineSvg('home','h-4 w-4 mr-2') }} Home
+          </a>
+        </li>
+        <li>
+          <div class="flex items-center">
+            <svg class="w-3 h-3 mx-1 text-gray-400" aria-hidden="true" fill="none" viewBox="0 0 6 10">
+              <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+            </svg>
+            <a href="{{ url('shop/customer/settings') }}" class="ml-1 text-gray-500 hover:text-gray-700 md:ml-2">
+              Account Settings
+            </a>
+          </div>
+        </li>
+        <li aria-current="page">
+          <div class="flex items-center">
+            <svg class="w-3 h-3 mx-1 text-gray-400" aria-hidden="true" fill="none" viewBox="0 0 6 10">
+              <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+            </svg>
+            <span class="ml-1 text-xs sm:text-sm font-medium text-gray-800 md:ml-2">Manage Addresses</span>
+          </div>
+        </li>
+      </ol>
+    </nav>
+  <div class="pt-6">
+
+    <div class="bg-white p-4 md:p-6 rounded-lg border" >
+      <!-- Header with Back & Add buttons -->
+      <div class="flex justify-between items-center mb-6">
+        <div class="flex items-center">
+          <a href="{{ url('shop/customer/settings') }}" class="flex items-center text-blue-600 hover:text-blue-800 mr-4">
+            {{ inlineSvg('arrow-left','h-3 w-3 mr-1 sm:h-4 sm:w-4') }}
+            <span class="text-xs sm:text-sm">Back</span>
+          </a>
+          <h1 class="text-xl sm:text-2xl font-semibold text-gray-800">Manage Addresses</h1>
+        </div>
+        <a href="{{ url('shop/customer/settings/addresses/edit') }}" class="btn-green text-xs sm:text-sm px-3 py-2 sm:px-4 sm:py-2.5">
+          {{ inlineSvg('plus','h-4 w-4 mr-2') }} Add New Address
+        </a>
+      </div>
+
+      {% if userAddresses|length %}
+       <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3" x-data="" role="list">
+  {% for addr in userAddresses %}
+    <div role="listitem"
+         class="group relative rounded-2xl p-[1px] cursor-pointer ">
+      <div style="height: 310px;" class=" rounded-2xl bg-white/90 backdrop-blur-sm shadow-[0_12px_30px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/5 overflow-hidden transition-all duration-300 group-hover:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.4)] group-hover:-translate-y-0.5">
+
+        {# Header #}
+        <div class="px-5 py-4 border-b border-gray-100 bg-green-50">
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-[15px] font-semibold text-gray-900">
+              {{ addr.fullName
+                ? addr.fullName
+                : (addr.firstName ~ ' ' ~ addr.lastName)|trim }}
+            </h3>
+
+            {% if addr.isDefault %}
+              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ring-emerald-200/70">
+                {{ inlineSvg('check-circle','h-3.5 w-3.5') }} Default
+              </span>
+            {% else %}
+              <button type="button"
+                      onclick="setDefaultAddress({{ addr.id }})"
+                      class="inline-flex items-center gap-1 rounded-full bg-white text-emerald-700 px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ring-emerald-200/70 hover:bg-emerald-50 transition">
+                {{ inlineSvg('star','h-3.5 w-3.5') }} Make default
+              </button>
+            {% endif %}
+          </div>
+        </div>
+
+        {# Body #}
+        <div class="px-5 py-5 text-sm text-gray-700">
+          <div class="space-y-2 leading-6">
+          {# <p>{{addr.title}}</p> #}
+            <div class="flex items-start gap-3">
+              <div class="shrink-0 mt-0.5">{{ inlineSvg('map-pin','h-4 w-4 text-gray-400') }}</div>
+              <div>
+                <div class="font-medium text-gray-900">{{ addr.addressLine1 }}</div>
+                {% if addr.addressLine2 %}<div>{{ addr.addressLine2 }}</div>{% endif %}
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <div class="shrink-0 mt-0.5">{{ inlineSvg('building-office-2','h-4 w-4 text-gray-400') }}</div>
+              <div>{{ addr.locality }}, {{ addr.administrativeArea }} {{ addr.postalCode }}</div>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <div class="shrink-0 mt-0.5">{{ inlineSvg('globe-alt','h-4 w-4 text-gray-400') }}</div>
+              <div class="uppercase tracking-wider text-[12px] text-gray-600">{{ addr.countryCode }}</div>
+            </div>
+          </div>
+            {% if addr.phone %}
+          <div class="flex items-start gap-3 mt-2">
+           
+            <div>
+              {# Strip spaces/dashes/parentheses for the tel: href #}
+              {% set phoneHref = (addr.phone|replace({
+                ' ':'','-':'','(':'',')':''
+              })) %}
+              <a href="tel:{{ phoneHref }}"
+                class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-medium text-emerald-700 ring-1 ring-emerald-200/70 hover:bg-emerald-100 transition">
+                {{ inlineSvg('phone','h-3.5 w-3.5 mr-1.5') }}
+                <span class="tracking-wide">{{ addr.phone }}</span>
+              </a>
+            </div>
+          </div>
+        {% endif %}
+          {# Actions #}
+          <div class="mt-5 flex items-center justify-end gap-2">
+            <a href="{{ url('shop/customer/settings/addresses/edit', { addressId: addr.id }) }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[13px] font-medium text-gray-800 hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition">
+              {{ inlineSvg('pencil-square','h-4 w-4') }} Edit
+            </a>
+
+            <button type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-[13px] font-medium text-red-700 hover:bg-red-50 hover:border-red-300 focus:outline-none focus:ring-2 focus:ring-red-500/20 transition"
+                    onclick="deleteAddressById({{ addr.id }})">
+              {{ inlineSvg('trash','h-4 w-4') }} Delete
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+      {% else %}
+        <div class="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+          <div class="mx-auto w-16 h-16 mb-4 rounded-full bg-gray-200 flex items-center justify-center">
+            {{ inlineSvg('map-pin','h-8 w-8 text-gray-400') }}
+          </div>
+          <h3 class="text-xl font-medium text-gray-800 mb-2">No addresses yet</h3>
+          <p class="text-gray-600 mb-6">
+            You don't have any addresses saved yet. Add your first address to make checkout faster.
+          </p>
+          <a href="{{ url('shop/customer/settings/addresses/edit') }}" class="btn-green">
+            {{ inlineSvg('plus','h-4 w-4 mr-2') }} Add Your First Address
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  </div>
+  <script>
+window.Craft = window.Craft || {};
+Craft.csrfTokenValue = '{{ craft.app.request.csrfToken|e('js') }}';
+</script>
+<script>
+function setDefaultAddress(addressId) {
+  console.log(addressId)
+  fetch('/api/user/default-address', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    'X-CSRF-Token': Craft.csrfTokenValue,
+    'X-Requested-With': 'XMLHttpRequest'
+    },
+    body: JSON.stringify({ addressId })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      alert('Default address updated.');
+      location.reload();
+    } else {
+      alert('Error: ' + data.error);
+    }
+  });
+}
+
+function deleteAddressById(addressId) {
+  const doDelete = function() {
+    fetch('/api/delete-address', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': Craft.csrfTokenValue
+      },
+      body: JSON.stringify({ addressId: addressId })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.success) {
+        window.location.reload();
+      } else {
+        alert(res.error || 'Failed to delete address');
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      alert('Error deleting address');
+    });
+  };
+
+  if (window.showDeleteConfirmAlert) {
+    showDeleteConfirmAlert('Delete Address', 'Are you sure you want to delete this address?', doDelete);
+  } else if (confirm('Delete this address?')) {
+    doDelete();
+  }
+}
+</script>
+
+{% endblock %}

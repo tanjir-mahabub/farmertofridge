@@ -1,0 +1,72 @@
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = 'Edit Product' %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-col md:flex-row items-end justify-between grow lg:px-4 bg-gray-800">
+  	<div class="w-full flex items-center justify-between pr-4 lg:py-2">
+		<button type="button" x-on:click.debounce.stop.100ms="$dispatch('toggle-sidebar',{id:'product_sidebar'})" class="bg-green-800 p-2 leading-none lg:hidden text-white">{{inlineSvg('bars-3','h-6')}}</button>
+		<h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">Edit Product</h2>
+	</div>
+</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+{# Get the product and check it is valid #}
+{% set product = product ?? (craft.products.vendorId(vendor.id ?? (currentUser.admin ? null : -1)).status(null).id(productId).one() ?? null) %}
+{% if product == null %}
+    {% redirect('v/products') %}
+{% endif %}
+
+{# Get the product owner and check it is valid #}
+{% set owner = product[product.productOwner ~ 'Id'].one() ?? null %}
+{% if (owner == null) %}
+    {% redirect('v/products') %}
+{% endif %}
+
+{# Get list of selected meat categories for this product.
+   We'll normalize it into a simple array of {label, value} objects
+   so it's easy to render/check later.
+#}
+{% set animals = (product.meatCategoryMultiSelect.storage ?? [])|map(a => {
+    label: a.label,
+    value: a.value
+}) %}
+
+{# Get shipping methods data #}
+{% set shippingMethods = craft.entries()
+    .section('shippingMethods')
+    .status(null)
+    .vendorId(vendor.id ?? -1)
+    .all()
+    |map((m) => {
+        id: m.id|string,
+        title: m.title,
+        selected: (product.productShippingMethods.all() ?? [])|contains('id', m.id),
+    })
+%}
+
+{# Get all product attributes filtered by the meat categories.
+   IMPORTANT:
+   product.meatCategoryMultiSelect.value is the array of values like ["beef","lamb",...]
+   We pass that into the relation field/element query `animalCategoriesMulti()`.
+#}
+{% set attributes = craft.entries()
+    .section('productAttributes')
+    .animalCategoriesMulti(product.meatCategoryMultiSelect.value ?? [])
+    .all()
+    |map(a => {
+        id: a.id,
+        title: a.title,
+        selected: (product.pAttributes.all() ?? [])|contains('id', a.id),
+        category: a.pAttributeCategory.one().id ?? 0
+    })
+%}
+
+{# Load the wizard content #}
+{% include dirname(_self) ~ "_product_wizard_edit_content.twig" %}
+
+{% endblock %}

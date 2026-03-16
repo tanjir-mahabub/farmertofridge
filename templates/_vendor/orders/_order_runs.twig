@@ -1,0 +1,11 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Current Runs" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Current Order Runs</h2>
+</div>
+
+{% endblock %}

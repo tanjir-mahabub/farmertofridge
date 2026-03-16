@@ -1,0 +1,315 @@
+{% set currentSegment = craft.app.request.getSegment(1) %}
+<header x-data="{
+    menuopen: false,
+    userDropdown: false,
+    lastScroll: window.pageYOffset,
+    hidden: false,
+    modalOpen: false
+}" x-init="
+    window.addEventListener('scroll', () => {
+        const current = window.pageYOffset;
+        hidden = current > lastScroll && current > 100;
+        lastScroll = current;
+    });
+    window.addEventListener('modal-open', (event) => {
+        this.modalOpen = event.detail;
+        console.log('Modal state changed to:', this.modalOpen);
+    });
+" 
+:class="{
+    'hidden-header': hidden || modalOpen,
+    'visible-header': !hidden && !modalOpen
+}"
+class="sticky-header">
+    <nav x-data="{ menuopen: false, userDropdown: false }">
+        <div class="flex justify-between items-center px-6 py-8 mx-auto max-w-7xl">
+
+            <!-- Logo -->
+            <a href="{{ siteUrl }}" class="flex items-center transition-transform duration-300 hover:scale-105">
+                <img src="{{ siteUrl }}webassets/f2f_logo_horizontal.svg" class="h-9 sm:h-10" alt="Logo" />
+            </a>
+
+            <!-- Main nav (desktop only, centered) -->
+            <div class="hidden mx-auto lg:flex">
+              <style>
+                .nav-group:hover .nav-hover-bg { opacity: 1; }
+                .nav-group:hover .nav-hover-text { color: white; }
+              </style>
+
+              <!-- Home -->
+              <div class="relative nav-group" style="padding:0.5rem 20px">
+                {% if currentSegment == '' %}
+                  <div class="absolute inset-0 z-0" style="height:107px;top:-33px; background: #d91515;"></div>
+                {% endif %}
+                <div class="absolute inset-0 z-0 opacity-0 transition-opacity nav-hover-bg" 
+                    style="height:107px;top:-33px; background: #d91515;"></div>
+                <a href="{{ siteUrl('') }}"
+                  class="relative z-10 font-medium uppercase {% if currentSegment == '' %} text-white {% else %} text-green-500 nav-hover-text {% endif %}">
+                  Home
+                </a>
+              </div>
+
+              <!-- Shop -->
+              <div class="relative nav-group" style="padding:0.5rem 20px">
+                {% if currentSegment == 'shop' %}
+                  <div class="absolute inset-0 z-0" style="height:107px;top:-33px; background: #d91515;"></div>
+                {% endif %}
+                <div class="absolute inset-0 z-0 opacity-0 transition-opacity nav-hover-bg" 
+                    style="height:107px;top:-33px; background: #d91515;"></div>
+                <a href="{{ siteUrl('shop') }}"
+                  class="relative z-10 font-medium uppercase {% if currentSegment == 'shop' %} text-white {% else %} text-green-500 nav-hover-text {% endif %}">
+                  Shop Here
+                </a>
+              </div>
+
+              <!-- Guides -->
+              <div class="relative nav-group" style="padding:0.5rem 20px">
+                {% if currentSegment == 'guide' %}
+                  <div class="absolute inset-0 z-0" style="height:107px;top:-33px; background: #d91515;"></div>
+                {% endif %}
+                <div class="absolute inset-0 z-0 opacity-0 transition-opacity nav-hover-bg" 
+                    style="height:107px;top:-33px; background: #d91515;"></div>
+                <a href="{{ siteUrl('getting-started-with-farmer-to-fridge') }}"
+                  class="relative z-10 font-medium uppercase {% if currentSegment == 'guide' %} text-white {% else %} text-green-500 nav-hover-text {% endif %}">
+                  Guides
+                </a>
+              </div>
+
+              <!-- Contact -->
+              <div class="relative nav-group" style="padding:0.5rem 20px">
+                {% if currentSegment == 'contact' %}
+                  <div class="absolute inset-0 z-0" style="height:107px;top:-33px; background: #d91515;"></div>
+                {% endif %}
+                <div class="absolute inset-0 z-0 opacity-0 transition-opacity nav-hover-bg" 
+                    style="height:107px;top:-33px; background: #d91515;"></div>
+                <a href="{{ siteUrl('contact') }}"
+                  class="relative z-10 font-medium uppercase {% if currentSegment == 'contact' %} text-white {% else %} text-green-500 nav-hover-text {% endif %}">
+                  Contact
+                </a>
+              </div>
+
+              <!-- Our Partner -->
+              <div class="relative nav-group" style="padding:0.5rem 20px">
+                {% if currentSegment == 'farms' %}
+                  <div class="absolute inset-0 z-0" style="height:107px;top:-33px; background: #d91515;"></div>
+                {% endif %}
+                <div class="absolute inset-0 z-0 opacity-0 transition-opacity nav-hover-bg" 
+                    style="height:107px;top:-33px; background:#d91515;"></div>
+                <a href="{{ siteUrl('farms?type=farm') }}"
+                  class="relative z-10 font-medium uppercase {% if currentSegment == 'farms' %} text-white {% else %} text-green-500 nav-hover-text {% endif %}">
+                 Our Farmers
+                </a>
+              </div>
+            </div>
+
+            <!-- User/Login + Mobile Toggle -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                {# Cart (always visible) #}
+                {% set cart = craft.commerce.carts.cart %}
+                <a href="{{ siteUrl('shop/cart')  }}"
+                   class="inline-flex relative justify-center items-center w-9 h-9 bg-transparent rounded-md transition-colors duration-200 hover:bg-gray-800/60"
+                   aria-label="Cart">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                       stroke-width="2.5" stroke="currentColor" class="w-6 h-6 text-green-600">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                  </svg>
+
+                  {% if cart and cart.totalQty|default(0) > 0 %}
+                    <span class="absolute top-3 right-4 px-2 rounded-full bg-green-600 text-white text-[10px] leading-[18px] text-center font-semibold">
+                      {{ cart.totalQty }}
+                    </span>
+                  {% endif %}
+                </a>
+
+                {% if currentUser is not null %}
+                {% set invoiceSuperAdminEmails = ['nenad.halfacow@gmail.com', 'moo@halfacow.farm', 'hello@prospecthouse.com.au'] %}
+                {% set currentUserEmail = (currentUser.email ?? '')|trim|lower %}
+                {% set canAccessAdminDashboard = currentUserEmail in invoiceSuperAdminEmails %}
+                {% set initials = currentUser.fullName|split(' ')|map((n) => n|slice(0, 1)|capitalize)|join(' ') %}
+                <div class="relative" @click.outside="userDropdown = false">
+                    <button type="button" @click="userDropdown = !userDropdown"
+                        class="flex gap-2 items-center px-3 py-2 text-white bg-green-700 rounded-full transition-all duration-200 hover:bg-green-800 focus:ring-2 focus:ring-green-200 focus:ring-offset-2">
+                        <div class="flex flex-shrink-0 justify-center items-center w-7 h-7 bg-green-600 rounded-full">
+                            <span class="text-sm font-semibold">{{ initials }}</span>
+                        </div>
+                        <span class="text-sm font-medium hidden sm:!inline-block">My Account</span>
+                        <svg class="w-4 h-4 transition-transform duration-200"
+                            x-bind:class="userDropdown ? 'rotate-180' : ''" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                    <div x-cloak x-show="userDropdown" x-transition:enter="transition ease-out duration-200"
+                        x-transition:enter-start="opacity-0 translate-y-1"
+                        x-transition:enter-end="opacity-100 translate-y-0"
+                        x-transition:leave="transition ease-in duration-150"
+                        x-transition:leave-start="opacity-100 translate-y-0"
+                        x-transition:leave-end="opacity-0 translate-y-1"
+                        class="absolute right-0 z-50 py-2 mt-2 w-56 bg-white rounded-md border border-gray-100 shadow-lg">
+                        <div class="px-4 py-3 border-b border-gray-100">
+                            <p class="text-sm text-gray-500">Signed in as</p>
+                            <p class="text-sm font-medium text-gray-900 truncate">{{ currentUser . username }}</p>
+                        </div>
+                        <ul class="py-1">
+                            <li>
+                                <a href="{{ siteUrl('shop/customer/settings') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                                    </svg>
+                                    My Account
+                                </a>
+                            </li>
+                            {% if isVendor() %}
+                            <li>
+                                <a href="{{ siteUrl('v/home') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M3 7h18M3 12h18M3 17h18"></path>
+                                    </svg>
+                                    Vendor Dashboard
+                                </a>
+                            </li>
+                            {% endif %}
+                            {% if canAccessAdminDashboard %}
+                            <li>
+                                <a href="{{ siteUrl('adminv2/dashboard') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M3 7h18M3 12h18M3 17h18"></path>
+                                    </svg>
+                                    Dashboard
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li>
+                                <a href="{{ siteUrl('shop/customer/orders') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+                                    </svg>
+                                    My Orders
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ siteUrl('shop/customer/tickets') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path>
+                                    </svg>
+                                    My Tickets
+                                </a>
+                            </li>
+                            {# <li>
+                                <a href="{{ siteUrl('shop/customer/settings') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-100">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    </svg>
+                                    Settings
+                                </a>
+                            </li> #}
+                            <li class="mt-1 border-t border-gray-100">
+                                <a href="{{ siteUrl('logout') }}"
+                                    class="flex items-center px-4 py-2 text-sm text-red-600 transition-colors duration-150 hover:bg-red-50">
+                                    <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                                    </svg>
+                                    Logout
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                {% else %}
+                <a href="{{ siteUrl('login') }}"
+                    class="flex justify-center items-center w-8 h-8 bg-green-500 rounded-full transition-all duration-200 hover:bg-green-600 focus:ring-2 focus:ring-green-200 focus:ring-offset-2"
+                    aria-label="Login">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                        stroke="black" class="w-8 h-8">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                </a>
+                {% endif %}
+
+                <!-- Mobile menu button -->
+                <button @click="menuopen = !menuopen"
+                    class="inline-flex items-center p-2 text-gray-500 rounded-lg transition-colors duration-200 lg:hidden hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                    <span class="sr-only">Toggle menu</span>
+                    <svg x-show="!menuopen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg x-show="menuopen" x-cloak class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile menu (unchanged) -->
+        <div x-show="menuopen" x-cloak x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 -translate-y-10" x-transition:enter-end="opacity-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0"
+            x-transition:leave-end="opacity-0 -translate-y-10"
+            class="absolute right-0 left-0 top-full z-40 bg-white shadow-lg lg:hidden">
+            <div class="px-4 py-3 space-y-3">
+                <a href="{{ siteUrl('shop') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Shop
+                    Here</a>
+                <a href="{{ siteUrl('about') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">About
+                    Us</a>
+                <a href="{{ siteUrl('mission') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Our
+                    Mission</a>
+                <a href="{{ siteUrl('farms') }}?type=farm"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Partners</a>
+                <a href="{{ siteUrl('getting-started-with-farmer-to-fridge') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Guide</a>
+                <a href="{{ siteUrl('faq') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">FAQ</a>
+                <a href="{{ siteUrl('contact') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Contact</a>
+                <a href="{{ siteUrl('cart') }}"
+                    class="block py-2 font-medium text-gray-700 transition-colors duration-200 hover:text-green-700">Cart</a>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<style>
+    [x-cloak] { display: none !important; }
+    .hide-sticky-header{ display: none; }
+    .sticky-header {
+        position: sticky;
+        top: 0;
+        z-index: 140;
+        background-color: #1E1E1E;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+        transform: translateY(0);
+    }
+    .hidden-header { transform: translateY(-100%); }
+    .visible-header { transform: translateY(0); }
+</style>
+
+<script>
+window.addEventListener('modal-open', (event) => {
+    console.log('Modal open event received:', event.detail);
+    this.modalOpen = event.detail;
+});
+</script>

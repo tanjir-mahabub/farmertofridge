@@ -1,0 +1,5 @@
+{% set timeValue = date|date('H:i') %}  {# Ensure 24-hour format (e.g., "14:30") #}
+<div class="relative">
+	<input type="text" class="!w-32 !py-1.5" data-timepicker name="{{fieldname}}" value="{{timeValue}}">
+	<span class="absolute right-0 top-0 bottom-0 flex items-center pr-2 pointer-events-none">{{inlineSvg('clock','h-5')}}</span>
+</div>

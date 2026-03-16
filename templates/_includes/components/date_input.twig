@@ -1,0 +1,14 @@
+{% set date = (date is defined) ? date|date('Y-m-d') : '' %}
+<div class="relative" x-data="{date: '{{date}}'}" {% if xmodel is defined %}x-effect="{{xmodel}} = date;"{% endif %}>
+    <input 
+        type="text" 
+        class="{{ classes|default('w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm') }} !pr-8" 
+        data-datepicker 
+        name="{{fieldname}}" 
+        value="{{date}}" 
+        x-model="date"
+    >
+    <span class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+        {{ inlineSvg('calendar-days', 'h-5 w-5') }}
+    </span>
+</div>

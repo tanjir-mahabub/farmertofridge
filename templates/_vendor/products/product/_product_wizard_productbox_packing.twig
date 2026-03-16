@@ -1,0 +1,19 @@
+<div class="w-full max-w-4xl">
+    {% if (product.cutsheetPacking|length == 0) and (craft.app.request.getQueryParam('new') is not same as null) %}
+        {% set __masterpacking = productbox_cutsheet.cutsheetPacking ?? [] %}
+        {% set _packingoptions = [] %}
+        {% for _masterpackingoption in __masterpacking %}
+            {% set _packingoptions = _packingoptions|merge([duplicate_matrix_block(_masterpackingoption)]) %}
+        {% endfor %}
+    {% else %}
+        {% set _packingoptions = product.cutsheetPacking %}
+    {% endif %}
+
+    {% include '_includes/components/matrix_input.twig' with {
+        matrix_field: getfield('cutsheetPacking'),
+        matrix_data: _packingoptions,
+        matrix_field_name: 'fields[cutsheetPacking]',
+        matrix_item_twig: '_vendor/products/product/_product_box_packing_option.twig',
+        matrix_item_delete_text: "Are you sure you want to delete this packing option?",
+    } %}
+</div>

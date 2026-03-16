@@ -1,0 +1,446 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Runs" %}
+
+{% block dashboard_header %}
+
+    <div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+        <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+        <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">New Order Runs</h2>
+    </div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+{# <form id="createRunForm" method="get" accept-charset="UTF-8">
+    {{ csrfInput() }}
+    <div class="p-10">
+        <h1 class="text-3xl font-bold">{{inlineSvg('computer-desktop','h-11 mr-2 text-blue-700')}}Create Run</h1>
+
+        <div class="flex mt-8">
+            <fieldset>
+                <table class="table h-full mt-0">
+                    <tbody>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Order Run name:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td class="name">
+                                <input type="text" id="inputData" name="inputData" required minlength="3" maxlength="50" size="10" placeholder="Enter your run name here..."/>
+                            </td>
+                        </tr>
+                            <tr>
+                                <th scope="row" class="font-normal headline">Customer Facing Name:
+                                    <span class="text-red-600">*</span>
+                                </th>
+                                <td class="name">
+                                    <input type="text" id="faceData" name="name" required minlength="3" maxlength="50" size="10" placeholder="Enter customer facing name here..."/>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="font-normal headline">Estimated Butchering Date:
+                                    <span class="text-red-600">*</span>
+                                </th>
+                                <td>
+                                    <div class="max-w-3xl md:flex">
+                                        <div class="mb-4">
+                                            <span class="text-left field-label">Butcher Date{{fieldInstructions('butcherDateStart')}}</span>
+                                            <div class="flex items-center text-left">
+                                                {% set product = { butcherDateStart: '2024-05-07', butcherDateEnd: '2024-05-10' } %}
+                                                {% include '_includes/components/date_input.twig' with {fieldname: 'fields[butcherDateStart]', date: product.butcherDateStart, xmodel: 'butcherDateStart'} %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="font-normal headline">Estimated Delivery Date:
+                                    <span class="text-red-600">*</span>
+                                </th>
+                                <td>
+                                    <div class="max-w-3xl md:flex">
+                                        <div class="mb-4">
+                                            <span class="text-left field-label">Estimated Delivery Window{{fieldInstructions('deliveryWindowStart')}}</span>
+                                            <div class="flex items-center text-left">
+                                                {% set product = { deliveryWindowStart: '2024-05-07', deliveryWindowEnd: '2024-05-10' } %}
+                                                {% include '_includes/components/date_input.twig' with {fieldname: 'fields[deliveryWindowStart]', date: product.deliveryWindowStart, xmodel: 'deliveryWindowStart', id: 'deliveryWindowStart'} %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </fieldset>
+                <div class="p-12 mx-5 text-blue-800 border-2 border-blue-300 rounded-2xl bg-green-50">
+                    <h2 class="text-2xl font-bold">What is this?</h2>
+                    <h3 class="mt-4">Order runs are a new way to help you...</h3>
+                    <ul class="mt-4 list-disc ml-14">
+                        <li>Organize your orders</li>
+                        <li>Manage customer expectations around approximate delivery dates</li>
+                        <li>Message multiple customers within the same run</li>
+                    </ul>
+                    <h3 class="mt-4">Order Runs are Flexible!</h3>
+                    <ul class="mt-4 list-disc ml-14">
+                        <li>Change the dates at any time (and notify customers!)</li>
+                        <li>Create an order run name the customer can see, and an internal run for your farm management team.</li>
+                        <li>Add or remove orders from a run as necessary</li>
+                    </ul>
+                    <h3 class="mt-4">Never Miss an Order!</h3>
+                    <ul class="mt-4 list-disc ml-14">
+                        <li>Make sure all your orders are allocated!</li>
+                        <li>Orders not in a run may miss out on important updates!</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="flex w-full mt-4 text-center">
+                <div class="w-full my-0">
+                    <button type="button" id="cancelButton" class="w-8/12 mx-auto my-4 btn-red">Cancel<button></div>
+                <div class="w-full my-0">
+                    <button type="submit" id="createRunButton" class="w-8/12 mx-auto my-4 btn-green">Create Run<button></div>
+            </div>
+        </div>
+    </form>
+
+
+<script>
+    document.getElementById('createRunButton').addEventListener('click', function (event) {
+        submitForm();
+    });
+
+    document.getElementById('createRunForm').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            submitForm();
+        }
+    });
+
+    function submitForm() {
+        var form = document.getElementById('createRunForm');
+        if (form.checkValidity()) { // Use SweetAlert for success message
+            Swal.fire({
+                title: 'Success',
+                text: 'Run creation confirmed!',
+                icon: 'success',
+                showCancelButton: false,
+                confirmButtonText: 'OK',
+                allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    var inputData = document.getElementById('inputData').value;
+                    window.location.href = "{{ siteUrl('v/orders/my-run') }}?inputData=" + encodeURIComponent(inputData);
+                }
+            });
+        } else { // Use SweetAlert for validation error message
+            Swal.fire({
+                title: 'Create Run Failed',
+                text: 'Please fill in all required fields. Minimum required character per field is 3.',
+                icon: 'error',
+                showCancelButton: false,
+                confirmButtonText: 'OK',
+                allowOutsideClick: false
+            });
+        }
+    }
+
+    document.getElementById('cancelButton').addEventListener('click', function (event) {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: 'Do you really want to cancel?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, cancel',
+            cancelButtonText: 'No, continue',
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) { // Redirect to cancel URL
+                window.location.href = "{{ siteUrl('v/orders') }}";
+            }
+        });
+    });
+
+    // Prevent form submission when Enter is pressed on SweetAlert modal
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+        }
+    });
+</script> #}
+
+{# //modules\custommodule #}
+
+{# <form id="createRunForm" method="GET" accept-charset="UTF-8"> #}
+{# <form id="createRunForm" method="GET" accept-charset="UTF-8" action="{{ siteUrl('v/orders/saveorderrun') }}">
+    {{ csrfInput() }} #}
+
+        {# {{ actionInput('v/orders/saveorderrun') }} #}
+        {# {{ redirectInput('{url}') }} #}
+
+    {# <form method="post" action="{{ siteUrl('v/orders/saveorderrun') }}" accept-charset="UTF-8"> #}
+    <form method="post" action="{{ siteUrl('v/orders/unallocatedorders') }}" accept-charset="UTF-8">
+    
+    {{ csrfInput() }}
+    {{ redirectInput('v/orders/my-run') }}
+
+    <div class="p-10">
+        <h1 class="text-3xl font-bold">{{inlineSvg('computer-desktop','h-11 mr-2 text-blue-700')}}Create Run</h1>
+
+        <div class="flex mt-8">
+            <fieldset>
+                <table class="table h-full mt-0">
+                    <tbody>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Order Run name:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td class="name">
+                                <input type="text" id="inputData" name="inputData" required minlength="3" maxlength="50" size="10" placeholder="Enter your run name here..."/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Customer Facing Name:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td class="name">
+                                <input type="text" id="faceData" name="faceData" required minlength="3" maxlength="50" size="10" placeholder="Enter customer facing name here..."/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Estimated Abattoir Date:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td>
+                                <div class="max-w-3xl md:flex">
+                                    <div class="mb-4">
+                                        <span class="text-left field-label">Abattoir Date{{fieldInstructions('abattoirDate')}}</span>
+                                        <div class="flex items-center text-left">
+                                            {% set product = { abattoirDate: now|date("Y-m-d") }%}                                                                                
+                                            {% include '_includes/components/abattoir_input.twig' with {fieldname: 'fields[abattoirDate]', date: product.abattoirDate, xmodel: 'abattoirDate', id: 'abattoirDate'} %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Estimated Butchering Date:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td>
+                                <div class="max-w-3xl md:flex">
+                                    <div class="mb-4">
+                                        <span class="text-left field-label">Butcher Date{{fieldInstructions('butcherDateStart')}}</span>
+                                        <div class="flex items-center text-left">
+                                            {% set product = { butcherDateStart: now|date("Y-m-d"), butcherDateEnd: now|date("Y-m-d") } %}
+                                            {% include '_includes/components/butcher_input.twig' with {fieldname: 'fields[butcherDateStart]', date: product.butcherDateStart, xmodel: 'butcherDateStart', id: 'butcherDateStart'} %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="font-normal headline">Estimated Delivery Date:
+                                <span class="text-red-600">*</span>
+                            </th>
+                            <td>
+                                <div class="max-w-3xl md:flex">
+                                    <div class="mb-4">
+                                        <span class="text-left field-label">Estimated Delivery Window{{fieldInstructions('deliveryWindowStart')}}</span>
+                                        <div class="flex items-center text-left">
+                                            {% set product = { deliveryWindowStart: now|date("Y-m-d"), deliveryWindowEnd: now|date("Y-m-d") } %}
+                                            {% include '_includes/components/delivery_input.twig' with {fieldname: 'fields[deliveryWindowStart]', date: product.deliveryWindowStart, xmodel: 'deliveryWindowStart', id: 'deliveryWindowStart'} %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </fieldset>
+            <div class="p-12 mx-5 text-blue-800 border-2 border-blue-300 rounded-2xl bg-green-50">
+                <h2 class="text-2xl font-bold">What is this?</h2>
+                <h3 class="mt-4">Order runs are a new way to help you...</h3>
+                <ul class="mt-4 list-disc ml-14">
+                    <li>Organize your orders</li>
+                    <li>Manage customer expectations around approximate delivery dates</li>
+                    <li>Message multiple customers within the same run</li>
+                </ul>
+                <h3 class="mt-4">Order Runs are Flexible!</h3>
+                <ul class="mt-4 list-disc ml-14">
+                    <li>Change the dates at any time (and notify customers!)</li>
+                    <li>Create an order run name the customer can see, and an internal run for your farm management team.</li>
+                    <li>Add or remove orders from a run as necessary</li>
+                </ul>
+                <h3 class="mt-4">Never Miss an Order!</h3>
+                <ul class="mt-4 list-disc ml-14">
+                    <li>Make sure all your orders are allocated!</li>
+                    <li>Orders not in a run may miss out on important updates!</li>
+                </ul>
+            </div>
+        </div>
+        <div class="flex w-full mt-4 text-center">
+            <div class="w-full my-0">
+                <button type="button" id="cancelButton" class="w-8/12 mx-auto my-4 btn-red">Cancel</button>
+            </div>
+            <div class="w-full my-0">
+                <button type="submit" id="createRunButton" class="w-8/12 mx-auto my-4 btn-green">Create Run</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+    document.getElementById('createRunButton').addEventListener('click', function (event) {
+        //event.preventDefault(); // Prevent default form submission
+        //submitForm();
+    });
+
+    document.getElementById('createRunForm').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            //event.preventDefault(); // Prevent default form submission on Enter key
+            //submitForm();
+          //  submitFormTest();
+        }
+    });
+
+     function submitFormTest() {
+        showInfoAlert("Test", "test");
+     }
+
+    function submitForm() {
+        var form = document.getElementById('createRunForm');
+        if (form.checkValidity()) { // Use SweetAlert for success message
+            Swal.fire({
+                title: 'Success',
+                text: 'Run creation confirmed!',
+                icon: 'success',
+                showCancelButton: false,
+                confirmButtonText: 'OK',
+                allowOutsideClick: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    let inputData = document.getElementById('inputData').value;
+                    let faceData = document.getElementById('faceData').value;
+                    let butcherDateStart = document.getElementById('butcherDateStart').value;
+                    let deliveryWindowStart = document.getElementById('deliveryWindowStart').value;
+                    let abattoirDate = document.getElementById('abattoirDate').value;
+
+                    //
+                    // window.location.href = "{{ siteUrl('v/orders/saveorderruns') }}?inputData=" + encodeURIComponent(inputData) +
+                        window.location.href = "{{ siteUrl('v/orders/my-run') }}?inputData=" + encodeURIComponent(inputData) +
+                                            "&faceData=" + encodeURIComponent(faceData) +
+                                            "&abattoirDate=" + encodeURIComponent(abattoirDate) +
+                                            "&butcherDateStart=" + encodeURIComponent(butcherDateStart) +
+                                            "&deliveryWindowStart=" + encodeURIComponent(deliveryWindowStart);
+                }
+            });
+        } else { // Use SweetAlert for validation error message
+            Swal.fire({
+                title: 'Create Run Failed',
+                text: 'Please fill in all required fields. Minimum required character per field is 3.',
+                icon: 'error',
+                showCancelButton: false,
+                confirmButtonText: 'OK',
+                allowOutsideClick: false
+            });
+        }
+    }
+
+    document.getElementById('cancelButton').addEventListener('click', function (event) {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: 'Do you really want to cancel?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, cancel',
+            cancelButtonText: 'No, continue',
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) { // Redirect to cancel URL
+                window.location.href = "{{ siteUrl('v/orders') }}";
+            }
+        });
+    });
+
+    // Prevent form submission when Enter is pressed on SweetAlert modal
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+        }
+    });
+</script>
+
+<style>
+table {
+    border-collapse: collapse;
+    border: 1px solid rgb(140 140 140);
+    letter-spacing: 1px;
+    margin-top: 30px;
+    text-align: left;
+}
+
+caption {
+    caption-side: bottom;
+    padding: 10px;
+    font-weight: bold;
+}
+
+thead,
+tfoot {
+    background-color: rgb(228 240 245);
+}
+
+th,
+td {
+    border: 1px solid rgb(160 160 160);
+    padding: 10px;
+}
+
+td:last-of-type {
+    text-align: center;
+    padding: 10px;
+}
+
+tbody > tr:nth-of-type(even) {
+    background-color: rgb(237 238 242);
+}
+
+tfoot th {
+    text-align: right;
+}
+
+tfoot td {
+    font-weight: bold;
+}
+
+th.headline {
+    text-align: start;
+}
+
+td.name {
+    text-align: left;
+    padding: 10px;
+}
+
+.flex.flex-initial.w-3\/5.mt-4 {
+    width: 57%;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-confirm {
+    padding: 10px 30px;
+}
+
+.swal2-popup.swal2-modal.swal2-icon-error.swal2-show,
+.swal2-popup.swal2-modal.swal2-icon-warning.swal2-show {
+    border-radius: 20px;
+}
+
+div:where(.swal2-container) button:where(.swal2-styled).swal2-cancel {
+    background-color: #1D4ED8;
+}
+[type='text'], input:where(:not([type])), [type='email'], [type='url'], [type='password'], [type='number'], [type='date'], [type='datetime-local'], [type='month'], [type='search'], [type='tel'], [type='time'], [type='week'], [multiple], textarea, select {
+    width: 100% !important;
+    border-radius:4px;
+}
+</style>
+
+{% endblock %}
+

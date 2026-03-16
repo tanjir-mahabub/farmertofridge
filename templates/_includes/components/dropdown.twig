@@ -1,0 +1,114 @@
+{% set options = options ?? [] %}
+{% set is_dynamic_options = options is string %}
+{% if selected is defined %}
+    {% set selected = "'" ~ selected ~ "'" %}
+{% else %}
+    {% set selected = 'null' %}
+{% endif %}
+{% set callback = callback ?? 'null' %}
+{% set xmodel = xmodel ?? null %}
+{% set option_label = option_label ?? 'label' %}
+{% set option_value = option_value ?? 'value' %}
+{% set placeholder = placeholder ?? '' %}
+{% set required = required ?? false %}
+{% set select_first = select_first ?? true %}
+
+{% if is_dynamic_options %}
+<div class="form-control">
+    <button type="button" 
+        x-on:click="open_{{fieldname}}=!open_{{fieldname}}" 
+        class="btn-light pr-2 w-full flex justify-between items-center"
+        :class="{'border-2 border-red-500': {{required ? 'true' : 'false'}} && !$el.validity.valid}">
+        <span class="leading-none" x-html="({{xmodel}} && {{options}} && {{options}}.find(item => item.{{option_value}} === {{xmodel}})) ? {{options}}.find(item => item.{{option_value}} === {{xmodel}}).{{option_label}} : '{{placeholder}}'"></span>
+        {{inlineSvg('chevron-down','h-6 w-6 shrink-0')}}
+    </button>
+    <div class="relative mt-2">
+        <div x-cloak x-show="open_{{fieldname}}" @click.away="open_{{fieldname}}=false" class="absolute z-10 bg-white divide-y divide-gray-100 rounded-lg shadow w-full max-h-64 overflow-y-auto">
+            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownDefaultButton">
+                <template x-for="(op, index) in {{options}}" :key="index">
+                    <li>
+                        <span class="block px-4 py-2 hover:bg-gray-100 cursor-pointer" 
+                            x-html="op.{{option_label}}" 
+                            x-on:click="{{xmodel}} = op.{{option_value}}; open_{{fieldname}}=false;"></span>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </div>
+    <input type="hidden" name="{{fieldname}}" x-bind:value="{{xmodel}}" {% if required %}required{% endif %}>
+</div>
+
+{% else %}
+<div class="form-control" x-data="{ 
+    options: {{options|json_encode}},
+    selected: {{selected}},
+    open: false,
+    init() { 
+        {% if select_first and options|length > 0 %}
+        if (!this.selected) {
+            this.selected = this.options[0].value;
+            {% if xmodel %}
+            {{xmodel}} = this.selected;
+            {% endif %}
+        }
+        {% endif %}
+    },
+    selectOption(value) {
+        this.selected = value;
+        {% if xmodel %}
+        {{xmodel}} = value;
+        {% endif %}
+        this.open = false;
+    }
+}">
+    <button type="button" 
+        x-on:click="open=!open" 
+        class="btn-light pr-2 w-full flex justify-between items-center"
+        :class="{'border-2 border-red-500': {{required ? 'true' : 'false'}} && !$el.validity.valid}">
+        <span class="leading-none" x-html="selected ? options.find(o => o.value === selected).label : '{{placeholder}}'"></span>
+        {{inlineSvg('chevron-down','h-6 w-6 shrink-0')}}
+    </button>
+    <div class="relative mt-2">
+        <div x-cloak x-show="open" @click.away="open=false" class="absolute z-10 bg-white divide-y divide-gray-100 rounded-lg shadow w-full max-h-64 overflow-y-auto">
+            <ul class="py-2 text-sm text-gray-700" aria-labelledby="dropdownDefaultButton">
+                <template x-for="(op, index) in options" :key="index">
+                    <li>
+                        <span class="block px-4 py-2 hover:bg-gray-100 cursor-pointer" 
+                            x-html="op.label" 
+                          x-on:click="
+  selectOption(op.value);
+  if (typeof updateFilters === 'function') {
+    updateFilters('{{ fieldname == '' ? 'category' : fieldname }}', op.value);
+  }
+"></span>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </div>
+    <input type="hidden" name="{{fieldname}}" x-bind:value="selected" {% if required %}required{% endif %}>
+</div>
+{% endif %}
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+    Alpine.data('dropdown', (_options = [], _selected, _callback) => ({
+        options: _options, 
+        selected: _selected, 
+        callback: _callback, 
+        open: false, 
+        init() { 
+            if (this.selected) {
+                this.select(this.selected, false);
+            }
+        }, 
+        select(_value, _docallback = true) {
+            this.selected = _.find(this.options, {value: _value}) ?? null;
+            this.open = false;
+            if (_docallback && (this.callback != null)) {
+                this.callback(this.selected);
+            }
+        }
+    }));
+});
+{% endjs %}

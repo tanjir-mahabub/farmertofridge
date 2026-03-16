@@ -1,0 +1,26 @@
+{% js %}
+
+window.addEventListener('load', function () {
+
+    const driver = window.driver.js.driver;
+
+    const driverObj = driver({
+    showProgress: true,
+    allowClose: false,
+    steps: [
+        { popover: { title: 'Welcome to your Farm Settings', description: 'This is where you can setup various information about your farm', showButtons: ["next"] } },
+        { element: 'input[name=title]' , popover: { description: 'For example, here is where you can set your farm\'s name' } },
+        { element: '#animaloptions', popover: { description: 'Let\'s try setting the type of animals and products you plan to sell' } },
+        { popover: { description: 'You can come back here anytime to change your farm\'s details.' } },
+        { element: '#savebtn', popover: { description: 'Let\'s save and head to the next step.', showButtons: ["previous"] },  },
+    ]
+    });
+
+    driverObj.drive();
+
+}, false);
+
+
+
+
+{% endjs %}

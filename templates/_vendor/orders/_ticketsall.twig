@@ -1,0 +1,629 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Customer Tickets" %}
+
+{% block dashboard_header %}
+
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+	<h1 class="font-bold text-white lg:text-2xl opacity-80">Ticketing Messages</h1>
+</div>
+
+{% endblock %}
+
+
+{% block dashboard_content %}
+<div class="topnav">
+  <a href="{{ siteUrl('v/orders/admin/importcsv') }}">Import Customer CSV</a>
+  <a href="{{ siteUrl('v/orders/admin/allorders') }}">All Customer Orders</a>
+  <a class="active" href="{{ siteUrl('v/orders/admin/alltickets') }}">All Tickets Messages</a>
+  {# <a href="{{ siteUrl('v/orders/admin/allmessages') }}">All Customer Send Message</a> #}
+  <a href="{{ siteUrl('v/orders/admin/allvendors') }}">All Vendors</a>
+  <a href="{{ siteUrl('v/orders/admin/allcustomers') }}">All Customers</a>
+</div>
+<div class="p-10">
+{% if not currentUser.admin %}
+{% redirect "v/orders" %}
+{% endif %}
+    <h2 class="text-3xl font-bold">{{inlineSvg('bars-3-bottom-left','h-11 mr-2 text-blue-700')}}All Customer Orders - Ticket List</h2>  
+    <div style="margin-top:20px;">
+       <div class="table-container">
+      {# <div class="" style="display:inline-flex;border-radius:5px; border:0px;min-height:200px;max-height:600px;width:28%;overflow-y: scroll;"> #}
+      {# <div class="" style="display:inline-flex;border-radius:5px; border:0px;min-height:200px;max-height:600px;width:100%;overflow-y: scroll;"> #}
+        {# <table class="table sortTable dataTable no-footer" id="tbltickets" style="border:0px solid #ccc; border-collapse: collapse;width:100%;"> #}
+         {# <table class="table sortTable dataTable" id="table_tickets"> #}
+         {# <table class="table sortTable dataTable" id="table_orders" style="height: auto;min-height:300px; max-height:1000px; overflow-y: scroll;overflow-x: scroll;table-layout:fixed; border:1px solid #ccc; border-collapse: collapse;"> #}
+         <table class="table sortTable" id="table_tickets" style="height: auto; overflow-y: scroll;overflow-x: scroll;table-layout:fixed; border:1px solid #ccc;">
+            <thead>
+                <tr>
+                    <th>Ticket#</th>
+                    <th style="width:100px;">Order Number</th>
+                    <th>Ticket Type</th>
+                    <th>Last Message Date</th>
+                    <th>Ticket Open / Closed</th>
+                    <th>Order Date</th>
+                    <th>Farm Name</th>
+                    <th>Number of Messages</th>
+                    <th>Customer Name</th>
+                    <th>Product</th>
+                    <th>Customer Email</th>
+                </tr>
+            </thead>
+          <tbody>
+            {% set CustTicketOrder = craft.app.craftController.getAllTicketsMessages()  %}
+            {% for ticketorder in CustTicketOrder %} 
+              {% set custorder = craft.app.craftController.getTicketOrder(ticketorder.idrec)  %}
+              {% set msgcnt = craft.app.craftController.getTicketCount(ticketorder.token)  %}
+              {% set lstmsg = craft.app.craftController.getTicketLastMsg(ticketorder.token)  %}
+
+            {# <tr onclick="getChat('{{ ticketorder.ticket_id }}','{{ ticketorder.order_number }}','{{ ticketorder.vendor_name }}','{{ ticketorder.user_id }}','{{ ticketorder.custemail }}','{{ ticketorder.username }}');" style="cursor:pointer;"> #}
+            <tr onclick="openlink('{{ ticketorder.token}}');" style="cursor:pointer;">
+              <td class="">{{ ticketorder.ticket_id|upper }}</td>
+              <td class="">{{ ticketorder.order_number|upper }}</td>
+              <td>{{ ticketorder.tickettype }}</td>
+              <td>{{ lstmsg.datesend }}</td>
+              <td>{% if ticketorder.isclosed =='0' %}
+                <span class="badge badge-success">Open</span>
+              {% else %}
+                <span class="badge badge-danger">Closed</span>
+              {% endif %}
+              </td>
+              
+              <td>{{ ticketorder.orderdate }}</td>
+              <td>{{ ticketorder.vendor_name }}</td>
+              <td class="">{{ msgcnt[0].total }}</td>
+              {# <td>{{ custorder[0].billing_first_name }} {{ custorder[0].billing_last_name }}</td> #}
+              <td></td>
+              <td>{{ ticketorder.productname }}</td>
+              <td>{{ ticketorder.custemail }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:block;height:30px;"></div>
+      <br>
+     
+
+    </div>
+
+  
+<div>
+
+
+<script src="https://code.jquery.com/jquery-3.6.0.js" integrity="sha256-H+K7U5CnXl1h5ywQfKtSj8PCmoN9aaq30gDh27Xc0jk=" crossorigin="anonymous"></script>                                        
+<link rel="stylesheet" href="https://cdn.datatables.net/1.10.22/css/dataTables.bootstrap4.min.css">
+<script src="https://cdn.datatables.net/1.10.22/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.10.22/js/dataTables.bootstrap4.min.js"></script>
+
+<script type="text/javascript">
+$('.sortTable').DataTable({
+    paging: true,
+    "iDisplayLength": 25,
+    "aLengthMenu": [[25, 50, 100, 200 , 250, -1], [25, 50, 100, 200 , 250, "All"]],
+    scrollX: true
+});
+
+ function openlink(token){
+  window.open("{{siteUrl}}v/orders/ticket/"+token, "_blank");
+ }
+
+
+ function getChat(a,b,c,d,e,f){
+  {# if(f==''){
+    alert("No Customer Name!");
+    return false;
+  } #}
+    $("#ticketid").val(a);
+    $("#orderid").val(b);
+    $("#vendorname").val(c);
+    $("#vendorid").val(d);
+    $("#custemail").val(e);
+    $("#uname").val('Send to: '+f); 
+    $("#ticketno").html(a);
+    $("#orderno").html(b);
+    getmessage(a,b); 
+  }
+  function getmessage(a,b){
+      
+      var formData = '';
+        var formData = {
+            ticketid: $("#ticketid").val(),
+            ordernumber: $("#orderid").val(),
+        };
+        //window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+       // window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+       // formData[csrfTokenName] = csrfTokenValue;        
+
+
+        $.ajax({  
+           url:"{{siteUrl}}v/orders/getticket",  
+          
+          method:"POST",  
+          data: formData,  
+          dataType:"json", 
+          beforeSend:function(){  
+              //  $("#processloading").show(); 
+              $('#msgres').html('Loading...');
+          },  
+          success: function (res) {
+            $('#msgres').html('');
+            $('#chat').html('');
+            $.each(res, function(i, item) {
+              sender = res[i].sender;
+              if(sender=='user'){
+                $('<tr>').html("<td><div class='bubble'><div id='dvuser' class='dvuser'>" + res[i].username + "</div><div id='triangle' class='triangle'></div><div id='message' class='message'> <span style='color:white;float:left;'>" + res[i].message + "</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: " + res[i].datesend + "</span></div></div></div></td>").appendTo('#chat');
+              }else{
+                $('<tr>').html("<td><div class='bubble'><div id='dvvendor' class='dvvendor'>" + res[i].vendor_name + "</div><div id='triangle1' class='triangle1'></div><div id='message1' class='message1'> <span style='color:white;float:right;'>" + res[i].message + "</span> <br/><div><span style='color:black;float:left;font-size:10px;clear:both;'>Sent: " + res[i].datesend + "</span></div></div></div></td>").appendTo('#chat');
+              }
+            });
+    
+          }
+        
+      }); 
+  }
+  function sendmessage(){
+      
+      if(document.getElementById("msg").value == "")
+      {
+        $('#msgres').html('<span style="color:red;">Message is Empty!</span>');
+        return false;
+      }
+
+      $('#checkbox').is(':checked');
+      if($('input[name="clsticket"]').is(':checked'))
+      {
+        check=1;
+      }else
+      {
+        check=0;
+      }
+
+      var formData = '';
+        var formData = {
+            ticketid: $("#ticketid").val(),
+            isclosed: check,
+            ordernumber: $("#orderid").val(),
+            vendorname: $("#vendorname").val(),
+            vendorid: $("#vendorid").val(),
+            custemail: $("#custemail").val(),
+            uname: $("#uname").val(),
+            message: $("#msg").val(),
+            sender: 'vendor'
+        };
+        window.csrfTokenName = "{{ craft.app.config.general.csrfTokenName|e('js') }}";
+        window.csrfTokenValue = "{{ craft.app.request.csrfToken|e('js') }}";
+        formData[csrfTokenName] = csrfTokenValue;        
+
+        $.ajax({  
+           url:"{{siteUrl}}v/orders/msgticket",  
+          
+          method:"POST",  
+          data: formData,  
+          dataType:"json", 
+          beforeSend:function(){  
+              $('#msgres').html('Sending...');
+          },  
+          success: function (data, textStatus, jqXHR) {
+          var status = data.status;
+          var message = data.message;
+            $('#msgres').fadeIn();
+            if(status=='done'){
+              $('#msgres').html(message);
+              header('Location: v/orders/tickets'); 
+            }else{
+              $('#msgres').html(message);
+            }
+
+            setTimeout(function() {
+              $('#msgres').fadeOut('fast');
+            }, 6000);
+          }  
+      }); 
+
+      $("#msg").val('');
+  }
+</script>
+
+<style>
+
+ .table {
+        overflow-y: auto;
+    }
+
+    table {
+        border-collapse: collapse;
+        border: 1px solid rgb(140 140 140);
+        font-size: 0.8rem;
+        min-width: 800px; /* Set a minimum width to ensure horizontal scroll */
+    }
+
+    caption {
+        caption-side: bottom;
+        padding: 10px;
+        font-weight: bold;
+    }
+    thead tr th {
+        border: none;
+    }
+
+    thead,
+    tfoot {
+        background-color: rgb(228 240 245);
+    }
+
+    tr {
+        text-align: center;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    th,
+    td {
+        border: 1px solid #eeeeee;
+        padding: 8px 10px;
+    }
+
+    td:last-of-type {
+        text-align: center;
+    }
+
+    tbody > tr:nth-of-type(even) {
+        background-color: rgb(237 238 242);
+    }
+
+    tfoot th {
+        text-align: right;
+    }
+
+    tfoot td {
+        font-weight: bold;
+    }
+
+
+
+{#     
+ .table {
+            overflow-y: auto;
+            width:100%;
+        }
+
+
+        table {
+            border-collapse: collapse;
+            border: 1px solid #cccccc;
+            font-size: 0.8rem;
+        }
+        table tbody {
+            border: 1px solid #cccccc !important;
+        }
+        thead tr th {
+            border: none;
+     
+        }
+
+        thead,
+        tfoot {
+            background-color: rgb(228 240 245);
+        }
+
+        tr {
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+             height:50px;
+        }
+
+        th,
+        td {
+           
+            border: 1px solid #cccccc !important;
+            padding: 8px 10px;
+        }
+
+        td:last-of-type {
+            text-align: center;
+        }
+
+        tbody > tr:nth-of-type(even) {
+            background-color: rgb(237 238 242);
+        }
+
+        table tbody{
+          height:50px !important;
+        }
+
+        tfoot th {
+            text-align: right;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        } #}
+
+  #chat th, #chat td {
+  border: 0px !important;
+  }
+    footer th, footer td {
+  border: 0px !important;
+  }
+ footer table tbody {
+   border: 0px !important;
+}
+
+main{
+  min-height:200px;
+    display:inline-block;
+    font-size:15px;
+    vertical-align:top;
+}
+main header{
+    height:60px;
+    padding:10px 20px 30px 40px;
+    background-color:#89bdaa;   
+    border:1px solid #afb6b0;
+}
+main header > *{
+    display:inline-block;
+    vertical-align:top;
+}
+main header img:first-child{
+    width:24px;
+    margin-top:8px;
+}   
+main header img:last-child{
+    width:24px;
+    margin-top:8px;
+}
+main header div{
+    margin-left:90px;
+    margin-right:90px;
+}
+main header h2{
+    font-size:25px;
+    margin-top:5px;
+    text-align:center;
+    color:#000000;   
+}
+main .inner_div{
+    padding-left:0;
+    margin:0;
+    list-style-type:none;
+    position:relative;
+    overflow-y:scroll;
+    height:auto;
+    background-image:url(
+https://media.geeksforgeeks.org/wp-content/cdn-uploads/20200911064223/bg.jpg);
+    background-position:center;
+    background-repeat:no-repeat;
+    background-size:cover;
+    position: relative;
+    border-top:2px solid #fff;
+    border-bottom:2px solid #fff;
+    padding-top: 10px;
+    max-height:600px;
+    border:1px solid #afb6b0;
+}
+
+main .dvuser{
+    float:left;
+    clear:both;
+    color:#fff;
+    margin-right:20px;
+}
+
+main .triangle{
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 8px 8px 8px;
+    border-color: transparent transparent
+      #58b666 transparent;
+    margin-left:20px;
+    clear:both;
+}
+main .message{
+    padding:10px;
+    color:#000;
+    margin-left:15px;
+    background-color:#58b666;
+    line-height:20px;
+    max-width:90%;
+    display:inline-block;
+    text-align:left;
+    border-radius:5px;
+    clear:both;
+    margin-bottom: 15px;
+    float:left;
+}
+main .triangle1{
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 0 8px 8px 8px;
+    border-color: transparent 
+      transparent #6fbced transparent;
+    margin-right:20px;
+    float:right;
+    clear:both;
+}
+
+
+main .dvvendor{
+    float:right;
+    clear:both;
+    color:#fff;
+    margin-left:20px;
+}
+main .message1{
+    padding:10px;
+    color:#000;
+    margin-right:15px;
+    background-color:#6fbced;
+    line-height:20px;
+    max-width:90%;
+    display:inline-block;
+    text-align:left;
+    border-radius:5px;
+    float:right;
+    clear:both;
+    margin-bottom: 15px;
+}
+main .bubble{
+  margin-bottom:20px;
+}
+ main table {
+    border: 0px;
+}
+ main th, main td {
+    border: 0px;
+ }
+main footer{
+    height:100px;
+    padding:5px 30px 10px 20px;
+    background-color:#72a693;
+    border:1px solid #afb6b0;
+}
+main footer .input1{
+    resize:none;
+    border:100%;
+    display:block;
+    width:120%;
+    height:55px;
+    border-radius:3px;
+    padding:20px;
+    font-size:13px;
+    margin-bottom:13px;
+}
+main footer textarea{
+    resize:none;
+    border:100%;
+    display:block;
+    width:140%;
+    height:55px;
+    border-radius:3px;
+    padding:20px;
+    font-size:13px;
+    margin-bottom:13px;
+    margin-left:20px;
+}
+main footer .input2{
+    resize:none;
+    border:100%;
+    display:block;
+    width:80px;
+    height:55px;
+    border-radius:3px;
+    padding: 15px;
+    font-size: 13px;
+    margin-bottom: 13px;
+    margin-left:100px;
+    color:white;
+    text-align:center;
+    background-color:black;
+    border: 2px solid white;  
+}
+
+main footer textarea::placeholder{
+    color:#ddd;
+}
+ ::-webkit-scrollbar {
+  width: 10px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: #f1f1f1; 
+}
+ 
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #888; 
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #555; 
+}
+
+.badge {
+    display: inline-block;
+    padding: .25em .4em;
+    font-size: 75%;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: .25rem;
+}
+.badge-success {
+    color: #fff;
+    background-color: #28a745;
+}
+.badge-danger {
+    color: #fff;
+    background-color: #dc3545;
+}
+.checkbox label:after {
+  content: '';
+  display: table;
+  clear: both;
+}
+
+.overflow-auto {
+    padding-right: 5px;
+}
+
+.dataTables_filter {
+/* float: left !important;  */
+margin-bottom:5px;
+
+}
+div.dataTables_wrapper div.dataTables_filter {
+    text-align: right;
+    {# display: contents; #}
+    margin-bottom:4px;
+}
+.dataTables_wrapper .dataTables_length {
+  margin-right: 30px;
+  margin-bottom: 5px;
+}
+div.dataTables_wrapper div.dataTables_length select {
+    width: 80px;
+}
+
+    .table-container {
+        max-height: 100% !important; 
+        overflow-y: auto;
+    }
+
+ .topnav {
+  background-color: #333;
+  overflow: hidden;
+  width:100%;
+}
+
+/* Style the links inside the navigation bar */
+.topnav a {
+  float: left;
+  color: #f2f2f2;
+  text-align: center;
+  padding: 14px 16px;
+  text-decoration: none;
+  font-size: 17px;
+}
+
+/* Change the color of links on hover */
+.topnav a:hover {
+  background-color: #ddd;
+  color: black;
+}
+
+/* Add a color to the active/current link */
+.topnav a.active {
+  background-color: #04AA6D;
+  color: white;
+}   
+</style>
+
+{% endblock %}

@@ -1,0 +1,70 @@
+{% macro processorop(processor,product) %}
+    <div class="flex items-center">
+        <img src="{{processor.logo}}" class="h-16 mr-4">
+        <div class="grow">
+            <p class="font-semibold">{{processor.title}}</p>
+            <p class="text-sm">{{processor.description}}</p>
+            <p class="text-xs">{{processor.address}}</p>
+        </div>
+        <div class="{{processor.connected ? "bg-green-600" : "bg-yellow-600"}} p-2 text-white rounded">
+        {% if processor.connected %}
+            Connected
+        {% else %}
+            Pending<p class="text-xs">(Publishing disabled until connection is confirmed)</p>
+        {% endif %}
+        </div>
+    </div>
+{% endmacro %}
+
+{% set product = product ?? (craft.products.status(null).id(_productId).one() ?? null) %}
+{% set owner = product[product.productOwner ~ 'Id'].one() ?? null %}
+
+{% set processors = owner.connectedBusinesses.type('processor').all()|map((b) => {
+    id: b.id|string, 
+    title: b.title,
+    description: b.shortDescription,
+    logo: b.businessLogo.one().getUrl('thumb') ?? '',
+    address: (b.location.city ?? '') ~ ', ' ~ (b.location.state ?? '') ~ ', ' ~ (b.location.zip ?? ''),
+    lat:  b.location.lat ?? -25, 
+    lng: b.location.lng ?? 133,
+    connected: b.connectedBusinesses.id(owner.id).exists(),
+}) %}
+
+{% set processor_ops = processors|map((b) => {
+    label: _self.processorop(b,product),
+    value: b.id,
+}) %}
+
+{% if sprig.isInclude %}
+
+<div class="w-full max-w-4xl" sprig s-trigger="processor_query from:window" s-target="#presults" s-swap="innerHTML">
+    <div class="mb-4">
+        <span class="field-label">processor{{fieldInstructions('processorId',product)}}</span>
+    </div>
+    <div x-cloak x-show="processors_loading" class="w-full text-center bg-gray-300">
+        {% include '_includes/loader.twig' %}
+    </div>
+    <div id="presults" class="relative">
+{% endif %}
+    <div x-init="processors_loading = false; processors = {{processors|json_encode}};"></div>
+    {% if processor_ops|length > 0 %}
+        {% include '_includes/components/radio_input.twig' with {
+            options: processor_ops,
+            fieldname: "'fields[processorId][]'",
+            wide: true,
+            xmodel: 'processorId',
+            radio_layout: 'vertical',
+        } %}
+    {% else %}
+        <div class="alert-red block">
+        <p>There are no processors connected to <span class="font-medium">{{owner.title}}</span></p>
+        </div>
+    {% endif %}
+
+{% if sprig.isInclude %} 
+    </div>
+    <div class="w-full text-center mt-4">
+    <button type="button" class="btn-light" x-on:click="cm.set_type('processor'); open_modal('connections_modal')">Add Processor Connection</button>
+    </div>
+</div>
+{% endif %}

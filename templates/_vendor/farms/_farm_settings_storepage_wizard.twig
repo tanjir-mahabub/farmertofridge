@@ -1,0 +1,28 @@
+{% js %}
+
+window.addEventListener('load', function () {
+
+    const driver = window.driver.js.driver;
+
+    const driverObj = driver({
+    showProgress: true,
+    allowClose: false,
+    steps: [
+        { popover: { title: 'Welcome to your Farm Store Page', description: 'This is where you provide various information about your farm for the public', showButtons: ["next"] } },
+        { element: 'input[name=title]' , popover: { description: 'You can enter a short description and logo now or come back to it later.' } },
+        { popover: { description: 'Let\'s head back to begin Step 2.', showButtons: ["next"] ,
+            onNextClick() {
+                window.location = "{{siteUrl('v/wizard/goto?u=v/wizard/steps')}}";
+            }
+        }  },
+    ]
+    });
+
+    driverObj.drive();
+
+}, false);
+
+
+
+
+{% endjs %}

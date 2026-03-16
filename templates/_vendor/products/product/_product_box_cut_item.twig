@@ -1,0 +1,111 @@
+{% extends '_includes/components/multiple_max_input_item.twig' %}
+
+{% block matrix_item_content %}
+
+{# --- Safe initials to avoid null-offset errors --- #}
+{% set _hasCutType = matrix_item is defined and matrix_item.cutType is defined and matrix_item.cutType|length %}
+{% set _initialCutTypeId = _hasCutType ? (matrix_item.cutType[0].id ?? -1) : -1 %}
+{% set _initialCutOption = matrix_item.cutOption ?? null %}
+{% set _initialDescription = matrix_item.cutDescription ?? '' %}
+{% set _initialQty = matrix_item.cutWeightQuantity ?? '' %}
+
+<div class="grow"
+     x-data='{
+        cut_type: {{ _initialCutTypeId|json_encode }},
+        cut_option: {{ _initialCutOption|json_encode }}
+     }'>
+
+  <div class="w-full flex flex-col mb-4 md:ml-4">
+
+    {# Cut Type #}
+    <div class="mb-4">
+      <span class="field-label text-sm">Cut Type</span>
+      <select required class="max-w-sm"
+              x-bind:name="matrix_item_field+'[fields][cutType][]'"
+              x-model="cut_type"
+              x-on:input.stop="cut_option = null; $nextTick(() => $validate?.updateData && $validate.updateData('pdwzform'))">
+        <option disabled value="-1">Select a Cut Type</option>
+        {% for cut in cuts|sort((a, b) => a.title <=> b.title) %}
+          <option value="{{ cut.id }}" {{ cut.id == _initialCutTypeId ? 'selected' : '' }}>{{ cut.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {# Description (Quill) with character limit #}
+    <div class="mb-3 grow flex flex-col max-w-2xl"
+         x-data="{
+           quill: null,
+           content: {{ _initialDescription|json_encode }},
+           limit: 50,
+           charCount: 0,
+           initQuill() {
+             this.quill = new Quill(this.$refs.quillEditor, {
+               modules: { toolbar: [['bold','italic'], ['clean']] },
+               theme: 'snow',
+               placeholder: 'Enter description...'
+             });
+
+             if (this.content) {
+               this.quill.root.innerHTML = this.content;
+             }
+             this.charCount = this.quill.getText().trim().length;
+
+             this.quill.on('text-change', () => {
+               const max = this.limit;
+               // Quill includes a trailing newline; cap by length-1
+               if (this.quill.getLength() - 1 > max) {
+                 this.quill.deleteText(max, this.quill.getLength());
+               }
+               this.content = this.quill.root.innerHTML;
+               this.charCount = Math.min(this.quill.getText().trim().length, max);
+             });
+           }
+         }"
+         x-init="initQuill()">
+      <label class="field-label block mb-1 text-sm">Description</label>
+      <div x-ref="quillEditor" class="min-h-[70px] bg-white border border-gray-300 rounded"></div>
+      <p class="text-xs text-gray-400 mt-1">
+        You have <span x-text="limit - charCount"></span> characters remaining
+      </p>
+      <input type="hidden" x-bind:name="matrix_item_field+'[fields][cutDescription]'" x-model="content">
+    </div>
+
+    {# Cut Weight / Quantity #}
+    <div class="w-full" x-data="{ content: {{ _initialQty|json_encode }}, limit: 50 }">
+      <span class="field-label text-sm">
+        Cut Weight / Quantity {{ fieldInstructions('productBoxCuts.cutWeightQuantity')|raw }}
+      </span>
+      <textarea
+        class="mt-1"
+        rows="1"
+        x-bind:name="matrix_item_field+'[fields][cutWeightQuantity]'"
+        x-bind:maxlength="limit"
+        x-model="content"></textarea>
+      <p class="text-xs text-gray-400">You have <span x-text="limit - content.length"></span> characters remaining</p>
+    </div>
+
+  </div>
+
+  {# Dynamic Cut Options (radio) — safe find() usage #}
+  {% include '_includes/components/radio_input.twig' with {
+    options_is_var: true,
+    options: "() => { const c = (Array.isArray(cuts) ? cuts : []).find(ci => ci.id == cut_type); return (c && Array.isArray(c.cutOptions)) ? c.cutOptions : []; }",
+    fieldname: "matrix_item_field+'[fields][cutOption]'",
+    xmodel: 'cut_option',
+    required: true
+  } %}
+
+  {# Custom Image #}
+  <div class="md:ml-4 flex flex-col mb-4">
+    <span class="field-label">Custom Image</span>
+    {% include "_includes/components/file_input.twig" with {
+      fieldname: "matrix_item_field+'[fields][cutImage]'",
+      accepted_types: ['image'],
+      allow_existing: true,
+      volumes: ['images'],
+      files: matrix_item.cutImage.all() ?? []
+    } %}
+  </div>
+
+</div>
+{% endblock %}

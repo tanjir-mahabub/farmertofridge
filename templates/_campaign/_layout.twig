@@ -1,0 +1,27 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all padding="0px"></mj-all>
+      <mj-text font-family="Ubuntu, Helvetica, Arial, sans-serif" padding="0 25px" font-size="16px"></mj-text>
+      <mj-section background-color="#ffffff"></mj-section>
+    </mj-attributes>
+  </mj-head>
+  <mj-body background-color="#27292f">
+    <mj-section>
+      <mj-column background-color="#166534" width="100%" padding="25px">
+        <mj-image src="{{siteUrl}}/webassets/f2f_logo_horizontal_white.svg" alt="header image" width="300px"></mj-image>
+      </mj-column>
+    </mj-section>
+    <mj-section padding="20px">
+      <mj-column>
+        {% block email_content %}{% endblock %}
+      </mj-column>
+    </mj-section>
+    <mj-section padding-bottom="20px" padding-top="20px">
+      <mj-column>
+        <mj-text align="center" padding-bottom="20px"><a href="{{ browserVersionUrl }}">View this email in your browser</a></mj-text>
+        <mj-text align="center" font-size="14px"><a style="color: #444444" href="{{ unsubscribeUrl ?? '' }}">Unsubscribe here</a></mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

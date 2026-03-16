@@ -1,0 +1,85 @@
+{% extends "_layout.twig" %}
+
+{% block body_content %}
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold mb-6">Button Style Examples</h1>
+    
+    <div class="space-y-8">
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Default Buttons</h2>
+            <div class="flex flex-wrap gap-4">
+                <button class="btn">Default Button</button>
+                <button>Plain Button</button>
+                <button type="button">Type Button</button>
+                <button type="submit">Submit Button</button>
+                <button type="reset">Reset Button</button>
+            </div>
+        </div>
+        
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Colored Buttons</h2>
+            <div class="flex flex-wrap gap-4">
+                <button class="btn btn-green">Green Button</button>
+                <button class="btn btn-green">Blue Button</button>
+                <button class="btn btn-red">Red Button</button>
+                <button class="btn btn-yellow">Yellow Button</button>
+                <button class="btn btn-purple">Purple Button</button>
+                <button class="btn btn-dark">Dark Button</button>
+                <button class="btn btn-light">Light Button</button>
+            </div>
+        </div>
+        
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Button Sizes</h2>
+            <div class="flex flex-wrap gap-4 items-center">
+                <button class="btn btn-sm">Small Button</button>
+                <button class="btn">Default Size Button</button>
+                <button class="btn btn-lg">Large Button</button>
+            </div>
+        </div>
+        
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Disabled Buttons</h2>
+            <div class="flex flex-wrap gap-4">
+                <button class="btn" disabled>Disabled Button</button>
+                <button class="btn btn-green" disabled>Disabled Green</button>
+                <button class="btn btn-green" disabled>Disabled Blue</button>
+                <button class="btn btn-red" disabled>Disabled Red</button>
+            </div>
+        </div>
+        
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Buttons with Icons</h2>
+            <div class="flex flex-wrap gap-4">
+                <button class="btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd" />
+                    </svg>
+                    Add Item
+                </button>
+                <button class="btn btn-green">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                    Save
+                </button>
+                <button class="btn btn-red">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                    </svg>
+                    Delete
+                </button>
+            </div>
+        </div>
+        
+        <div>
+            <h2 class="text-xl font-semibold mb-4">Links as Buttons</h2>
+            <div class="flex flex-wrap gap-4">
+                <a href="#" class="btn">Link Button</a>
+                <a href="#" class="btn btn-green">Green Link</a>
+                <a href="#" class="btn btn-green">Blue Link</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

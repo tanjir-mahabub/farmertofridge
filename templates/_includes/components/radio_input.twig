@@ -1,0 +1,146 @@
+{% set select_first = select_first ?? true %}
+{% set selected = selected ?? (select_first ? (options[0].value ?? null) : null) %}
+{% set required = required ?? false %}
+{% set radio_layout = radio_layout ?? 'auto' %}
+{% if radio_layout not in ['auto','horizontal','vertical'] %}
+    {% set radio_layout = 'auto' %}
+{% endif %}
+{% set cols = cols ?? 'auto-fill' %}
+
+{% switch radio_layout %}
+  {% case "auto" %}
+    {% set _colwidth = (wide ?? false) ? 'repeat(' ~ cols ~ ',minmax(10rem,1fr))' : 'repeat(' ~ cols ~ ',minmax(6rem,1fr))' %}
+    {% set _rdtextclass = 'md:text-center md:min-w-[6rem]' %}
+    {% set _rdlblclass = 'flex-col' %}
+
+  {% case "horizontal" %}
+    {% set _colwidth = (wide ?? false) ? 'repeat(' ~ cols ~ ',minmax(10rem,1fr))' : 'repeat(' ~ cols ~ ',minmax(6rem,1fr))' %}
+    {% set _rdtextclass = 'text-center min-w-[6rem]' %}
+    {% set _rdlblclass = 'flex-col' %}
+
+  {% case "vertical" %}
+    {% set _colwidth = '' %}
+    {% set _rdtextclass = 'text-center' %}
+    {% set _rdlblclass = 'flex-col' %}
+{% endswitch %}
+
+{% set options_is_var = options_is_var ?? false %}
+{% if options != 'packingSelections'%}
+<div x-data="radioinput({{options_is_var ? options : options|json_encode}}, {{selected|json_encode}}, {{fieldname}}, {{select_first}})" {% if xmodel is defined %}x-modelable="rselected" x-model="{{xmodel}}"{% endif %} {% if xeffect is defined %}x-effect="{{xeffect}}"{% endif %}>
+    
+    <div class="flex flex-col {{cols == 'auto-fill' ? 'md:grid' : 'md:inline-grid'}} gap-2" style="grid-template-columns: {{_colwidth}};">
+    <template x-for="_op in (roptions ?? [])" :key="_op.id ?? _op.value">
+        <div x-id="['radio-op']" class="relative" x-on:click="_op.disabled
+  ? $dispatch('change-portion', { portion: _op.suggestPortion })
+  : rselected = _op.value">
+          <label class="overflow-hidden flex {{_rdlblclass}} items-center w-full h-full text-sm select-none rounded-lg border-2"
+                   x-bind:class="{
+                       'border-green-500 cursor-pointer': !_op.disabled,
+                       'border-gray-300 cursor-pointer': _op.disabled,
+                       'bg-green-700 hover:bg-green-600 text-white': rselected == _op.value && !_op.disabled,
+                       'hover:bg-green-100': rselected != _op.value && !_op.disabled,
+                       'bg-gray-100 text-gray-400': _op.disabled
+                   }">
+                <template x-if="_op.image != undefined">
+                    <div x-bind:style="{'background-image': 'url('+_op.image+')'}" 
+                       class="bg-cover bg-center w-full h-40 md:h-48"
+                         x-bind:class="{'opacity-50': _op.disabled}"></div>
+                </template>
+                <span class="block grow py-2 px-3 font-semibold {{_rdtextclass}}" x-html="_op.label"></span>
+                <template x-if="_op.details">
+                    <span class="block grow pb-2 px-3 font-semibold {{_rdtextclass}}" 
+                          x-text="_op.details" 
+                          x-bind:class="{
+                              'text-blue-100': rselected == _op.value && !_op.disabled,
+                              'text-gray-500': rselected != _op.value && !_op.disabled,
+                              'text-gray-400': _op.disabled
+                          }"></span>
+                </template>
+            </label>
+            <template x-if="_op.disabled">
+                <div class="absolute inset-0 bg-white bg-opacity-50 cursor-pointer"></div>
+            </template>
+        </div>
+    </template>
+    </div>
+    <div x-show="showDescription && getSelectedDescription()" class="mt-4 descriptionBox" x-transition>
+        <p class="text-sm text-gray-600" x-text="getSelectedDescription()"></p>
+    </div>
+    <input type="hidden" x-bind:value="rselected || ''" x-bind:name="fieldname" {% if required %}required x-validate{% endif %}>
+
+    {% if required %}
+    <div class="error-msg" x-show="!rselected">You must select an option.</div>
+    {% endif %}
+</div>
+
+{% else %}
+<div x-data="radioinput({{options_is_var ? options : options|json_encode}}, {{selected|json_encode}}, {{fieldname}}, {{select_first}})" {% if xmodel is defined %}x-modelable="rselected" x-model="{{xmodel}}"{% endif %} {% if xeffect is defined %}x-effect="{{xeffect}}"{% endif %}>
+
+  <div class="flex flex-col {{cols == 'auto-fill' ? 'md:grid' : 'md:inline-grid'}} gap-2" style="grid-template-columns: {{_colwidth}};">
+    <template x-for="_op in (roptions ?? [])" :key="_op.id ?? _op.value">
+  
+      <div x-id="['radio-op']" class="relative" x-on:click="if (!_op.disabled) rselected = _op.value">
+        <label class="overflow-hidden flex {{_rdlblclass}} items-center w-full h-full text-sm select-none rounded-lg border-2"
+               x-bind:class="{
+                 'border-green-500 cursor-pointer': !_op.disabled,
+                 'border-gray-300 cursor-not-allowed': _op.disabled,
+                 'bg-green-700 hover:bg-green-600 text-white': rselected == _op.value && !_op.disabled,
+                 'hover:bg-green-100': rselected != _op.value && !_op.disabled,
+                 'bg-gray-100 text-gray-400': _op.disabled
+               }">
+          <template x-if="_op.image != undefined">
+            <div x-bind:style="{'background-image': 'url('+_op.image+')'}"
+                   class="bg-cover bg-center w-full h-40 md:h-48"
+                 x-bind:class="{'opacity-50': _op.disabled}"></div>
+          </template>
+     <span class="block grow py-2 px-3 font-semibold {{_rdtextclass}}"
+        x-html="(_op.label || '')
+          .replace(/<p[^>]*>[\s\S]*?<\/p>/gi,'')        // drop the whole <p>…</p>
+          .replace(/<(?!br\s*\/?)[^>]+>/gi,'')           // strip any other tags except <br>
+          .trim()">
+      </span>
+        </label>
+
+        <template x-if="_op.disabled">
+          <div class="absolute inset-0 bg-white bg-opacity-50 cursor-pointer"></div>
+        </template>
+      </div>
+    </template>
+  </div>
+
+  <!-- Only for packingSelections: show plain text from <p> inside description of selected option -->
+  <div x-show="rselected" class="mt-3 p-3" x-transition>
+    <p class="text-sm text-gray-700"
+       x-text="(() => {
+         const op = (roptions || []).find(o => (o.id ?? o.value) == rselected || o.value == rselected);
+         if (!op || !op.description) return '';
+         const m = op.description.match(/<p[^>]*>(.*?)<\/p>/i);
+         const raw = m ? m[1] : op.description;
+         return raw.replace(/<[^>]*>/g,'').trim(); // 'sadasasdasd...'
+       })()">
+    </p>
+  </div>
+
+  <input type="hidden" x-bind:value="rselected || ''" x-bind:name="fieldname" {% if required %}required x-validate{% endif %}>
+  {% if required %}
+    <div class="error-msg" x-show="!rselected">You must select an option.</div>
+  {% endif %}
+</div>
+{% endif %}
+{% js %}
+
+
+{# document.addEventListener('alpine:init', () => {
+	Alpine.data('radioinput', (_options, _selected, _fieldname) => ({
+        roptions: _options, 
+        rselected: _selected, 
+        fieldname: _fieldname, 
+    }));
+  showDescription: false,
+    getSelectedDescription() { return ''; },
+    selectedDescHtml() { return ''; }
+    
+}); #}
+
+
+{% endjs %}

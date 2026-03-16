@@ -1,0 +1,216 @@
+{% set business = farm %}
+
+{% if currentUser %}
+  {% set vendorId = currentUser.vendorId[0].id %}
+{% endif %}
+
+<form method="post" accept-charset="UTF-8"
+  x-data="{
+    apiKey: '',
+    show: false,
+    testing: false, tested: false, ok: false, msg: '',
+    creating: false, created: false, createMsg: '',
+    get hasKey(){ return (this.apiKey && this.apiKey.trim().length) || ($refs.keyInput?.dataset.initial?.length > 0); },
+    get canSave(){ return this.ok && this.tested && !this.testing && this.apiKey.trim().length; },
+
+    async testConn(){
+      this.testing = true; this.msg=''; this.ok=false; this.tested=false; this.created=false; this.createMsg='';
+      try{
+        const res = await fetch('https://api.becoolcouriers.com.au/zones/csv?all=true', {
+          method: 'GET',
+          headers: { 'x-api-key': this.apiKey, 'Accept': 'application/json' }
+        });
+        if(!res.ok){ this.ok=false; this.msg = 'Error '+res.status+': '+res.statusText; }
+        else{
+          const text = await res.text();
+          this.ok=true; this.msg='Connection OK — received '+text.length+' chars';
+        }
+      }catch(e){ this.ok=false; this.msg='Request failed'; }
+      finally{ this.testing=false; this.tested=true; }
+    },
+
+    async createMethod(){
+      this.creating = true; this.created = false; this.createMsg = '';
+      try{
+        const resp = await fetch('{{ url("api/shipping/ticket") }}', { 
+       
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': '{{ craft.app.request.csrfToken|e('js') }}'
+          },
+          body: JSON.stringify({
+            farmId: {{ business.id }},
+            vendorId: {{ vendorId }},
+            customerTitle: 'Refrigerated Door to Door Delivery',
+            instructions: '<p>Refrigerated Door to Door Delivery</p>',
+            lock: true,
+            typeHandle: 'deliveryMethod',
+            site: '{{ craft.app.sites.primarySite.handle|e('js') }}'
+          })
+        });
+
+        const data = await resp.json().catch(()=>({}));
+        if(!resp.ok || !data?.ok){
+          this.createMsg = 'Failed to create shipping method';
+          if(data?.error) this.createMsg += ` — ${data.error}`;
+          this.created = false;
+        }else{
+          this.createMsg = '✅ BeCool shipping method created/updated successfully.';
+          this.created = true;
+        }
+      }catch(err){
+        this.createMsg = 'Request failed';
+        this.created = false;
+      }finally{
+        this.creating = false;
+      }
+    }
+  }"
+  x-init="apiKey = $refs.keyInput?.dataset.initial || apiKey"
+>
+  {{ csrfInput() }}
+  {{ actionInput('entries/save-entry') }}
+  {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('businesses').id) }}
+  {{ hiddenInput('entryId', business.id) }}
+
+  <div class="mb-4 flex items-center justify-end gap-2 sticky top-0 bg-white border-b border-gray-500 z-10 px-4 py-2">
+    <button type="button" @click="testConn()" class="px-3 py-2 rounded-lg border border-gray-300 hover:bg-gray-50"
+            x-text="testing ? 'Testing…' : 'Test Connection'"></button>
+    <button type="submit" class="btn-green disabled:opacity-50" :disabled="!canSave" title="Run Test Connection first">Save</button>
+  </div>
+
+  <div class="p-4 max-w-3xl">
+    <h1 class="text-2xl font-bold mb-4">Integration Hub</h1>
+
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm">
+      <div class="px-5 py-4 border-b border-gray-200">
+        <img src="https://s3-ap-southeast-2.amazonaws.com/bcrc.io/logo.png" style="width:40px"/>
+        <h2 class="text-lg font-semibold">BeCool Integration</h2>
+        <p class="text-sm text-gray-500">Enter your BeCool API key, test it, then save.</p>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <label class="block">
+          <span class="block text-sm font-medium text-gray-700 mb-1">API Key</span>
+          <div class="relative">
+            <input
+              x-ref="keyInput"
+              :type="show ? 'text' : 'password'"
+              name="fields[becoolApiIntegrationKey]"
+              x-model="apiKey"
+              @input="tested=false; ok=false; msg=''"
+              placeholder="••••••••••••••••"
+              class="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-24"
+              autocomplete="off"
+              data-initial="{{ (business.becoolApiIntegrationKey ?? '') | e('html_attr') }}"
+            />
+            <label class="absolute inset-y-0 right-0 flex items-center gap-1 pr-2 text-xs text-gray-600 cursor-pointer select-none">
+              <input type="checkbox" x-model="show" class="mr-1"> Show
+            </label>
+          </div>
+          <span class="mt-1 block text-xs" :class="tested ? (ok ? 'text-green-700' : 'text-red-700') : 'text-amber-700'">
+            <template x-if="!tested">Needs test before saving.</template>
+          </span>
+        </label>
+
+        <div class="flex items-center gap-3" x-show="tested" x-cloak>
+          <span class="inline-flex items-center text-xs px-2 py-1 rounded-full"
+            :class="ok ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'">
+            <template x-if="ok">Connected</template>
+            <template x-if="!ok">Not Connected</template>
+          </span>
+          <span class="text-sm" x-text="msg"></span>
+        </div>
+
+        <div class="mt-2 flex items-center gap-3" x-show="hasKey" x-cloak>
+          <button
+            type="button"
+            class="px-3 py-2 rounded-lg border border-blue-300 text-blue-800 hover:bg-green-50 disabled:opacity-50"
+            :disabled="!ok || !tested || creating"
+            @click="createMethod()"
+          >
+            <span x-show="!creating">Create BeCool Shipping Method</span>
+            <span x-show="creating">Creating…</span>
+          </button>
+
+          <span class="text-sm"
+                :class="created ? 'text-green-700' : 'text-red-700'"
+                x-text="createMsg"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+ <div class="p-4"> 
+ <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 max-w-3xl ">
+  <h2 class="text-2xl font-semibold text-gray-700 mb-4">How to Set Up BeCool Shipping Integration</h2>
+  
+  <p class="text-sm text-gray-600 mb-4">Follow these simple steps to integrate BeCool shipping for your farm's products.</p>
+
+  <div class="space-y-6">
+    <!-- Step 1: Enter API Key -->
+    <div class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm flex items-start gap-4">
+      <svg class="w-6 h-6 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v9.21a4.992 4.992 0 0 0-3 0V3a2.5 2.5 0 1 0-5 0v12.5a2.5 2.5 0 1 0 5 0v-5.21a4.992 4.992 0 0 0 3 0V18a2.5 2.5 0 1 0 5 0V3a2.5 2.5 0 1 0-5 0z"/>
+      </svg>
+      <div>
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Step 1: Enter API Key</h3>
+        <p class="text-sm text-gray-600">Enter your BeCool API key (contact BeCool support if you don’t have one).</p>
+      </div>
+    </div>
+
+    <!-- Step 2: Test Connection -->
+    <div class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm flex items-start gap-4">
+      <svg class="w-6 h-6 text-green-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12l5 5L19 7"/>
+      </svg>
+      <div>
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Step 2: Test Connection</h3>
+        <p class="text-sm text-gray-600">Click "Test Connection" to verify that your API key is working.</p>
+      </div>
+    </div>
+
+    <!-- Step 3: Create BeCool Shipping Method -->
+    <div class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm flex items-start gap-4">
+      <svg class="w-6 h-6 text-yellow-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9l9 5 9-5"/>
+      </svg>
+      <div>
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Step 3: Create BeCool Shipping Method</h3>
+        <p class="text-sm text-gray-600">After testing, click "Create BeCool Shipping Method" to add BeCool shipping for your farm.</p>
+      </div>
+    </div>
+
+    <!-- Step 4: Enable Suitable Location -->
+    <div class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm flex items-start gap-4">
+      <svg class="w-6 h-6 text-purple-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11l-7 7-7-7"/>
+      </svg>
+      <div>
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Step 4: Enable Suitable Locations</h3>
+        <p class="text-sm text-gray-600">Go to your BeCool dashboard, navigate to "Line Haul & Delivery", and enable the locations for delivery.</p>
+      </div>
+    </div>
+
+    <!-- Step 5: Assign BeCool Shipping Method -->
+    <div class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm flex items-start gap-4">
+      <svg class="w-6 h-6 text-red-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h7l2-7 2 7h7"/>
+      </svg>
+      <div>
+        <h3 class="text-lg font-semibold text-gray-700 mb-2">Step 5: Assign BeCool as Shipping Method</h3>
+        <p class="text-sm text-gray-600">When adding products or butchers, select BeCool as the shipping method for each product.</p>
+      </div>
+    </div>
+  </div>
+</div>
+ </div>
+
+
+  </div>
+</div>
+
+</form>
+

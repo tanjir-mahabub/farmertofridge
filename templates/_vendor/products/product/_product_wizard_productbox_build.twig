@@ -1,0 +1,51 @@
+{% set productcutsfield = getfield('productBoxCuts') %}
+
+<div class="w-full max-w-4xl">
+  {% if productbox_cutsheets is empty %}
+    <div class="alert-red">No product box cuts available.</div>
+  {% else %}
+    {# grab ALL saved blocks once #}
+    {% set all_saved_rows = product.productBoxCuts.all() ?? [] %}
+
+    {% for sheet in productbox_cutsheets %}
+      {# build this sheet's cut definitions #}
+      {% set cuts = sheet.cutsheettable|map(c => {
+        id: '' ~ c.cutType[0].id,
+        title: c.cutType[0].title,
+        cutOptions: c.cutOptions.all()|map(co => {
+          value: '' ~ co.id,
+          label: co.cutOptionName,
+          image: (co.cutOptionImage.one().getUrl('medium') ?? 'none')|raw,
+        }),
+        shortDescription: c.shortDescription,
+        showDescription: null
+      }) %}
+
+      {# get just the IDs of the cuts on this sheet #}
+      {% set sheet_cut_ids = cuts|map(c => c.id) %}
+
+      {# filter product's saved rows to only rows whose cutType matches this sheet #}
+      {% set saved_rows_for_sheet = all_saved_rows|filter(row => (
+        row.cutType|length
+        and row.cutType[0] is defined
+        and (row.cutType[0].id is defined)
+        and (row.cutType[0].id in sheet_cut_ids)
+      )) %}
+
+      <div class="mb-8 rounded border border-gray-200 p-4">
+        <h3 class="text-lg font-semibold mb-3">{{ sheet.title }}</h3>
+
+        <div class="w-full" x-data="{ cuts: {{ cuts|json_encode }} }">
+          {% include '_includes/components/cut_matrix_input.twig' with {
+            matrix_field: productcutsfield,
+            matrix_data: saved_rows_for_sheet,
+            matrix_field_name: 'fields[productBoxCuts]',
+            matrix_item_twig: dirname(_self) ~ '_product_box_cut_item.twig',
+            matrix_item_delete_text: 'Are you sure you want to delete this cut?',
+            start_index: (loop.index0 * 1000)
+          } %}
+        </div>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>

@@ -1,0 +1,490 @@
+{% include "_includes/components/asset_selector.twig" %}
+{% set cutsheet = entry ?? cutsheet %}
+{# {{dump(cutsheet.meatCategoryMultiSelect)}} #}
+{# {% set selectedValues = cutsheet.meatCategoryMultiSelect
+  |filter(o => o.selected)
+  |map(o => o.value|trim)            %} #}
+
+{# Debug, if you want #}
+{# {{ dump(selectedValues) }} #}
+
+
+{% set selectedValues =
+  (cutsheet.meatCategoryMultiSelect ?? [])
+  |filter(o => o.selected ?? false)
+  |map(o => o.value|trim)
+%}
+{# {{dump(selectedValues)}} #}
+{# 2) Query cuts where the multiselect contains any of those values #}
+{% set queryValues = (cutsheetId == 'new')
+  ? (animal is iterable ? animal : [animal])
+  : selectedValues
+%}
+
+{% set cutsheet_cuts = craft.entries()
+  .section('cutsheetCuts')
+  .meatCategoryMultiSelect(queryValues)
+  .orderBy('entrySortOrder')
+  .all()
+%}
+
+{% set hac_butcher = craft.entries()
+    .section('businesses')
+    .slug('half-a-cow-online-butcher')
+    .one() ?? false
+%}
+{# {{dump(animal)}} #}
+{% set master_cutsheet = craft.entries()
+    .section('cutsheets')
+    .relatedTo(hac_butcher.id)
+    .meatCategoryMultiSelect(
+        queryValues
+    )
+    .one() ?? false
+%}
+{% if cutsheetId != "new" %}
+
+{% embed "_includes/components/modal.twig" with {'id': 'delete_cutsheet_modal', 'width': 'max-w-xl'} %}
+  {% block content %}
+    <div class="flex flex-col items-center p-6 text-center" x-data="{deleteinput: ''}">
+        {{ inlineSvg('exclamation-triangle','w-16 h-16') }}
+        <h3 class="mb-5 text-lg font-normal text-gray-700">Are you sure you want to delete this cutsheet?</h3>
+        <p class="mb-3 text-sm">This process can not be undone.</p>
+        <p class="mb-3 text-sm">Please enter the text <span class="font-semibold">"deletethiscutsheet"</span> in the box below to proceed.</p>
+        <input type="text" class="mb-4 max-w-sm" x-model="deleteinput" autocomplete="off">
+        <div>
+        <button type="button" x-on:click="confirm_callback" x-bind:disabled="deleteinput != 'deletethiscutsheet'" class="btn-red">Yes, I'm really sure</button>
+        <button type="button" x-on:click="close_modal()" class="btn-light">No, cancel</button>
+        </div>
+    </div>
+  {% endblock %}
+{% endembed %}
+
+<form method="post" accept-charset="UTF-8" id="delete_cutsheet">
+	{{ csrfInput() }}
+	{{ actionInput('elements/delete') }}
+	{{ redirectInput('v/butchers/' ~ butcher.id ~ '/cutsheets') }}
+	{{ hiddenInput('elementId', cutsheet.id) }}
+</form>
+
+{% endif %}
+
+<form method="post" accept-charset="UTF-8" enctype="multipart/form-data" x-data="cutsheet" x-on:submit="if (!validatePackingOptions()) { $event.preventDefault(); }">
+  {{ csrfInput() }}
+  {% if cutsheetId == "new" %}
+  {{ redirectInput('v/butchers/'~ butcher.id ~'/cutsheets/{id}/edit') }}
+  {% endif %}
+  {{ actionInput('entries/save-entry') }}
+  {{ hiddenInput('sectionId', craft.app.sections.getSectionByHandle('cutsheets').id) }}
+  {{ hiddenInput('entryId', cutsheet.id) }}
+  {{ hiddenInput('typeId', cutsheet.type.id) }}
+
+  <input type="hidden" name="fields[butcherId][]" value="{{ (cutsheetId == 'new') ? butcher.id : cutsheet.butcherId.status(null).one().id }}">
+  {# {{dump(cutsheet.meatCategoryMultiSelect)}} #}
+    {# <input
+      type="hidden"
+      name="fields[meatCategoryMultiSelect][]"
+      value="{{ cutsheet.meatCategoryMultiSelect.value }}"
+    > #}
+{% if cutsheetId == 'new' %}
+  {% for v in (animal is iterable ? animal : [animal]) %}
+    <input type="hidden" name="fields[meatCategoryMultiSelect][]" value="{{ v }}">
+  {% endfor %}
+{% else %}
+  {% for v in selectedValues %}
+    <input type="hidden" name="fields[meatCategoryMultiSelect][]" value="{{ v }}">
+  {% endfor %}
+{% endif %}
+
+  <div class="flex sticky top-0 z-10 justify-between px-4 py-2 mb-4 bg-white border-b border-gray-500">
+    <button type="button" class="btn-red" {% if cutsheetId != 'new' %}x-on:click="deletecutsheet()"{% else %}disabled="disabled"{% endif %}>Delete Cutsheet</button>
+    <button type="submit" class="btn-green">Save</button>
+  </div>
+
+  <div class="p-4">
+
+  {% set packingErrors = [] %}
+  {% if cutsheet is not iterable %}
+    {% set packingErrors = cutsheet.getErrors('cutsheetPacking') ?? [] %}
+  {% endif %}
+  {% if packingErrors %}
+    <div class="p-3 mb-4 text-sm text-red-800 bg-red-100 rounded">
+      {{ packingErrors|first }}
+    </div>
+  {% endif %}
+
+  <div x-show="packingValidationError" class="p-3 mb-4 text-sm text-red-800 bg-red-100 rounded" x-text="packingValidationError"></div>
+
+  <div class="flex flex-col mb-4 w-full sm:flex-row sm:mb-0">
+
+  <div class="mr-4 grow">
+    <label for="title" class="field-label">Cutsheet Name</label>
+    <input type="text" required id="title" name="title" class="mb-4 w-full max-w-sm" placeholder="Enter Cutsheet Name" value="{{ cutsheet.title }}" required />
+  </div>
+
+  </div>
+
+  {% embed '_includes/components/expander.twig' with { expander_title: "Butchering Rates" } %}
+    {% block expander_content %}
+      
+    {% set portionRates = cutsheet.portionRates.one() ?? false %}
+      {% set portionRates_blocktype = getfield('portionRates').blockTypes[0].id %}
+
+      <input type="hidden" name="fields[portionRates]" value="" />
+      <input type="hidden" name="fields[portionRates][sortOrder][]" value="{{ portionRates.id ?? 'new1' }}" />
+      <input type="hidden" name="fields[portionRates][blocks][{{ portionRates.id ?? 'new1' }}][enabled]" value="1">
+      <input type="hidden" name="fields[portionRates][blocks][{{ portionRates.id ?? 'new1' }}][type]" value="{{ portionRates_blocktype }}">
+
+      {# 2) FIX: add parentheses around null-coalesce in the concatenation #}
+      {% set portionRatesFn = 'fields[portionRates][blocks][' ~ (portionRates.id ?? 'new1') ~ '][fields]' %}
+
+    <table>
+
+    <tr x-data="{amount: {{ moneyvalue(cutsheet.cutsheetFlatRate ?? 0) }}}">
+        <td class="py-2"><span class="mr-4 field-label">Flat Rate<span class="field-label-desc">{{fieldInstructions('cutsheetFlatRate',cutsheet)}}</span></td>
+        <td><div class="relative mr-2">
+            <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+            <input type="hidden" name="fields[cutsheetFlatRate][value]" x-model="craft_money_value(amount)">
+        </div></td>
+    </tr>
+    <tr x-data="{amount: {{ moneyvalue(cutsheet.cutsheetProcessingFee ?? 0) }}}">
+        <td class="py-2"><span class="mr-4 field-label">Processing Fee<span class="field-label-desc">{{fieldInstructions('cutsheetProcessingFee',cutsheet)}}</span></span></td>
+        <td><div class="relative mr-2">
+            <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+            <input type="hidden" name="fields[cutsheetProcessingFee][value]" x-model="craft_money_value(amount)">
+        </div></td>
+    </div>
+    <tr x-data="{amount: {{ moneyvalue(cutsheet.cutsheetTransportFee ?? 0) }}}">
+        <td class="py-2"><span class="mr-4 field-label">Transport Fee<span class="field-label-desc">{{fieldInstructions('cutsheetTransportFee',cutsheet)}}</span></span></td>
+        <td><div class="relative mr-2">
+            <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+                <span class="text-gray-500 sm:text-sm">$</span>
+            </div>
+            <input type="text" x-mask:dynamic="$money($input)" class="!w-32 !py-2 !pl-7" placeholder="0.00" x-model.debounce="amount"/>
+            <input type="hidden" name="fields[cutsheetTransportFee][value]" x-model="craft_money_value(amount)">
+        </div></td>
+    </tr>
+    </table>
+    
+    <p class="text-sm font-bold">Portion Rates</p>
+    <p class="field-label-desc">{{fieldInstructions('portionRates',cutsheet)}}</p>
+    <div class="mt-2">
+    {% set portion_names = ["Eighth","Quarter","Half","Whole"] %}
+  {% for i in ["8","4","2","1"] %}
+  {% set cr_enabled = (portionRates.fieldValues["portion" ~ i ~ "Enabled"] ?? false) %}
+  {% set cr_cost = moneyvalue(portionRates.fieldValues["portion" ~ i ~ "Cost"] ?? 0) %}
+  
+  <div class="flex items-center mb-3 last:mb-0" x-data="{amount: {{ cr_cost }}}">
+    <input type="hidden" name="{{ portionRatesFn }}[{{ 'portion' ~ i ~ 'Enabled' }}]" value="" />
+    
+    <span class="w-40 text-sm font-medium text-gray-800">
+      {{ portion_names[loop.index0] }}
+      <span class="ml-1 text-xs text-gray-500">($ / kg)</span>
+    </span>
+
+    <div class="relative mr-3">
+      <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+        <span class="text-gray-500 sm:text-sm">$</span>
+      </div>
+      <input
+        type="text"
+        x-mask:dynamic="$money($input)"
+        class="!w-28 !py-2 !pl-7 border-gray-300 rounded-md shadow-sm focus:ring-green-600 focus:border-green-600"
+        placeholder="0.00"
+        x-model.debounce="amount"
+      />
+      <input
+        type="hidden"
+        name="{{ portionRatesFn }}[{{ 'portion' ~ i ~ 'Cost' }}][value]"
+        x-model="craft_money_value(amount)"
+      />
+    </div>
+
+    {# --- Toggle switch styled like your zone example --- #}
+    <label class="inline-flex gap-2 items-center cursor-pointer">
+      <input
+        type="checkbox"
+        class="sr-only peer"
+        name="{{ portionRatesFn }}[{{ 'portion' ~ i ~ 'Enabled' }}]"
+        value="1"
+        {{ cr_enabled ? 'checked' : '' }}
+      >
+      <span
+        class="h-5 w-10 rounded-full bg-gray-300 relative transition
+               peer-checked:bg-green-600
+               after:content-[''] after:absolute after:top-0.5 after:left-0.5
+               after:h-4 after:w-4 after:bg-white after:rounded-full after:transition
+               peer-checked:after:translate-x-5">
+      </span>
+    </label>
+  </div>
+{% endfor %}
+
+    </div>
+    {% endblock %}
+  {% endembed %}
+
+  {% embed '_includes/components/expander.twig' with { expander_title: "Sausage Additives" } %}
+    {% block expander_content %}
+      <input type="hidden" name="fields[cutsheetAdditives]" value="">
+      <ul class="flex flex-wrap">
+        {% for option in getfield('cutsheetAdditives').options %}
+          <li>
+          <label class="inline-block p-2 mr-3 mb-2 bg-gray-100 rounded-md">
+            <input {% if ((cutsheet.cutsheetAdditives ?? false) ? cutsheet.cutsheetAdditives.contains(option.value) : false) %}checked{% endif %} type="checkbox" value="{{option.value}}" class="mr-1" name="fields[cutsheetAdditives][]"/>
+            <span class="text-sm">{{ option.label }}</span>
+          </label>
+          </li>
+        {% endfor %}
+      </ul>
+
+{# {% set uploadsVolume = craft.app.volumes.getVolumeByHandle('document') %}
+{% set existingAllergen = cutsheet.allergen.one() ?? null %}
+
+<div class="mb-6">
+  <label class="block mb-2 field-label">Allergen (PDF)</label>
+
+  {% if existingAllergen %}
+    <input type="hidden" name="fields[allergen][]" value="{{ existingAllergen.id }}" data-existing-allergen>
+    <div class="mb-2 text-xs text-gray-600">
+      Current:
+      <a href="{{ existingAllergen.url }}" target="_blank">{{ existingAllergen.title }}.{{ existingAllergen.extension }}</a>
+      <span class="ml-2 text-gray-400">(Uploading a new file will replace this)</span>
+    </div>
+  {% endif %}
+
+  <input type="file"
+         name="assets-allergen"
+         accept="application/pdf,.pdf"
+         data-allergen-file>
+
+  {% if uploadsVolume %}
+    <input type="hidden"
+           name="fields[allergen][uploadLocationSource]"
+           value="folder:{{ uploadsVolume.id }}"
+           data-allergen-hint
+           disabled>
+    <input type="hidden"
+           name="fields[allergen][uploadLocationSubpath]"
+           value=""
+           data-allergen-hint
+           disabled>
+  {% endif %}
+</div> #}
+     {% set existingAllergen = cutsheet.allergen.one() ?? null %}
+      <div class="flex flex-col mb-4">
+          <span class="field-label">Allergen (PDF)</span>
+             <div class="p-3 mb-3 text-sm bg-yellow-100 rounded">
+     
+        </div>
+          {% if existingAllergen %}
+              <div class="flex justify-between items-center p-3 mb-3 bg-gray-100 rounded">
+                  <div class="flex items-center">
+                      {{ inlineSvg('document-text', 'w-5 h-5 mr-2 text-gray-600') }}
+                      <span class="text-sm">{{ existingAllergen.filename }}</span>
+                  </div>
+            <a href="{{ siteUrl('pdf/' ~ existingAllergen.url) }}" target="_blank" class="text-sm text-blue-600 hover:text-blue-800">
+                View PDF
+            </a>  
+              </div>
+          {% endif %}
+
+          {# Simple file input as part of the main form - NO nested form tags #}
+          <div class="flex items-center space-x-4">
+              <input type="file" 
+                     name="fields[allergen]" 
+                     accept=".pdf" 
+                     class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+              
+              {# <button type="button" class="px-4 py-2 text-sm text-white whitespace-nowrap bg-blue-600 rounded hover:bg-blue-700" onclick="document.querySelector('form').submit()">
+                  {{ existingAllergen ? 'Replace PDF' : 'Upload PDF' }}
+              </button> #}
+          </div>
+          
+          <p class="mt-2 text-xs text-gray-500">Note: The PDF will be uploaded when you click the main "Save" button at the top of the page.</p>
+      </div>
+    {% endblock %}
+  {% endembed %}
+
+  {% embed '_includes/components/expander.twig' with { expander_title: "Packing Options" } %}
+      {% block expander_content %}
+
+      {% if cutsheetId == "new" and master_cutsheet %}
+        {% set __masterpacking = master_cutsheet.cutsheetPacking ?? [] %}
+        {% set _packingoptions = [] %}
+        {% for _masterpackingoption in __masterpacking %}
+          {% set _packingoptions = _packingoptions|merge([duplicate_matrix_block(_masterpackingoption)]) %}
+        {% endfor %}
+      {% else %}
+        {% set _packingoptions = cutsheet.cutsheetPacking ?? [] %}
+      {% endif %}
+
+      {% include '_includes/components/matrix_input.twig' with {
+          matrix_field: getfield('cutsheetPacking'),
+          matrix_data: _packingoptions,
+          matrix_field_name: 'fields[cutsheetPacking]',
+          matrix_item_twig: dirname(_self) ~ '_cutsheet_packing_option.twig',
+          matrix_item_delete_text: "Are you sure you want to delete this packing option?",
+      } %}
+      {% endblock %}
+  {% endembed %}
+
+  {% embed '_includes/components/expander.twig' with { expander_title: "Cut List" } %}
+    {% block expander_content %}
+    <input type="hidden" name="fields[cutsheettable]" value="" />
+    
+    <div x-data="cutlist" x-bind="binds">
+      {% set field = craft.app.fields.getFieldByHandle('cutsheettable') %}
+      {% set blocktype = craft.superTable.getSuperTableBlocks(field.id)[0] %}
+
+      {% set donecuts = [] %}
+      {% for cut in cutsheet.cutsheettable ?? [] %}
+        {% set donecuts = donecuts|merge([cut.cutType[0].id]) %}
+        {% set __cutfieldname = 'fields[cutsheettable]' %}
+        {% include dirname(_self) ~ '_cutsheet_edit_cut.twig' %}
+      {% endfor %}
+
+      {# ensure all cut types are in cutsheet #}
+      
+        {% set newindex = 0 %}
+        {% for cuttype in cutsheet_cuts|filter(c => c.type == 'default') %}
+          
+          {% if donecuts|indexOf(cuttype.id) == -1 %}
+            {% set __newcutoptions = [] %}
+
+            {% if (hac_butcher.id != butcher.id) and master_cutsheet %} {# disable if we're editing the master cutsheet and only if master exists #}
+              {# get cut options from master cutsheet for this cut type #}
+              {% set __mastercut = master_cutsheet.cutsheettable.all()|where(mc => mc.cutType.one().id == cuttype.id)|first %}
+              
+              {# duplicate each cut option #}
+              {% for __mastercutop in __mastercut.cutOptions ?? [] %}
+                {% set __newcutop = duplicate_matrix_block(__mastercutop) %}
+                {% set __newcutoptions = __newcutoptions|merge([__newcutop]) %}
+              {% endfor %}
+            {% endif %}
+
+            {% set cut = {
+              id: 'new'~ newindex,
+              cutType: [cuttype],
+              cutOptions: __newcutoptions,
+            }%}
+            {% set __cutfieldname = 'fields[cutsheettable]' %}
+            {% include dirname(_self) ~ '_cutsheet_edit_cut.twig' %}
+            {% set newindex = newindex+1 %}
+          {% endif %}
+        {% endfor %}
+      
+    </div>
+     {% endblock %}
+  {% endembed %}
+
+  {% embed '_includes/components/expander.twig' with { expander_title: "Offal List" } %}
+    {% block expander_content %}
+    <input type="hidden" name="fields[offaltable]" value="" />
+    
+    <div x-data="cutlist" x-bind="binds">
+      {% set field = craft.app.fields.getFieldByHandle('offaltable') %}
+      {% set blocktype = craft.superTable.getSuperTableBlocks(field.id)[0] %}
+
+      {% set donecuts = [] %}
+      {% for cut in cutsheet.offaltable ?? [] %}
+        {% set donecuts = donecuts|merge([cut.cutType[0].id]) %}
+        {% set __cutfieldname = 'fields[offaltable]' %}
+        {% include dirname(_self) ~ '_cutsheet_edit_offal.twig' %}
+      {% endfor %}
+
+      {# ensure all cut types are in cutsheet #}
+      
+        {% set newindex = 0 %}
+        {% for cuttype in cutsheet_cuts|filter(c => c.type == 'offal') %}
+          
+          {% if donecuts|indexOf(cuttype.id) == -1 %}
+            {% set __newcutoptions = [] %}
+
+            {% if (hac_butcher.id != butcher.id) and master_cutsheet %} {# disable if we're editing the master cutsheet and only if master exists #}
+              {# get cut options from master cutsheet for this cut type #}
+              {% set __mastercut = master_cutsheet.offaltable.all()|where(mc => mc.cutType.one().id == cuttype.id)|first %}
+              
+              {# duplicate each cut option #}
+              {% for __mastercutop in __mastercut.cutOptions ?? [] %}
+                {% set __newcutop = duplicate_matrix_block(__mastercutop) %}
+                {% set __newcutoptions = __newcutoptions|merge([__newcutop]) %}
+              {% endfor %}
+            {% endif %}
+
+            {% set cut = {
+              id: 'new'~ newindex,
+              cutType: [cuttype],
+              cutOptions: __newcutoptions,
+            }%}
+            {% set __cutfieldname = 'fields[offaltable]' %}
+            {% include dirname(_self) ~ '_cutsheet_edit_offal.twig' %}
+            {% set newindex = newindex+1 %}
+          {% endif %}
+        {% endfor %}
+      
+    </div>
+     {% endblock %}
+  {% endembed %}
+
+  </div>
+
+  
+</form>
+
+{% js %}
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('cutsheet', () => ({ 
+        packingValidationError: '',
+        validatePackingOptions() {
+          const options = this.$root.querySelectorAll('[id="fields[cutsheetPacking]"] .list_option');
+          if (options.length < 1) {
+            this.packingValidationError = 'Please add at least one packing option before saving this cutsheet.';
+            return false;
+          }
+          this.packingValidationError = '';
+          return true;
+        },
+        deletecutsheet() {
+          let _mdl = open_modal('delete_cutsheet_modal');
+          _mdl.confirm_callback = () => { 
+            document.getElementById('delete_cutsheet').submit()
+            close_modal('delete_cutsheet_modal');
+          };
+        }
+      })),
+      Alpine.data('cutlist', () => ({
+        cut_types: {{cutsheet_cuts|map(c => {
+          id: ""~c.id,
+          title: c.title,
+          shortDescription: c.shortDescription
+        })|json_encode|raw}},
+        init() {
+            Sortable.create(this.$root, {animation: 350, handle: '.null', dataIdAttr: 'data-id', easing: 'cubic-bezier(0.65, 0, 0.35, 1)'});
+            console.log(this.cut_types);
+        },
+        binds: {}
+      })),
+      Alpine.data('cut', (_cuttype) => ({
+        _cut_root: false,
+        cut_type: _cuttype,
+        cut_options_open: false,
+        init () {
+          this._cut_root = this.$root;
+        },
+        show_cut_options(_modalid) {
+          let _mdl = open_modal(_modalid);  
+          setTimeout(()=>{ this._cut_root.querySelector(".cut_options").scrollTo({top: 0,  behavior: "smooth"})}, 50); 
+        },
+        moveup() { sortable_swap_prev(this._cut_root); },
+        movedown() { sortable_swap_next(this._cut_root); },
+      }))
+    });
+
+{% endjs %}

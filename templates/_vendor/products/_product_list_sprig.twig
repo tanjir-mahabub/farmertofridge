@@ -1,0 +1,94 @@
+{% set _vendorId = _vendorId ?? null %}
+{% set _farmId = _farmId ?? null %}
+{% set _butcherId = _butcherId ?? null %}
+
+{# Define the table headers #}
+{% set _table_headers = [
+	{ handle: 'id', label: 'ID', sortable: false, width: 'w-16'	},
+	{ handle: 'title',	label: 'Title',	sortable: false },
+	{ handle: 'meatCategoryMultiSelect',	label: 'Meat type', sortable: false, width: 'w-16' },
+] %}
+
+{# Only show "farm" column if _farmId is NULL #}
+{% if _farmId == null %}
+	{% set _table_headers = _table_headers|merge([
+		{ handle: 'farm', label: 'Farm', sortable: false, width: 'w-16' },
+	]) %}
+{% endif %}
+
+{# Only show "butcher" column if _butcherId is NULL #}
+{% if _butcherId == null %}
+	{% set _table_headers = _table_headers|merge([
+		{ handle: 'butcher', label: 'Butcher', sortable: false, width: 'w-16' },
+	]) %}
+{% endif %}
+
+{% set _table_headers = _table_headers|merge([
+	{ handle: 'type', label: 'Type', sortable: false, width: 'w-16' },
+	{ handle: 'addon', label: 'Addon', sortable: false, width: 'w-16' },
+	{ handle: 'active',	label: 'Active', sortable: false, width: 'w-16' },
+	{ handle: 'link', label: '', sortable: false, width: 'w-16' },
+]) %}
+
+{% set sortBy = (sortBy ?? 'desc')|lower %}
+{% set orderBy = orderBy ?? _table_headers[0].handle %}
+{% set query = (query ?? false) ? ("title:*" ~ query ~ "*") : "" %}
+
+{# Determine the product owner filter based on IDs given (default: NULL) #}
+{% set productOwner = (_farmId != null) ? 'farm' : ((_butcherId != null) ? 'butcher' : null) %}
+
+{# Fetch the products #}
+{% set _products = craft.products.vendorId(_vendorId).productOwner(productOwner).farmId(_farmId).butcherId(_butcherId).status(null).search(query).all() %}
+
+{% set _table_rows = [] %}
+
+{% set _checkicon = inlineSvg('check-circle','h-6 md:w-full text-green-700') %}
+{% set _crossicon = inlineSvg('x-circle','h-6 md:w-full text-red-700') %}
+
+{# Define Data to send to table component #}
+
+{% for product in _products %}
+	{% set _animalLabels = [] %}
+	{# Here we define the html for the link, this contains an svg icon #}
+	{% set _link %}
+		<div class="block w-full text-center">
+		<a href="{{siteUrl('v/products/' ~ product.id ~ '/' ~ 'edit')}}" class="btn-green">
+		Edit {{ inlineSvg('pencil-square', 'ml-5 w-5 h-5') }}
+		</a>
+		</div>
+	{% endset %}
+	{# {{dump(product.meatCategoryMultiSelect)}} #}
+{% for opt in product.meatCategoryMultiSelect %}
+
+    {% if opt.selected %}
+        {% set _animalLabels = _animalLabels|merge([opt.label]) %}
+
+    {% endif %}
+{% endfor %}
+
+{% set _animalDisplay = _animalLabels|join(', ') %}
+	{# Create new data structure for this product row #}
+	{% set _row = {
+		id: product.id, 
+		title: product.title|truncate(50), 
+		meatCategoryMultiSelect: _animalDisplay, 
+		farm: product.farmId.one().title ?? '',
+		butcher: product.butcherId.one().title ?? '',
+		type: product.type.name|replace(' ','&nbsp;'), 
+		addon: product.availableAsAddonProduct.label ?? '', 
+		active: product.availableForPurchase ? _checkicon : _crossicon,
+		link: _link
+	} %}
+
+	{# Add this row data to list of table rows #}
+	{% set _table_rows = _table_rows|merge([_row]) %}
+{% endfor %}
+{# {{dump('hello')}} #}
+{# Render the table #}
+{% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+	_table_sortby: sortBy,
+	_table_orderby: orderBy,
+	_empty_msg: "No products found."
+} %}

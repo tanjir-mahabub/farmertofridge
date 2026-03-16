@@ -1,0 +1,104 @@
+{% extends 'shop/_private/layouts' %}
+{% set page_title = "My Orders" %}
+{# @var orders \craft\commerce\elements\Order[] #}
+{% if not currentUser %}
+  {% exit 404 %}
+{% endif %}
+
+
+
+{% block head_content %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block main %}
+
+  <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <!-- Breadcrumb -->
+    <nav class="flex py-4 text-sm" aria-label="Breadcrumb">
+      <ol class="inline-flex items-center space-x-1 md:space-x-3">
+        <li class="inline-flex items-center">
+          <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+            {{ inlineSvg('home','h-4 w-4 mr-2') }} Home
+          </a>
+        </li>
+        <li aria-current="page">
+          <div class="flex items-center">
+            <svg class="w-3 h-3 mx-1 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10" aria-hidden="true">
+              <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+            </svg>
+            <span class="ml-1 font-medium text-gray-800 md:ml-2">My Orders</span>
+          </div>
+        </li>
+      </ol>
+    </nav>
+
+    <div class="rounded-3xl border border-gray-200/70 bg-white/80 p-6 shadow-sm backdrop-blur">
+      <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div class="flex items-center">
+          <div class="bg-emerald-100 rounded-2xl p-3 mr-4 shadow-sm">
+            {{ inlineSvg('shopping-bag','h-8 w-8 text-emerald-700') }}
+          </div>
+          <div>
+            <h1 class="text-2xl font-bold text-gray-900 leading-tight">My Orders</h1>
+            <p class="text-gray-600">Track order status, view items, and revisit receipts.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 text-sm text-gray-600">
+          <div class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1">
+            Secure checkout history
+          </div>
+          <div class="hidden sm:block rounded-full border border-gray-200 bg-gray-50 px-3 py-1">
+            Updated in real time
+          </div>
+        </div>
+      </div>
+
+      {# ---------------- PENDING ORDERS ---------------- #}
+      {# <div class="mb-8">
+        <h2 class="text-xl font-semibold text-gray-800 mb-1">Pending Orders</h2>
+        <p class="text-sm text-gray-600 mb-4">Orders that need to be paid for</p>
+
+        {% set orders = craft.orders().customer(currentUser).isCompleted(false).orderBy('dateOrdered DESC').all() %}
+
+        {% if orders|length %}
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {% for order in orders %}
+              {% include dirname(_self) ~ "/_order_block.twig" with { order: order } %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-green-800">
+            <p>You don't have any pending orders.</p>
+          </div>
+        {% endif %}
+      </div> #}
+
+      {# ---------------- SUBMITTED ORDERS ---------------- #}
+      <div class="mt-10">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-800">Submitted Orders</h2>
+            <p class="text-sm text-gray-600">Orders that have been sent to farm</p>
+          </div>
+        </div>
+
+        {% set orders = craft.orders().customer(currentUser).isCompleted(true).orderBy('dateOrdered DESC').all() %}
+
+        {% if orders|length %}
+          <div class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {% for order in orders %}
+              {% include dirname(_self) ~ "/_order_block.twig" with { order: order } %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
+            <p>You don't have any submitted orders yet.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+{% endblock %}

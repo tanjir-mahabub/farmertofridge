@@ -1,0 +1,25 @@
+{% if methodId is defined %}
+
+	{# Check if we're requesting a specific method #}
+	{% if is_int(methodId) %}
+		{# get method and check it is valid #}
+		{% set method = entry ?? (craft.entries().section('shippingmethods').status(null).vendorId(vendor.id ?? 0).id(methodId).one() ?? false) %}
+		{% if method == false %}
+			{% redirect base_url ~ '/methods' %}
+		{% endif %}
+
+		{% include dirname(_self) ~ '_shipping_method.twig' with {
+      		base_url: base_url ~ '/methods/',
+    } %}
+	{% elseif methodId == "new" %}
+		{% include dirname(_self) ~ '_shipping_method_new.twig' with {
+			base_url: base_url ~ '/methods/',
+		} %}
+	{% endif %}
+
+{% else %}
+	{# display list of methods #}
+	{% include dirname(_self) ~ '_shipping_methods_list.twig' with {
+		base_url: base_url ~ '/methods',
+	} %}
+{% endif %}

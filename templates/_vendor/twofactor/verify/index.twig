@@ -1,0 +1,68 @@
+{% extends "_vendor/_layout" %}
+
+{% set page_title = "Two-Factor Verification" %}
+
+{% block content %}
+<div class="p-6 flex items-center justify-center min-h-[60vh]">
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-8 max-w-md w-full text-center">
+        <div class="w-16 h-16 bg-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
+        </div>
+
+        <h1 class="text-xl font-bold text-gray-900 mb-2">Verification Required</h1>
+        <p class="text-gray-600 mb-6">Enter the 6-digit code from your authenticator app</p>
+
+        {% if remainingAttempts is defined and remainingAttempts < 5 %}
+            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-6">
+                <p class="text-sm text-yellow-800">
+                    <strong>{{ remainingAttempts }}</strong> attempt{{ remainingAttempts != 1 ? 's' : '' }} remaining
+                </p>
+            </div>
+        {% endif %}
+
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('twofactor/verify/check') }}
+            
+            <div class="mb-6">
+                <input type="text" 
+                       name="code" 
+                       id="code" 
+                       class="w-full text-center text-3xl font-mono tracking-[0.5em] px-4 py-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                       placeholder="000000"
+                       maxlength="6" 
+                       pattern="[0-9]{6}"
+                       autocomplete="one-time-code"
+                       inputmode="numeric"
+                       autofocus
+                       required>
+            </div>
+            
+            <button type="submit" class="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors">
+                Verify & Continue
+            </button>
+        </form>
+
+        <p class="mt-6 text-sm text-gray-500">
+            Open your authenticator app to view your code
+        </p>
+
+        <div class="mt-6 pt-6 border-t border-gray-200">
+            <a href="{{ siteUrl('login') }}" class="text-sm text-gray-500 hover:text-green-600 flex items-center justify-center gap-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+                Back to Login
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('code').addEventListener('input', function(e) {
+        this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+    });
+</script>
+{% endblock %}

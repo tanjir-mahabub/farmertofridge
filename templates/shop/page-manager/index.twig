@@ -1,0 +1,486 @@
+{% requireLogin %}
+
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}" data-theme="light">
+<head>
+  {% include '_includes/_head.twig' %}
+</head>
+<body class="min-h-screen bg-gray-100">
+<div class="min-h-screen">
+  <header class="flex flex-col gap-3 justify-between bg-gray-800 px-4 py-3 md:flex-row md:items-center">
+    <h1 class="text-lg font-bold text-white opacity-90">Shop Page Management</h1>
+    <div class="flex flex-wrap gap-2 items-center">
+      <a href="{{ url('adminv2/dashboard') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Dashboard</a>
+      <a href="{{ url('adminv2/shop-page-management') }}" class="px-3 py-2 text-xs text-white bg-gray-900 rounded border border-gray-900 hover:bg-black">Shop Page</a>
+      <a href="{{ url('adminv2/custom-fee') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Custom Fee</a>
+      <a href="{{ url('adminv2/api-tools') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">API Tools</a>
+      <a href="{{ url('adminv2/invoice-management') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Invoice</a>
+      <a href="{{ url('shop') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">View Shop</a>
+      <a href="{{ cpUrl('') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Craft Admin</a>
+      <a href="{{ url('logout') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Logout</a>
+    </div>
+  </header>
+
+  <main class="w-full p-4 lg:p-8">
+<style>
+  [x-cloak] { display: none !important; }
+</style>
+
+<script>
+  window.__shopPageManagerConfig = {
+    initialSections: {{ sectionsJson|raw }},
+    filterTypeOptions: {{ filterTypeOptionsJson|raw }},
+    ruleOptions: {{ ruleOptionsJson|raw }},
+    filterValueOptions: {{ filterValueOptionsJson|raw }}
+  };
+</script>
+
+<div class="w-full" x-data="shopPageManager(window.__shopPageManagerConfig)">
+  <div class="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+    Signed in as {{ currentUser.email }}. This page is restricted to {{ (allowedEmails ?? [])|join(', ') }}.
+  </div>
+
+  <form method="post" action="{{ actionUrl('hacmod/shop-page/save') }}" class="space-y-6">
+    {{ csrfInput() }}
+    {{ redirectInput('adminv2/shop-page-management') }}
+    <input type="hidden" name="sectionsJson" :value="serializedSections">
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" @click="addSection()" class="btn bg-green-600 border-green-600 text-white hover:bg-green-700">Add Section</button>
+      <button type="submit" class="btn bg-gray-900 border-gray-900 text-white hover:bg-black">Save All Changes</button>
+    </div>
+
+    <template x-if="sections.length === 0">
+      <div class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">
+        No sections configured yet.
+      </div>
+    </template>
+
+    <template x-for="(section, sIndex) in sections" :key="section.uid">
+      <div class="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600" x-text="'Section ' + (sIndex + 1)"></span>
+            <input type="text" x-model="section.title" class="w-72 rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold" placeholder="Section title">
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="moveSectionUp(sIndex)" class="btn-light text-xs">Up</button>
+            <button type="button" @click="moveSectionDown(sIndex)" class="btn-light text-xs">Down</button>
+            <button type="button" @click="duplicateSection(sIndex)" class="btn-light text-xs">Duplicate</button>
+            <button type="button" @click="removeSection(sIndex)" class="btn-light text-xs text-red-700 border-red-300 hover:bg-red-50">Remove</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <label class="text-sm font-medium text-gray-700">
+            <span class="mb-1 block">Enabled</span>
+            <input type="checkbox" x-model="section.enabled" class="h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500">
+          </label>
+
+          <label class="text-sm font-medium text-gray-700">
+            <span class="mb-1 block">Emoji</span>
+            <input type="text" x-model="section.emoji" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="e.g. 🔥">
+          </label>
+
+          <label class="text-sm font-medium text-gray-700 md:col-span-2">
+            <span class="mb-1 block">Tagline</span>
+            <input type="text" x-model="section.tagline" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Short description under heading">
+          </label>
+
+          <label class="text-sm font-medium text-gray-700">
+            <span class="mb-1 block">Filter Type</span>
+            <select x-model="section.filterType" @change="onSectionFilterTypeChange(section)" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+              <template x-for="opt in filterTypeOptions" :key="opt.value">
+                <option :value="opt.value" x-text="opt.label"></option>
+              </template>
+            </select>
+            <span class="mt-1 block text-xs text-gray-500" x-text="filterTypeHelp(section.filterType)"></span>
+          </label>
+
+          <label class="text-sm font-medium text-gray-700">
+            <span class="mb-1 block">Items to Show</span>
+            <input type="number" min="1" x-model.number="section.itemLimit" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+          </label>
+
+          <label class="text-sm font-medium text-gray-700 md:col-span-2">
+            <span class="mb-1 block">Accent Color</span>
+            <div class="flex items-center gap-3">
+              <input type="color" :value="section.accentColor" @input="setAccentColor(section, $event.target.value)" class="h-10 w-16 rounded-md border border-gray-300 p-1 bg-white">
+              <input type="text" x-model="section.accentColor" @input="setAccentColor(section, section.accentColor)" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="#166534">
+            </div>
+            <span class="mt-1 block text-xs text-gray-500">Pick heading color for this section.</span>
+          </label>
+
+          <div class="md:col-span-2" x-show="section.filterType === 'filter_builder' || section.filterType === 'multi_filter'" x-cloak>
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-gray-800">Filter Builder Rules</h3>
+              <button type="button" @click="addRule(section)" class="btn bg-green-600 border-green-600 text-white hover:bg-green-700 text-xs">Add Filter</button>
+            </div>
+            <div class="space-y-2">
+              <template x-for="(rule, rIndex) in section.rules" :key="rule.uid">
+                <div class="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[220px_1fr_auto]">
+                  <select x-model="rule.type" class="rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    <template x-for="opt in ruleOptions" :key="opt.value">
+                      <option :value="opt.value" x-text="opt.label"></option>
+                    </template>
+                  </select>
+                  <input type="text" x-model="rule.value" class="rounded-md border border-gray-300 px-3 py-2 text-sm" :placeholder="ruleHint(rule.type)">
+                  <button type="button" @click="removeRule(section, rIndex)" class="btn-light text-xs text-red-700 border-red-300 hover:bg-red-50">Remove</button>
+                  <div class="md:col-span-3" x-show="ruleValueOptionsFor(rule.type).length > 0" x-cloak>
+                    <div class="mb-2" x-show="rule.type === 'product_ids'" x-cloak>
+                      <input type="text" x-model="rule.productSearchTerm" class="w-full rounded-md border border-gray-300 px-3 py-2 text-xs" placeholder="Search products by title or id">
+                    </div>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                      <template x-for="(opt, idx) in filteredRuleValueOptions(rule)" :key="rule.uid + '-rule-opt-' + optionKey(opt, idx)">
+                        <button
+                          type="button"
+                          @click="toggleRuleValueOption(rule, opt)"
+                          class="rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                          :style="isRuleValueSelected(rule.value, opt) ? 'background:#dcfce7;border-color:#86efac;color:#166534;' : ''"
+                          x-text="optionDisplay(opt)">
+                        </button>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+                Add multiple rules to combine filters. Example: Product Type + Animal Category + Attributes.
+              </div>
+              <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700" x-show="section.filterType === 'multi_filter'" x-cloak>
+                <span class="font-semibold text-gray-800">Generated Multi Filter Value</span>
+                <div class="mt-1 break-all" x-text="multiFilterPreview(section)"></div>
+              </div>
+            </div>
+          </div>
+
+          <label class="text-sm font-medium text-gray-700 md:col-span-2" x-show="section.filterType !== 'filter_builder' && section.filterType !== 'multi_filter'" x-cloak>
+            <span class="mb-1 block">Filter Value</span>
+            <input type="text" x-model="section.filterValue" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="Legacy filter value">
+          </label>
+
+          <div class="md:col-span-2" x-show="section.filterType !== 'filter_builder' && section.filterType !== 'multi_filter' && filterValueOptionsFor(section.filterType).length > 0" x-cloak>
+            <span class="block text-xs font-semibold text-gray-600">Quick Options (click to add/remove)</span>
+            <div class="mt-2" x-show="section.filterType === 'choose_products'" x-cloak>
+              <input type="text" x-model="section.productSearchTerm" class="w-full rounded-md border border-gray-300 px-3 py-2 text-xs" placeholder="Search products by title or id">
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <template x-for="(opt, idx) in filteredFilterValueOptions(section)" :key="section.uid + '-filter-opt-' + optionKey(opt, idx)">
+                <button
+                  type="button"
+                  @click="toggleFilterValueOption(section, opt)"
+                  class="rounded-full border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                  :style="isFilterValueSelected(section.filterValue, opt) ? 'background:#dcfce7;border-color:#86efac;color:#166534;' : ''"
+                  x-text="optionDisplay(opt)">
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div class="pt-2">
+      <button type="submit" class="btn bg-gray-900 border-gray-900 text-white hover:bg-black">Save All Changes</button>
+    </div>
+  </form>
+</div>
+  </main>
+</div>
+
+<script>
+  function shopPageManager(config) {
+    const uid = () => Math.random().toString(36).slice(2, 10);
+    const isHexColor = (value) => /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(value || '').trim());
+    const normalizeHexColor = (value) => {
+      const raw = String(value || '').trim();
+      if (!isHexColor(raw)) return '';
+      if (raw.length === 4) {
+        const r = raw[1];
+        const g = raw[2];
+        const b = raw[3];
+        return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+      }
+      return raw.toLowerCase();
+    };
+    const accentClassToHex = {
+      'text-green-800': '#166534',
+      'text-green-700': '#15803d',
+      'text-green-600': '#16a34a',
+      'text-emerald-700': '#047857',
+      'text-emerald-800': '#065f46',
+      'text-gray-800': '#1f2937',
+      'text-gray-700': '#374151',
+      'text-blue-700': '#1d4ed8',
+      'text-blue-800': '#1e40af',
+      'text-red-700': '#b91c1c',
+      'text-red-800': '#991b1b',
+    };
+    const initialAccentColor = (value) => {
+      const raw = String(value || '').trim();
+      if (isHexColor(raw)) return normalizeHexColor(raw);
+      if (accentClassToHex[raw]) return accentClassToHex[raw];
+      return '#166534';
+    };
+    const parseMultiFilterString = (value) => {
+      const rows = [];
+      const raw = String(value || '').trim();
+      if (!raw) return rows;
+      raw.split(';').forEach((part) => {
+        const text = String(part || '').trim();
+        if (!text) return;
+        const idx = text.indexOf('=');
+        if (idx <= 0) return;
+        const key = text.slice(0, idx).trim().toLowerCase();
+        const val = text.slice(idx + 1).trim();
+        if (!key || !val) return;
+        rows.push({ uid: uid(), type: key, value: val, productSearchTerm: '' });
+      });
+      return rows;
+    };
+    const rulesToMultiFilterString = (rules) => {
+      if (!Array.isArray(rules)) return '';
+      return rules
+        .map((r) => ({
+          type: String(r.type || '').trim().toLowerCase(),
+          value: String(r.value || '').trim(),
+        }))
+        .filter((r) => r.type && r.value)
+        .map((r) => `${r.type}=${r.value}`)
+        .join(';');
+    };
+    const defaultSection = () => ({
+      uid: uid(),
+      enabled: true,
+      title: 'New Section',
+      emoji: '',
+      tagline: '',
+      filterType: 'filter_builder',
+      filterValue: '',
+      productSearchTerm: '',
+      itemLimit: 16,
+      accentText: 'text-green-800',
+      accentColor: '#166534',
+      accentColorDirty: false,
+      rules: [],
+    });
+    const defaultRule = () => ({ uid: uid(), type: 'product_type', value: '', productSearchTerm: '' });
+
+    const sections = Array.isArray(config.initialSections) ? config.initialSections.map((s) => ({
+      uid: uid(),
+      enabled: !!s.enabled,
+      title: s.title || '',
+      emoji: s.emoji || '',
+      tagline: s.tagline || '',
+      filterType: s.filterType || 'filter_builder',
+      filterValue: s.filterValue || '',
+      productSearchTerm: '',
+      itemLimit: Number(s.itemLimit || 16),
+      accentText: s.accentText || '',
+      accentColor: initialAccentColor(s.accentText || ''),
+      accentColorDirty: false,
+      rules: Array.isArray(s.rules) ? s.rules.map((r) => ({ uid: uid(), type: r.type || 'product_type', value: r.value || '', productSearchTerm: '' })) : [],
+    })).map((section) => {
+      if (section.filterType === 'multi_filter' && (!section.rules || section.rules.length === 0) && section.filterValue) {
+        section.rules = parseMultiFilterString(section.filterValue);
+      }
+      return section;
+    }) : [];
+
+    return {
+      sections: sections.length ? sections : [defaultSection()],
+      filterTypeOptions: config.filterTypeOptions || [],
+      ruleOptions: config.ruleOptions || [],
+      filterValueOptions: config.filterValueOptions || {},
+      get serializedSections() {
+        const cleaned = this.sections.map((s) => {
+          const filterType = String(s.filterType || 'filter_builder').trim();
+          const rules = Array.isArray(s.rules)
+            ? s.rules
+                .map((r) => ({ type: String(r.type || '').trim(), value: String(r.value || '').trim() }))
+                .filter((r) => r.type && r.value)
+            : [];
+          return {
+          enabled: !!s.enabled,
+          title: String(s.title || '').trim(),
+          emoji: String(s.emoji || '').trim(),
+          tagline: String(s.tagline || '').trim(),
+          filterType: filterType,
+          filterValue: filterType === 'multi_filter'
+            ? rulesToMultiFilterString(rules)
+            : String(s.filterValue || '').trim(),
+          itemLimit: Number(s.itemLimit || 16),
+          accentText: s.accentColorDirty
+            ? normalizeHexColor(s.accentColor) || '#166534'
+            : String(s.accentText || '').trim(),
+          rules: rules,
+          };
+        }).filter((s) => s.title !== '');
+        return JSON.stringify(cleaned);
+      },
+      addSection() { this.sections.push(defaultSection()); },
+      removeSection(index) { this.sections.splice(index, 1); },
+      duplicateSection(index) {
+        const src = this.sections[index];
+        this.sections.splice(index + 1, 0, {
+          uid: uid(),
+          enabled: !!src.enabled,
+          title: (src.title || 'Section') + ' Copy',
+          emoji: src.emoji || '',
+          tagline: src.tagline || '',
+          filterType: src.filterType || 'filter_builder',
+          filterValue: src.filterValue || '',
+          productSearchTerm: '',
+          itemLimit: Number(src.itemLimit || 16),
+          accentText: src.accentText || '',
+          accentColor: initialAccentColor(src.accentText || ''),
+          accentColorDirty: false,
+          rules: Array.isArray(src.rules) ? src.rules.map((r) => ({ uid: uid(), type: r.type, value: r.value, productSearchTerm: '' })) : [],
+        });
+      },
+      moveSectionUp(index) {
+        if (index <= 0) return;
+        const item = this.sections.splice(index, 1)[0];
+        this.sections.splice(index - 1, 0, item);
+      },
+      moveSectionDown(index) {
+        if (index >= this.sections.length - 1) return;
+        const item = this.sections.splice(index, 1)[0];
+        this.sections.splice(index + 1, 0, item);
+      },
+      addRule(section) { section.rules.push(defaultRule()); },
+      removeRule(section, index) { section.rules.splice(index, 1); },
+      setAccentColor(section, value) {
+        if (!section) return;
+        const normalized = normalizeHexColor(value);
+        section.accentColor = normalized || '#166534';
+        section.accentColorDirty = true;
+      },
+      onSectionFilterTypeChange(section) {
+        if (!section) return;
+        if (section.filterType === 'multi_filter' && (!section.rules || section.rules.length === 0) && section.filterValue) {
+          section.rules = parseMultiFilterString(section.filterValue);
+        }
+      },
+      multiFilterPreview(section) {
+        return rulesToMultiFilterString(section.rules);
+      },
+      normalizeOption(option) {
+        if (option && typeof option === 'object') {
+          return {
+            value: String(option.value ?? '').trim(),
+            label: String(option.label ?? option.value ?? '').trim(),
+          };
+        }
+        const str = String(option ?? '').trim();
+        return { value: str, label: str };
+      },
+      optionValue(option) {
+        return this.normalizeOption(option).value;
+      },
+      optionDisplay(option) {
+        return this.normalizeOption(option).label;
+      },
+      optionKey(option, index) {
+        const normalized = this.normalizeOption(option);
+        return (normalized.value || normalized.label || 'opt') + '-' + String(index);
+      },
+      filterValueOptionsFor(type) {
+        const values = this.filterValueOptions[type] || [];
+        if (!Array.isArray(values)) return [];
+        return values.map((v) => this.normalizeOption(v)).filter((v) => v.value !== '');
+      },
+      ruleValueOptionsFor(type) {
+        return this.filterValueOptionsFor(type);
+      },
+      filteredFilterValueOptions(section) {
+        const options = this.filterValueOptionsFor(section.filterType);
+        if (section.filterType !== 'choose_products') {
+          return options;
+        }
+        const term = String(section.productSearchTerm || '').trim().toLowerCase();
+        if (!term) {
+          return options;
+        }
+        return options.filter((opt) => {
+          const label = String(opt.label || '').toLowerCase();
+          const value = String(opt.value || '').toLowerCase();
+          return label.includes(term) || value.includes(term);
+        });
+      },
+      filteredRuleValueOptions(rule) {
+        const options = this.ruleValueOptionsFor(rule.type);
+        if (rule.type !== 'product_ids') {
+          return options;
+        }
+        const term = String(rule.productSearchTerm || '').trim().toLowerCase();
+        if (!term) {
+          return options;
+        }
+        return options.filter((opt) => {
+          const label = String(opt.label || '').toLowerCase();
+          const value = String(opt.value || '').toLowerCase();
+          return label.includes(term) || value.includes(term);
+        });
+      },
+      normalizeCsv(value) {
+        return String(value || '')
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v !== '');
+      },
+      isValueSelected(currentValue, option) {
+        const target = this.optionValue(option).toLowerCase();
+        return this.normalizeCsv(currentValue).some((v) => v.toLowerCase() === target);
+      },
+      toggleCsvValue(currentValue, option) {
+        const next = this.normalizeCsv(currentValue);
+        const target = this.optionValue(option);
+        const idx = next.findIndex((v) => v.toLowerCase() === target.toLowerCase());
+        if (idx >= 0) {
+          next.splice(idx, 1);
+        } else {
+          next.push(target);
+        }
+        return next.join(',');
+      },
+      isFilterValueSelected(currentValue, option) {
+        return this.isValueSelected(currentValue, option);
+      },
+      toggleFilterValueOption(section, option) {
+        section.filterValue = this.toggleCsvValue(section.filterValue, option);
+      },
+      isRuleValueSelected(currentValue, option) {
+        return this.isValueSelected(currentValue, option);
+      },
+      toggleRuleValueOption(rule, option) {
+        rule.value = this.toggleCsvValue(rule.value, option);
+      },
+      ruleHint(type) {
+        const found = this.ruleOptions.find((o) => o.value === type);
+        return found ? found.hint : '';
+      },
+      filterTypeHelp(type) {
+        const map = {
+          filter_builder: 'Use Add Filter rows below to combine rules.',
+          choose_products: 'Pick products from list. Saved value is comma-separated product IDs.',
+          on_sale: 'Shows products with active discount only.',
+          most_popular: 'Filter Value is per-farm cap (for example 1).',
+          multi_filter: 'Use Add Filter rows below. Legacy value is generated automatically.',
+          product_type: 'Select one or more product types.',
+          search: 'Keyword search in product titles.',
+          price_range: 'Use min-max format, for example 100-300.',
+          freezer_size: 'Select one or more freezer sizes.',
+          animal_category: 'Select one or more animal categories.',
+          max_weight: 'Maximum product weight in kg.',
+          random: 'Randomized section order.',
+          all: 'No filter; show all products.',
+        };
+        return map[type] || 'Choose a filter type and value.';
+      },
+    };
+  }
+</script>
+{% include '_includes/_scripts.twig' %}
+</body>
+</html>

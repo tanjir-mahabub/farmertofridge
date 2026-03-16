@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticket Received | Farmer to Fridge</title>
+    <style>
+        body { font-family: 'Lato', Arial, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 20px 0; }
+        .logo { max-width: 150px; }
+        .content { background: #f9f9f9; padding: 30px; border-radius: 5px; }
+        .ticket-id { 
+            font-size: 28px; 
+            letter-spacing: 2px; 
+            color: #61ce70;
+            font-weight: bold;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .footer { 
+            text-align: center; 
+            margin-top: 30px; 
+            font-size: 12px; 
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="{{ siteUrl('webassets/F2F.png') }}" alt="Farmer to Fridge" class="logo">
+        </div>
+        
+        <div class="content">
+            <h2 style="text-align: center; color: #61ce70;">Your Ticket Has Been Received</h2>
+            <p>Hello {{ user.fullName ?? ticket.firstName ~ ' ' ~ ticket.lastName }},</p>
+            <p>Thank you for contacting Farmer to Fridge. We’ve successfully created your support ticket and our team will review it shortly.</p>
+            
+            <div class="ticket-id">Ticket #{{ ticket.id }}</div>
+            
+            <p><strong>Title:</strong> {{ ticket.title }}</p>
+            {% if ticket.shortDescription is defined and ticket.shortDescription %}
+                <p><strong>Description:</strong> {{ ticket.shortDescription }}</p>
+            {% endif %}
+            {% if ticket.orderNumber is defined and ticket.orderNumber %}
+                <p><strong>Order Number:</strong> {{ ticket.orderNumber }}</p>
+            {% endif %}
+            
+            <p>We’ll get back to you as soon as possible. You can reply to this email if you need to add more details.</p>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; {{ "now"|date("Y") }} Farmer to Fridge. All rights reserved.</p>
+            <p>
+                <a href="https://halfacow.farm" style="color: #61ce70;">Visit our website</a> | 
+                <a href="https://facebook.com/localmeatlocalfarmers" style="color: #61ce70;">Facebook</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

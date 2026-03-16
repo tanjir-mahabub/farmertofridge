@@ -1,0 +1,114 @@
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = "Personal Details" %}
+
+{% block main %}
+
+	{% macro errorList(errors) %}
+		{% if errors %}
+			{{ ul(errors, {class: 'errors'}) }}
+		{% endif %}
+	{% endmacro %}
+
+	{% set user = user ?? currentUser %}
+
+    <div class="max-w-7xl mx-auto px-6 py-12">
+        <!-- Breadcrumb -->
+        <nav class="flex py-4 text-sm" aria-label="Breadcrumb">
+            <ol class="inline-flex items-center space-x-1 md:space-x-3">
+                <li class="inline-flex items-center">
+                    <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+                        {{inlineSvg('home','h-4 w-4 mr-2')}}
+                        Home
+                    </a>
+                </li>
+                <li>
+                    <div class="flex items-center">
+                        <svg class="w-3 h-3 mx-1 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+                        </svg>
+                        <a href="{{ url('shop/customer/settings') }}" class="ml-1 text-gray-500 hover:text-gray-700 md:ml-2">Account Settings</a>
+                    </div>
+                </li>
+                <li aria-current="page">
+                    <div class="flex items-center">
+                        <svg class="w-3 h-3 mx-1 text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
+                        </svg>
+                        <span class="ml-1 font-medium text-gray-800 md:ml-2">Personal Details</span>
+                    </div>
+                </li>
+            </ol>
+        </nav>
+
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <!-- Header with back button -->
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <a href="{{ url('shop/customer/settings') }}" class="flex items-center text-blue-600 hover:text-blue-800 mr-4">
+                        {{inlineSvg('arrow-left','h-4 w-4 mr-1')}}
+                        <span class="text-sm">Back</span>
+                    </a>
+                    <h1 class="text-2xl font-semibold text-gray-800">Personal Details</h1>
+                </div>
+            </div>
+
+            {% if user.hasErrors() %}
+                <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded-md">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            {{inlineSvg('exclamation-circle','h-5 w-5 text-red-500')}}
+                        </div>
+                        <div class="ml-3">
+                            <p class="text-sm">Unable to save your profile. Please check the form for errors.</p>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <form method="post" accept-charset="UTF-8" enctype="multipart/form-data">
+                {{ csrfInput() }}
+                {{ actionInput('users/save-user') }}
+                {{ hiddenInput('userId', user.id) }}
+                {{ redirectInput('shop/customer/settings') }}
+
+                <div class="grid gap-6 mb-6 md:grid-cols-2">
+                    <div>
+                        <label for="fullName" class="field-label">Full Name</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                {{inlineSvg('user','h-5 w-5 text-gray-400')}}
+                            </div>
+                            <input type="text" id="fullName" name="fullName" value="{{user.fullName}}" class="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-3" required>
+                        </div>
+                        {{ _self.errorList(user.getErrors('fullName')) }}
+                    </div>
+                    <div>
+                        <label for="email" class="field-label">Email Address</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                {{inlineSvg('envelope','h-5 w-5 text-gray-400')}}
+                            </div>
+                            <input type="email" id="email" name="email" value="{{user.email}}" class="bg-gray-100 border border-gray-300 text-gray-600 text-sm rounded-lg block w-full pl-10 p-3" readonly disabled>
+                        </div>
+                        <span class="text-xs text-gray-500 mt-1 block">Contact support to change your email address</span>
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-200 pt-4 mt-6">
+                    <div class="flex justify-between items-center">
+                        <a href="{{url('shop/customer/settings')}}" class="btn-light">
+                            {{inlineSvg('x-mark','h-4 w-4 mr-2')}}
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn-green">
+                            {{inlineSvg('check','h-4 w-4 mr-2')}}
+                            Save Changes
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+{% endblock %}

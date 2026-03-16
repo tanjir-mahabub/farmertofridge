@@ -1,0 +1,92 @@
+{% extends '_includes/components/matrix_input_item.twig' %}
+
+{% block matrix_item_content %}
+    <div class="grow mr-2">
+    
+        <div class="mb-3">
+            <span class="field-label">Name</span>
+            <input type="text" x-bind:name="matrix_item_field+'[fields][awardName]'" class="" placeholder="Enter Name" value="{{ matrix_item.awardName ?? 'New Award' }}" />
+        </div>          
+
+        <div class="flex flex-col max-w-2xl"
+     x-data="{
+        quill: null,
+        content: `{{ matrix_item.awardDescription ?? '' }}`,
+        limit: 200,
+        charCount: 0,
+        initQuill() {
+            this.quill = new Quill(this.$refs.quillEditor, {
+                modules: {
+                    toolbar: [['bold', 'italic'], ['clean']]
+                },
+                theme: 'snow',
+                placeholder: 'Enter award description...'
+            });
+
+            if (this.content) {
+                this.quill.root.innerHTML = this.content;
+                this.charCount = this.quill.getText().trim().length;
+            }
+
+            this.quill.on('text-change', () => {
+                this.enforceLimit();
+                this.content = this.quill.root.innerHTML;
+                this.charCount = this.quill.getText().trim().length;
+            });
+        },
+        enforceLimit() {
+            const text = this.quill.getText().trim();
+            if (text.length <= this.limit) return;
+
+            const delta = this.quill.getContents();
+            let length = 0;
+            let opsToKeep = [];
+
+            for (const op of delta.ops) {
+                if (length >= this.limit) break;
+                if (typeof op.insert === 'string') {
+                    const remaining = this.limit - length;
+                    if (op.insert.length <= remaining) {
+                        opsToKeep.push(op);
+                        length += op.insert.length;
+                    } else {
+                        opsToKeep.push({ ...op, insert: op.insert.substring(0, remaining) });
+                        length = this.limit;
+                    }
+                } else {
+                    opsToKeep.push(op);
+                }
+            }
+
+            this.quill.setContents({ ops: opsToKeep });
+            this.quill.setSelection(this.quill.getLength(), 0);
+        }
+     }"
+     x-init="initQuill()"
+>
+    <label class="field-label">Description</label>
+    <div x-ref="quillEditor" class="min-h-[70px] bg-white border border-gray-300 rounded"></div>
+    <p class="text-xs text-gray-400 mt-1">
+        You have <span x-text="limit - charCount"></span> characters remaining
+    </p>
+    <input type="hidden" x-bind:name="matrix_item_field+'[fields][awardDescription]'" x-model="content">
+</div>
+
+        <div class="mb-3">
+            <span class="field-label">Link</span>
+            <input type="text" class="w-96" x-bind:name="matrix_item_field+'[fields][awardLink]'" class="" placeholder="Award Website Link" value="{{ matrix_item.awardLink ?? '' }}" />
+        </div> 
+    </div>
+
+    <div class="flex flex-col mb-4">
+        <span class="field-label">Image</span>
+
+        {% include "_includes/components/file_input.twig" with {
+            'fieldname' : "matrix_item_field+'[fields][awardImage]'",
+            'accepted_types' : ['image'],
+            'allow_existing' : true,
+            'volumes': ['images'],
+            'files': matrix_item.awardImage.all() ?? []
+        }%}
+    </div>
+{% endblock %}

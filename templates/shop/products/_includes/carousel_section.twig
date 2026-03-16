@@ -1,0 +1,254 @@
+{#
+  _includes/carousel_section.twig
+  Variables:
+    sectionId       - unique id string for the track element
+    sectionTitle    - heading text
+    sectionEmoji    - emoji or short icon string
+    sectionTagline  - sub-heading description
+    sectionProducts - array of Product elements
+    viewAllUrl      - href for "view all" link (optional)
+    location        - location array passed through from parent
+    accentBg        - optional tailwind bg class for the header strip (default: bg-green-50)
+    accentText      - optional tailwind text class for the header emoji/title (default: text-green-800)
+#}
+
+{% if sectionProducts is defined and sectionProducts|length > 0 %}
+{% set _accentBg   = accentBg   ?? 'bg-green-50' %}
+{% set _accentRaw = (accentText ?? 'text-green-800')|trim %}
+{% set _accentIsHex = _accentRaw matches '/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/' %}
+{% set _accentTextClass = _accentIsHex ? '' : _accentRaw %}
+{% set _accentTextStyle = _accentIsHex ? 'color: ' ~ _accentRaw ~ ';' : '' %}
+<style>
+  .shop-carousel-card {
+    flex: 0 0 256px;
+    width: 256px;
+    min-width: 256px;
+    max-width: 256px;
+  }
+  @media (max-width: 640px) {
+    .shop-carousel-card {
+      flex: 0 0 240px;
+      width: 240px;
+      min-width: 240px;
+      max-width: 240px;
+    }
+  }
+  .shop-carousel-card,
+  .shop-carousel-card * {
+    min-width: 0;
+  }
+</style>
+
+<section class="mx-8" x-data="{
+  prev() { $refs.track.scrollBy({ left: -320, behavior: 'smooth' }) },
+  next() { $refs.track.scrollBy({ left: 320, behavior: 'smooth' }) },
+  drag: { active: false, startX: 0, scrollLeft: 0 },
+  onMouseDown(e) {
+    this.drag.active = true;
+    this.drag.startX = e.pageX - $refs.track.offsetLeft;
+    this.drag.scrollLeft = $refs.track.scrollLeft;
+    $refs.track.style.cursor = 'grabbing';
+    $refs.track.style.userSelect = 'none';
+  },
+  onMouseMove(e) {
+    if (!this.drag.active) return;
+    e.preventDefault();
+    const x = e.pageX - $refs.track.offsetLeft;
+    $refs.track.scrollLeft = this.drag.scrollLeft - (x - this.drag.startX);
+  },
+  onMouseUp() {
+    this.drag.active = false;
+    $refs.track.style.cursor = 'grab';
+    $refs.track.style.userSelect = '';
+  }
+}">
+
+  {# Section header #}
+  <div class="flex justify-between items-end mb-5 px-1">
+    <div class="flex items-start gap-3 min-w-0">
+      <span class="text-4xl leading-none select-none">{{ sectionEmoji }}</span>
+      <div class="min-w-0">
+        <h2 class="text-xl sm:text-2xl leading-tight font-extrabold break-words [overflow-wrap:anywhere] {{ _accentTextClass }}" {% if _accentTextStyle %}style="{{ _accentTextStyle }}"{% endif %}>{{ sectionTitle }}</h2>
+        {% if sectionTagline is defined and sectionTagline %}
+        <p class="text-xs sm:text-sm text-gray-500 mt-0.5 break-words [overflow-wrap:anywhere]">{{ sectionTagline }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0 ml-4">
+      {# Prev/Next arrows #}
+      <button @click="prev()" aria-label="Scroll left"
+        class="hidden sm:flex p-2 rounded-full bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+      </button>
+      <button @click="next()" aria-label="Scroll right"
+        class="hidden sm:flex p-2 rounded-full bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        </svg>
+      </button>
+
+      {% if viewAllUrl is defined and viewAllUrl %}
+      <a href="{{ viewAllUrl }}" class="text-sm font-semibold text-green-700 hover:text-green-900 flex items-center gap-1 transition-colors">
+        View all
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        </svg>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Carousel track #}
+  <div x-ref="track"
+    class="flex gap-5 overflow-x-auto pb-4 -mx-4 px-4"
+    style="scrollbar-width: none; -ms-overflow-style: none; cursor: grab;"
+    @mousedown="onMouseDown($event)"
+    @mousemove="onMouseMove($event)"
+    @mouseup="onMouseUp()"
+    @mouseleave="onMouseUp()">
+
+    {% for product in sectionProducts %}
+      {% set productImage   = product.image.one() %}
+      {% set productOwner   = product.productOwner == 'farm' ? product.farmId.one : product.butcherId.one %}
+      {% set product_prices = productGetPrices(product) %}
+      {% set firstPrice     = product_prices|first %}
+      {% set priceRowsWithDiscount = productGetPrices(product, false, true)|default([]) %}
+      {% set kgRowsWithDiscount = productGetKgPrice(product, true)|default([]) %}
+      {% set cardWeight = null %}
+      {% set cardWeightLabel = '' %}
+      {% set fromPriceFinal = firstPrice %}
+      {% set fromPriceOriginal = null %}
+      {% set fromPriceHasDiscount = false %}
+      {% set perKgFinal = null %}
+      {% set perKgOriginal = null %}
+      {% set perKgHasDiscount = false %}
+      {% if product.type.handle == 'wholeAnimal' %}
+        {% set selectedPortion = priceRowsWithDiscount['8'] is defined ? '8' : (priceRowsWithDiscount|keys|first) %}
+        {% set portionPriceData = selectedPortion ? (priceRowsWithDiscount[selectedPortion] ?? null) : null %}
+        {% if portionPriceData and portionPriceData.final is defined %}
+          {% set fromPriceFinal = portionPriceData.final %}
+          {% set fromPriceOriginal = portionPriceData.original ?? null %}
+          {% set fromPriceHasDiscount = portionPriceData.hasDiscount is defined and portionPriceData.hasDiscount and fromPriceOriginal and fromPriceOriginal > fromPriceFinal %}
+        {% endif %}
+        {% set kgData = selectedPortion ? (kgRowsWithDiscount[selectedPortion] ?? null) : null %}
+        {% if kgData and kgData.final is defined %}
+          {% set perKgFinal = kgData.final %}
+          {% set perKgOriginal = kgData.original ?? null %}
+          {% set perKgHasDiscount = kgData.hasDiscount is defined and kgData.hasDiscount and perKgOriginal and perKgOriginal > perKgFinal %}
+        {% endif %}
+        {% if product.dressedWeight and product.dressedWeight > 0 %}
+          {% set cardWeight = product.dressedWeight %}
+          {% set cardWeightLabel = product.isBoxedWeight ? 'Boxed Weight' : 'Dressed Weight' %}
+        {% endif %}
+      {% else %}
+        {% set baseData = priceRowsWithDiscount['1'] ?? (priceRowsWithDiscount|first) %}
+        {% if baseData and baseData.final is defined %}
+          {% set fromPriceFinal = baseData.final %}
+          {% set fromPriceOriginal = baseData.original ?? null %}
+          {% set fromPriceHasDiscount = baseData.hasDiscount is defined and baseData.hasDiscount and fromPriceOriginal and fromPriceOriginal > fromPriceFinal %}
+        {% endif %}
+        {% set baseWeight = (baseData and baseData.weight is defined and baseData.weight) ? baseData.weight : (product.weight ?? (product.defaultVariant.weight ?? 0)) %}
+        {% if baseWeight and baseWeight > 0 %}
+          {% if baseData and baseData.final is defined %}
+            {% set perKgFinal = baseData.final / baseWeight %}
+            {% set perKgOriginal = baseData.original is defined ? (baseData.original / baseWeight) : null %}
+            {% set perKgHasDiscount = baseData.hasDiscount is defined and baseData.hasDiscount and perKgOriginal and perKgOriginal > perKgFinal %}
+          {% endif %}
+          {% set cardWeight = baseWeight %}
+          {% set cardWeightLabel = product.isBoxedWeight ? 'Boxed Weight' : 'Weight' %}
+        {% endif %}
+      {% endif %}
+
+      {% if fromPriceFinal > 0 %}
+      <article class="shop-carousel-card bg-white rounded-none border border-gray-100 shadow-none hover:shadow-none hover:-translate-y-1 transition-all duration-200 flex flex-col overflow-hidden group">
+
+        {# Image #}
+        <a href="{{ product.url }}{% if location is defined and location|length %}?l={{ location|join(',') }}{% endif %}"
+           class="block relative overflow-hidden" style="height:176px;">
+          {% if productImage %}
+          {% set _imgW  = productImage.getUrl({ width: 400, format: 'webp', quality: 60 }) %}
+          {% set _imgFb = productImage.getUrl({ width: 400, format: 'jpg',  quality: 65 }) %}
+          <picture>
+            <source type="image/webp" srcset="{{ _imgW }}">
+            <img src="{{ _imgFb }}" alt="{{ product.title }}" width="400" height="176"
+                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                 loading="lazy" decoding="async">
+          </picture>
+          {% else %}
+          <div class="w-full h-full bg-gray-100 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          {% endif %}
+          <div class="absolute inset-0 bg-black opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+        </a>
+
+        {# Body #}
+        <a href="{{ product.url }}{% if location is defined and location|length %}?l={{ location|join(',') }}{% endif %}"
+           class="p-4 flex flex-col flex-grow min-w-0">
+
+          {# Farm name + state #}
+          <p class="text-xs text-gray-600 truncate mb-1 max-w-full">
+            {{ productOwner.title ?? '' }}
+          </p>
+          <p class="text-xs text-gray-500 truncate mb-1 max-w-full">
+            {% if productOwner.location.state %} {{ productOwner.location.state }}{% endif %}
+          </p>
+
+          {# Product title #}
+          <h3 class="text-sm font-bold text-gray-800 mb-3 line-clamp-2 capitalize leading-snug flex-grow break-words [overflow-wrap:anywhere]">
+            {{ product.title|title }}
+          </h3>
+
+          {# Price / weight / $/kg #}
+          <div class="mb-3">
+            <span class="text-sm font-semibold text-green-700">
+              From ${{ fromPriceFinal|number_format(2, '.', ',') }}
+              {% if fromPriceHasDiscount and fromPriceOriginal %}
+              <span class="ml-1 text-xs font-normal text-gray-500 line-through">${{ fromPriceOriginal|number_format(2, '.', ',') }}</span>
+              {% endif %}
+            </span>
+            <div class="flex items-baseline gap-x-3 mt-0.5">
+              {% if cardWeight is not null %}
+              <span class="text-xs text-gray-500">{{ cardWeight|number_format(2, '.', ',') }}kg {% if cardWeightLabel %}{{ cardWeightLabel }}{% endif %}</span>
+              {% endif %}
+              {% if cardWeight is not null and perKgFinal is not null %}
+              <span class="text-xs px-1 text-green-500 text-gray-300">·</span>
+              {% endif %}
+              {% if perKgFinal is not null %}
+              <span class="text-xs text-gray-400">
+                ${{ perKgFinal|number_format(2, '.', ',') }}/kg
+                {% if perKgHasDiscount and perKgOriginal %}
+                <span class="ml-1 line-through">${{ perKgOriginal|number_format(2, '.', ',') }}/kg</span>
+                {% endif %}
+              </span>
+              {% endif %}
+            </div>
+          </div>
+
+          {# Freezer size tags #}
+          {% set _freezerOpts = product.maxFreezerSize ?? [] %}
+          {% if _freezerOpts|length %}
+          <div class="flex flex-wrap gap-1">
+            {% for opt in _freezerOpts %}
+              {% if opt %}
+              <span class="inline-block px-1.5 py-0.5 text-[10px] font-medium rounded bg-gray-800 text-white leading-tight">
+                {{ opt.label|replace({'+':''}) }}
+              </span>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+
+        </a>
+      </article>
+      {% endif %}
+    {% endfor %}
+
+  </div>
+</section>
+{% endif %}

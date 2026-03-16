@@ -1,0 +1,177 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Invoice #{{ orderNumber }}</title>
+  <style>
+    body { font-family: DejaVu Sans, Arial, sans-serif; font-size:12px; color:#111; }
+    h1 { font-size:20px; margin:0 0 8px; }
+    .muted { color:#666; }
+    .row { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { padding:8px; border-bottom:1px solid #e5e5e5; text-align:left; vertical-align:top; }
+    .right { text-align:right; }
+    .logo { max-width:180px; height:auto; margin-bottom:8px; }
+    .item-meta { margin-top:4px; font-size:11px; }
+    .totals td { border-bottom:none; }
+    .address{
+      color: blue;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <div>
+      <h1>Invoice #{{ orderNumber }}</h1>
+      <div class="muted">Date: {{ orderDate ?: (_order and _order.dateOrdered ? _order.dateOrdered|date('j F Y g:ia') : '—') }}</div>
+      <div class="muted">Status: {{ status ?: (_order and _order.isCompleted ? 'Completed' : (_order ? 'Pending' : '—')) }}</div>
+      {% if trackingCode %}<div class="muted">Tracking: {{ trackingCode }}</div>{% endif %}
+    </div>
+
+    <!-- Company details (added) -->
+    <div class="right">
+     <p><strong>ABN : </strong> <span> 45658813506</span></p>
+      <p class="address">www.farmertofridge.com.au</p>
+      <p><strong>Half A Cow Online PTY LTD trading as Farmer To Fridge </strong></p>
+      <p><strong>Address PO Box : </strong> <span> Nairne 1999 SA 5252</span></p>
+    </div>
+  </div>
+
+  {# Payments (success only) #}
+  {% if transactions|length %}
+    {% set successfulTx = transactions|filter(tx => tx.status == 'success') %}
+    {% if successfulTx|length %}
+      <h3 class="mt-6 mb-2 text-base font-semibold">Payments</h3>
+      <table class="w-full text-sm border-collapse">
+        <thead>
+          <tr>
+            <th class="text-left py-2 border-b">Date</th>
+            <th class="text-left py-2 border-b">Status</th>
+            <th class="text-left py-2 border-b">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in successfulTx %}
+            <tr>
+              <td class="py-1 border-b">{{ tx.dateCreated|datetime('short') }}</td>
+              <td class="py-1 border-b" style="color:#047857;font-weight:600">{{ tx.status|capitalize }}</td>
+              <td class="py-1 border-b">
+                {{ (tx.paymentAmount ?? tx.amount)|number_format(2, '.', ',') }}
+                {{ tx.paymentCurrency ?? tx.currency }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  {% endif %}
+
+  <div class="row" style="margin-top:16px">
+    <div>
+      <strong>Bill From</strong><br>
+      <span class="muted">{{ siteUrl() }}</span>
+    </div>
+    <div>
+      <strong>Bill To</strong><br>
+      {% if billing %}
+        {% if billing.email %}<span class="muted">{{ billing.email }}</span><br>{% endif %}
+        {{ billing.firstName ?? '' }} {{ billing.lastName ?? '' }}<br>
+        {% if billing.company %}{{ billing.company }}<br>{% endif %}
+        {{ billing.address ?? '' }}<br>
+        {{ billing.city ?? '' }} {{ billing.state ?? '' }} {{ billing.postcode ?? '' }}<br>
+        {{ billing.country ?? '' }}<br>
+      {% else %}
+        <span class="muted">Not supplied</span>
+      {% endif %}
+    </div>
+    <div>
+      <strong>Ship To</strong><br>
+      {% if shipping %}
+        {{ shipping.firstName ?? '' }} {{ shipping.lastName ?? '' }}<br>
+        {{ shipping.address ?? '' }}<br>
+        {{ shipping.city ?? '' }} {{ shipping.state ?? '' }} {{ shipping.postcode ?? '' }}<br>
+        {{ shipping.country ?? '' }}<br>
+        {{ shipping.phone ?? '' }}<br>
+        {% if shipping.deliveryType %}<span class="muted">Delivery type: {{ shipping.deliveryType }}</span>{% endif %}
+      {% else %}
+        <span class="muted">Not supplied</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th class="right">Qty</th>
+        <th class="right">Unit</th>
+        <th class="right">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for i in items %}
+        {% set qty             = i.quantity ?? 1 %}
+        {% set boxesPerUnit    = i.shippingBoxes ?? 0 %}
+        {% set totalBoxes      = boxesPerUnit * qty %}
+        {% set basePrice       = i.shippingBase ?? 0 %}
+        {% set extraBoxPrice   = i.shippingExtraBoxPrice ?? i.extraBoxPrice ?? 0 %}
+        {% set extraBoxes      = totalBoxes > 0 ? (totalBoxes - 1) : 0 %}
+        {% set computedShip    = totalBoxes > 0 ? (basePrice + (extraBoxes * extraBoxPrice)) : 0 %}
+        <tr>
+          <td>
+            {{ i.name }}
+            {% set hasShip = (i.shippingTotal is defined and i.shippingTotal > 0) %}
+            {% if hasShip %}
+              <div class="item-meta muted">
+                Shipping: {{ i.shippingLabel ?? '—' }}
+                {% if i.shippingTotal is defined and i.shippingTotal is not null %}
+                  • Cost total: <strong>${{ i.shippingTotal|number_format(2) }}</strong>
+                {% endif %}
+              </div>
+            {% endif %}
+          </td>
+          <td class="right">{{ i.quantity }}</td>
+          <td class="right">{{ i.unitPrice|number_format(2) }}</td>
+          <td class="right">{{ i.lineTotal|number_format(2) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+<table class="totals">
+  <tr>
+    <td class="right" style="width:80%;">Subtotal (items):</td>
+    <td class="right" style="width:20%;"> {{ subtotal|number_format(2) }}</td>
+  </tr>
+
+  {# Adjustments, styled like totals rows #}
+  {% if adjustments is defined and adjustments|length %}
+    {% for a in adjustments %}
+      <tr>
+        <td class="right">
+          {# Label: "Shipping", "Payment fee", etc. + optional name #}
+
+          {% if a.name %} {{ a.name }}{% endif %}
+      
+        </td>
+        <td class="right">{{ a.amount|number_format(2, '.', ',') }}</td>
+      </tr>
+    {% endfor %}
+  {% endif %}
+
+  <tr>
+    <td class="right"><strong>Grand Total:</strong></td>
+    <td class="right"><strong> {{ grandTotal|number_format(2) }}</strong></td>
+  </tr>
+</table>
+
+  {% if customerNote %}
+    <div style="margin-top:12px">
+      <strong>Customer Note</strong><br>
+      <div class="muted">{{ customerNote }}</div>
+    </div>
+  {% endif %}
+</body>
+</html>

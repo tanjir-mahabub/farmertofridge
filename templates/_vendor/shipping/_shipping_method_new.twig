@@ -1,0 +1,35 @@
+
+{% if (methodType is defined and methodType in ['deliveryMethod','pickupMethod']) %}
+    {% set method = {
+        id: '',
+        title: 'New Shipping Method',
+        type: (craft.app.sections.getEntryTypesByHandle(methodType)|first),
+    } 
+    %}
+
+    {% include dirname(_self) ~ '_shipping_method.twig' %}
+{% else %}
+
+	<div class="p-4">
+			<h2 class="font-bold text-xl">Add New Shipping Method</h2>
+
+			<div x-data="{type:''}">
+
+				{% set __pts = [{value:'deliveryMethod',label:'Delivery'},{value:'pickupMethod',label:'Pickup'}] %}
+
+				<div class="flex flex-col my-4">
+					<span class="field-label">Method Type</span>
+					{% include '_includes/components/radio_input.twig' with {
+						options: __pts,
+						fieldname: "'product-type'",
+						xmodel: 'type',
+					} %}
+				</div>
+                
+				<button class="btn-green" type="button" x-bind:disabled="type == ''" x-on:click="window.location.href = '{{siteUrl(base_url)}}/new/'+type+'\/'">Create</button>
+
+			</div>
+	</div>
+
+
+{% endif %}

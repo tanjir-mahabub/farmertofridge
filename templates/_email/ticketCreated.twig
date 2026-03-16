@@ -1,0 +1,40 @@
+
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>New Ticket Created</title>
+  <style>
+    body { font-family: Arial, sans-serif; color:#333; font-size:14px; line-height:1.6; }
+    .container { max-width:600px; margin:0 auto; padding:20px; border:1px solid #eee; background:#fafafa; }
+    h1 { font-size:20px; margin-bottom:10px; color:#444; }
+    .meta { margin-bottom:20px; }
+    .meta p { margin:4px 0; }
+    .description { background:#fff; border:1px solid #ddd; padding:15px; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>New Ticket Created</h1>
+
+    <div class="meta">
+      <p><strong>Ticket ID:</strong> {{ ticket.id }}</p>
+      <p><strong>Name:</strong> {{ user.fullName|trim }}</p>
+      <p><strong>Email:</strong> {{ user.email  }}</p>
+      {# {% if userPhone %}
+        <p><strong>Phone:</strong> {{ userPhone }}</p>
+      {% endif %} #}
+      <p><strong>Status:</strong> {{ ticket.ticketStatus }}</p>
+    
+    </div>
+
+    <h2>Description</h2>
+    <div class="description">
+      {{ ticket.shortDescription|nl2br }}
+    </div>
+
+    <p style="margin-top:30px;">This ticket was created on {{ "now"|date("F j, Y, g:i a") }}.</p>
+  </div>
+</body>
+</html>

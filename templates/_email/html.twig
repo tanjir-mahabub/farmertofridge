@@ -1,0 +1,7 @@
+{% set mjmltext %}
+    {% include '_email/mjml.twig' with {
+        template: emailKey
+    } %}
+{% endset %}
+
+{{mjmltext|mjmlCli}}

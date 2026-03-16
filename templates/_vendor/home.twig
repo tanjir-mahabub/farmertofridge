@@ -1,0 +1,28 @@
+{% if "/v/home" not in craft.app.request.url  %}
+    {% redirect "/v/home" %}
+{% endif %}
+
+{% extends '_vendor/_layout.twig' %}
+
+{% set page_title = "Home" %}
+
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between grow pr-4 lg:px-4 lg:py-2 bg-gray-900">
+  <button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="bg-green-800 p-2 leading-none lg:hidden text-white">{{inlineSvg('bars-3','h-6')}}</button>
+	<h2 class="text-lg lg:text-2xl font-bold text-white opacity-80">Global Dashboard</h2>
+  <a href="{{siteUrl('v/wizard')}}" class="btn-dark text-xs p-2">Setup Wizard</a>
+</div>		
+{% endblock %}
+
+{% block dashboard_content %}
+
+{% if currentUser.admin %}
+  <div class="p-4 bg-gray-100 w-full h-full overflow-y-auto text-center flex items-center justify-center">
+      <p>Please login as a vendor to view dashboard.</p>
+  </div>
+
+{% else %}
+  {% include '_vendor/dashboard/_global_dashboard.twig' %}
+{% endif %}  
+
+{% endblock %}

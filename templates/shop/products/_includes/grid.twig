@@ -1,0 +1,89 @@
+<!-- Template: {{ _self }}.twig -->
+{# @var products \craft\commerce\elements\Product[] #}
+
+<div class="my-8">
+  <div class="grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    {% for product in products %}
+
+      <article class="bg-white rounded-none shadow-none overflow-hidden hover:shadow-none transition-all duration-300 h-full border border-gray-100 flex flex-col transform hover:-translate-y-1 min-w-0">
+        <div class="relative overflow-hidden">
+          <a href="{{ product.url }}{% if location is defined and location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}" class="block relative w-full h-56 bg-cover bg-center bg-gray-100" style="background-image: url('{{product.image.one().url() ?? ''}}')">
+            <div class="absolute inset-0 bg-black opacity-0 hover:opacity-10 transition-opacity duration-300"></div>
+            {% set badgeClass = "" %}
+            {% if product.type.handle == "productBox" %}
+              {% set badgeClass = "bg-red-600 text-white" %}
+            {% elseif product.type.handle == "wholeAnimal" %}
+              {% set badgeClass = "bg-green-600 text-white" %}
+            {% elseif product.type.handle == "normalProduct" %}
+              {% set badgeClass = "bg-yellow-500 text-black" %}
+            {% endif %}
+            <span class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg absolute top-3 left-3 shadow-sm {{ badgeClass }}">{{product.type.name|title}}</span>
+          </a>
+        </div>
+        <div class="p-5 flex flex-col flex-grow min-w-0">
+          <div class="mb-3">
+            <a href="{{ (product.productOwner == 'farm') ? (product.farmId.one.url ?? '#') : (product.butcherId.one.url ?? '#') }}{% if location is defined and location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}" class="text-sm text-gray-600 font-medium hover:text-green-700 transition-colors capitalize inline-flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+              </svg>
+              {{(product.productOwner=="farm") ? (product.farmId.one.title ?? '') : (product.butcherId.one.title ?? '')}}
+            </a>
+          </div>
+          <div class="mb-4">
+            <h2>
+              <a class="block text-lg font-bold text-gray-800 hover:text-green-700 transition-colors capitalize mb-1 break-words [overflow-wrap:anywhere]" href="{{ product.url }}{% if location is defined and location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}">
+                {{ product.title|title }}
+              </a>
+            </h2>
+            <div class="flex items-center mt-2">
+             {% if product.type.handle == 'wholeAnimal' %}
+                      {# {% set map = productGetKgPrice(product) %}
+                      {% set perKg = map is iterable
+                          ? (attribute(map, 1)|default(attribute(map, '1')|default(0)))
+                          : (map|default(0)) %}
+                      <span class="text-base font-semibold text-green-700 bg-green-50 px-2 py-1 rounded-md">
+                        ${{ perKg|number(2) }}<span class="text-xs font-normal text-gray-500 ml-1">/KG</span>
+                      </span>
+                    {% else %}
+                      {% set perKg = productGetKgPrice(product)|default(0) %}
+                      <span class="text-base font-semibold text-green-700 bg-green-50 px-2 py-1 rounded-md">
+                        ${{ perKg|number(2) }}<span class="text-xs font-normal text-gray-500 ml-1">/KG</span>
+                      </span>
+                    {% endif %} #}
+                     
+              {# <span class="text-base font-semibold text-green-700 bg-green-50 px-2 py-1 rounded-md">${{(productGetKgPrice(product))}}<span class="text-xs font-normal text-gray-500 ml-1">/KG</span></span> #}
+              
+              {% if product.defaultVariant.stock > 0 %}
+                <span class="text-xs font-medium text-green-600 ml-auto bg-green-50 px-2 py-1 rounded-md flex items-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  In Stock
+                </span>
+              {% else %}
+                <span class="text-xs font-medium text-red-600 ml-auto bg-red-50 px-2 py-1 rounded-md flex items-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Out of Stock
+                </span>
+              {% endif %}
+            </div>
+          </div>
+          <p class="text-sm text-gray-600 line-clamp-2 flex-grow">
+            {{ product.shortDescription ?? '&nbsp;' }}
+          </p>
+          <div class="mt-4 pt-4 border-t border-gray-100">
+            <a href="{{ product.url }}{% if location is defined and location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}" class="btn btn-green w-full flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              View Product
+            </a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>

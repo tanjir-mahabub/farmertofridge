@@ -1,0 +1,106 @@
+{% extends "_vendor/_layout" %}
+
+{% set page_title = "Enable Two-Factor Authentication" %}
+
+{% block content %}
+<div class="p-6 max-w-2xl">
+    {# Page Header #}
+    <div class="mb-8">
+        <a href="{{ siteUrl('v/two-factor/setup') }}" class="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1 mb-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+            </svg>
+            Back to Two-Factor Settings
+        </a>
+        <h1 class="text-2xl font-bold text-gray-900 mb-2">🔐 Set Up Two-Factor Authentication</h1>
+        <p class="text-gray-600">Follow these steps to secure your account</p>
+    </div>
+
+    {% if error is defined %}
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div class="flex items-center gap-3">
+                <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p class="text-red-800 font-medium">{{ error }}</p>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        {# Step 1: QR Code #}
+        <div class="mb-8">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-white font-bold text-sm">1</div>
+                <h2 class="text-lg font-semibold text-gray-900">Scan QR Code</h2>
+            </div>
+            <p class="text-gray-600 mb-4 ml-11">
+                Open your authenticator app (Google Authenticator, Microsoft Authenticator, Authy, etc.) and scan this QR code:
+            </p>
+            
+            <div class="ml-11 bg-gray-50 rounded-lg p-6 text-center">
+                <div class="inline-block bg-white p-4 rounded-lg shadow-sm mb-4">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={{ qrCodeUri|url_encode }}" 
+                         alt="QR Code" 
+                         class="w-48 h-48">
+                </div>
+                
+                <div class="mt-4 p-4 bg-white rounded-lg border border-dashed border-gray-300">
+                    <p class="text-xs text-gray-500 uppercase tracking-wide mb-2">Can't scan? Enter this code manually:</p>
+                    <code class="text-sm font-mono bg-gray-100 px-3 py-2 rounded block break-all">{{ secret }}</code>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-8 border-gray-200">
+
+        {# Step 2: Verification #}
+        <div>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-white font-bold text-sm">2</div>
+                <h2 class="text-lg font-semibold text-gray-900">Enter Verification Code</h2>
+            </div>
+            <p class="text-gray-600 mb-4 ml-11">
+                Enter the 6-digit code shown in your authenticator app:
+            </p>
+            
+            <form method="post" accept-charset="UTF-8" class="ml-11">
+                {{ csrfInput() }}
+                {{ actionInput('twofactor/setup/verify') }}
+                
+                <div class="mb-6">
+                    <input type="text" 
+                           name="code" 
+                           id="code" 
+                           class="w-48 text-center text-2xl font-mono tracking-widest px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                           placeholder="000000"
+                           maxlength="6" 
+                           pattern="[0-9]{6}"
+                           autocomplete="one-time-code"
+                           inputmode="numeric"
+                           autofocus
+                           required>
+                </div>
+                
+                <div class="flex gap-3">
+                    <button type="submit" class="px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        Verify & Enable
+                    </button>
+                    <a href="{{ siteUrl('v/two-factor/setup') }}" class="px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-lg transition-colors">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('code').addEventListener('input', function(e) {
+        this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+    });
+</script>
+{% endblock %}

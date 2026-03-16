@@ -1,0 +1,197 @@
+{% extends "_layout.twig" %}
+{% set page_title = "About Us" %}
+
+{% block body_content %}
+
+{# Get the correct About entry (by slug or ID) #}
+{# Use whichever you prefer and comment the other out #}
+{% set entry = craft.entries().section('about').slug('about-page-details').one() %}
+{# {% set entry = craft.entries().id(63536).one() %} #}
+
+{% if not entry %}
+  <div class="container mx-auto px-6 py-12">No About entry found.</div>
+{% endif %}
+
+{# Matrix field handle from your UI: aboutMatrix #}
+{% set blocks = entry ? entry.aboutMatrix : null %}
+
+{# Pull blocks by TYPE handles #}
+{% set mission     = blocks ? blocks.type('ourmission').one()    : null %}
+{% set valuesBlock = blocks ? blocks.type('ourvalue').one()      : null %}
+{% set valueCards  = blocks ? blocks.type('ourvaluecards').all() : [] %}
+{% set teamBlock   = blocks ? blocks.type('ourteam').one()       : null %}
+{% set teamCards   = blocks ? blocks.type('ourteamcards').all()  : [] %}
+
+{# ------------------ HERO ------------------ #}
+{# <section class="relative w-full py-32 bg-gradient-to-r from-emerald-700 to-emerald-900 text-white">
+  <div class="absolute inset-0 bg-pattern opacity-10"></div>
+  <div class="container mx-auto px-6 relative z-10">
+    <div class="max-w-3xl">
+      <h1 class="text-4xl md:text-5xl font-bold mb-6">Our Story</h1>
+      <p class="text-xl text-emerald-100">Connecting local meat producers with conscious consumers for a healthier food system.</p>
+    </div>
+  </div>
+</section> #}
+
+<div class="relative bg-gradient-to-r from-green-800 to-green-600 overflow-hidden w-full">
+  <div class="absolute inset-0 overflow-hidden">
+    <img src="{{ siteUrl('assets/images/products-hero-bg.jpg') }}" alt="Farm and business partners" class="w-full h-full object-cover opacity-20">
+    <div class="absolute inset-0 bg-gradient-to-r from-green-900/90 to-green-700/70"></div>
+  </div>
+  
+  <div class="relative max-w-7xl mx-auto px-4 py-12 sm:px-6 sm:py-16 lg:py-24 lg:px-8">
+    <div class="max-w-3xl">
+      <h1 class="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl mb-4">
+     Our Story
+      </h1>
+      <p class="mt-4 text-xl text-green-50 max-w-2xl">
+      Connecting local meat producers with conscious consumers for a healthier food system.
+      </p>
+    </div>
+  </div>
+</div>
+
+
+{# ------------------ MISSION ------------------ #}
+{% if mission %}
+<section class="py-20 bg-white">
+  <div class="container max-w-7xl mx-auto px-6 " >
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+      {% if mission.image.one() %}
+        <div>
+          <img src="{{ mission.image.one().url }}" alt="{{ mission.titleMission }}" class="rounded-xl shadow-lg w-full h-auto">
+        </div>
+      {% endif %}
+      <div>
+        <span class="text-emerald-600 font-medium">OUR MISSION</span>
+        <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2">{{ mission.titleMission }}</h2>
+        <p class="text-gray-700 mb-6 text-justify" >{{ mission.description }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------ VALUES ------------------ #}
+{% if valuesBlock %}
+<section class="py-16 md:py-20 w-full bg-gray-50">
+  <div class="container max-w-7xl mx-auto px-6 ">
+    <div class=" mx-auto text-center">
+      <span class="inline-block text-emerald-600 font-semibold tracking-wide uppercase text-xs md:text-sm">Our Values</span>
+      <h2 class="text-2xl md:text-4xl font-bold mt-2 mb-4">{{ valuesBlock.titleValue }}</h2>
+      <p class="text-gray-600 text-base md:text-lg leading-relaxed lex-1 text-left"  style="text-align: justify; text-justify: inter-word; hyphens: auto;">
+        {{ valuesBlock.description }}
+      </p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+
+
+
+{% if valueCards %}
+  {% for card in valueCards %}  
+      <section class="py-20 bg-white">
+  <div class="container max-w-7xl mx-auto px-6 ">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+     
+      
+    
+      <div>
+        <span class="text-emerald-600 font-medium">OUR VALUE</span>
+        <h2 class="text-3xl md:text-4xl font-bold mb-6 mt-2"{{ card.titleValueCard }}</h2>
+        <p class="text-gray-700 mb-6"  style="text-align: justify; text-justify: inter-word; hyphens: auto;">{{ card.description }}</p>
+      </div>
+
+        <div>
+          <img s src="{{ card.icon.one().url }}" alt="{{ card.titleValueCard }}" class="rounded-xl shadow-lg w-full h-auto">
+        </div>
+    </div>
+  </div>
+</section>
+      {% endfor %}
+{% endif %}
+
+
+
+{% if teamBlock %}
+<section class="py-16 md:py-20 w-full bg-gray-50">
+  <div class="container max-w-7xl mx-auto px-6 ">
+    <div class=" mx-auto text-center">
+      <span class="inline-block text-emerald-600 font-semibold tracking-wide uppercase text-xs md:text-sm">OUR TEAM</span>
+      <h2 class="text-2xl md:text-4xl font-bold mt-2 mb-4">{{ teamBlock.titleTeam }}</h2>
+      <p class="text-gray-600 text-base md:text-lg leading-relaxed lex-1 text-left"  style="text-align: justify; text-justify: inter-word; hyphens: auto;">
+        {{ teamBlock.description }}
+      </p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+
+
+{% if teamCards|length %}
+<section class="py-16 md:py-20 w-full">
+  <div class="container max-w-7xl mx-auto  px-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-10">
+      {% for person in teamCards %}
+        {% set img = person.image.one() %}
+
+        <div class="group bg-white rounded-3xl border hover:shadow-xl hover:-translate-y-1 transition-all duration-500 p-8 flex flex-col items-center text-center">
+          
+          {# Image Wrapper #}
+          <div class="relative mb-5 w-32 h-32 rounded-full overflow-hidden ring-4 ring-emerald-100 group-hover:ring-emerald-300 transition-all duration-300">
+            {% if img %}
+              <img 
+                src="{{ img.url }}" 
+                alt="{{ person.TeamName }}" 
+                class="w-full h-full object-cover object-center">
+            {% else %}
+              <div class="w-full h-full flex items-center justify-center bg-gray-200 text-gray-400 text-sm">
+                No Image
+              </div>
+            {% endif %}
+          </div>
+
+          {# Name and Position #}
+          <h3 class="text-lg font-semibold text-gray-900 mb-1 group-hover:text-emerald-700 transition-colors">
+            {{ person.TeamName }}
+          </h3>
+          <p class="text-emerald-600 text-sm font-medium mb-3">
+            {{ person.postion }}
+          </p>
+
+          {# Comment / Bio #}
+          <p class="text-gray-600 text-sm leading-relaxed">
+            {{ person.comment }}
+          </p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% endif %}
+ 
+
+{# ------------------ CTA ------------------ #}
+<section class="bg-emerald-700 text-white py-20 w-full">
+  <div class="container mx-auto px-6 text-center">
+    <h2 class="text-3xl md:text-4xl font-bold mb-6">Join Our Journey</h2>
+    <p class="text-xl text-emerald-100 mb-10 max-w-3xl mx-auto">
+      Be part of a movement that's transforming how meat gets from farm to table.
+      Support local farmers, enjoy premium quality meat, and make a positive impact on our food system.
+    </p>
+    <div class="flex flex-wrap justify-center gap-4">
+      <a href="{{ url('shop') }}" class="bg-white text-emerald-800 hover:bg-emerald-50 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200 transform hover:scale-105">Shop Our Products</a>
+      <a href="/faq" class="border-2 border-white text-white hover:bg-white hover:text-emerald-800 px-8 py-4 rounded-lg font-medium text-lg transition-all duration-200 transform hover:scale-105">See All Faqs</a>
+    </div>
+  </div>
+</section>
+
+
+
+
+
+{% endblock %}

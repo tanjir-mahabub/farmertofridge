@@ -1,0 +1,79 @@
+{# {% set farm = product.farmId.one() ?? null %}
+{% set farmId = farm ? farm.id : 0 %}
+{% set zonesAll = craft.app.db.createCommand("
+  SELECT zoneId AS id, MAX(zoneName) AS name
+  FROM {{%vendor_zone_settings}}
+  WHERE farmId = :farmId
+  GROUP BY zoneId
+  ORDER BY name
+").bindValues({ farmId: farmId }).queryAll() %}
+
+
+{% set saved = product.productBeCoolZone ? product.productBeCoolZone|json_decode : [] %}
+{% set savedIds = saved|length ? saved|column('id') : [] %}
+
+
+{% set options = zonesAll|map(z => {
+  value: ({ id: z.id, name: z.name ?? ('Zone #' ~ z.id) })|json_encode,
+  label: z.name ?? ('Zone #' ~ z.id),
+  selected: (z.id in savedIds),
+}) %}
+
+{% if options|length %}
+  <div class="w-full max-w-4xl">
+    <span class="field-label">
+      BeCool Shipping Methods {{ fieldInstructions('productBeCoolZone', product) }}
+    </span>
+    <div class="my-2">
+      <div x-data="{ beCoolZonesJson: {{ (saved|json_encode)|raw }} }">
+     
+        {% include '_includes/components/multi_select.twig' with {
+          fieldname: "'productBeCoolZone_dummy'",
+          max_options: 500,
+          options: options,
+          id: 'allZonesSelect',
+          show_results_always: true,
+          xeffect: "(() => {
+            const arr = value().map(v => { try { return JSON.parse(v) } catch(e) { return null } }).filter(Boolean);
+            beCoolZonesJson = JSON.stringify(arr);
+            const hidden = document.querySelector('[name=\\'fields[productBeCoolZone]\\']');
+            if (hidden) hidden.value = beCoolZonesJson;
+          })()"
+        } %}
+
+
+        <input type="hidden" name="fields[productBeCoolZone]" :value="beCoolZonesJson">
+      </div>
+    </div>
+  </div>
+
+{% endif %} #}
+
+<div class="w-full max-w-4xl">
+<span class="field-label">Shipping Methods{{fieldInstructions('productShippingMethods',product)}}</span>
+<div class="my-2">
+{% if shippingMethods|length > 0 %}
+    {% include '_includes/components/multi_select.twig' with {
+        fieldname: "'fields[productShippingMethods]'",
+        max_options: 20,
+        options: shippingMethods|map(m => {
+            value: m.id, 
+            label: m.title, 
+            selected: m.selected,
+        }),
+        id: 'productShippingMethods',
+        show_results_always: true,
+        xeffect: 'shippingMethod = value()',
+    } %}
+{% else %}
+    <div class="alert-red block">
+        <p>You have not created any shipping methods.</p>
+        <p>To create a shipping method see <a class="btn-green p-1" href="{{siteUrl('v/shipping/methods')}}">Shipping Methods</a></p>
+    </div>
+{% endif %}
+
+
+{# {{ sprig('_vendor/shipping/_shipping_methods_list_pervendor.twig',{ _vendorId: vendor.id ?? (currentUser.admin ? 0 : -1), base_url: base_url},{'class': 'w-full grow md:p-4'}) }} #}
+
+</div>
+</div>

@@ -1,0 +1,74 @@
+
+<div id="cut_{{ cut.id }}" data-id="{{ cut.id }}" class="relative block bg-white border border-gray-400 shadow mb-4" x-data="cut('{{cut.cutType[0].id ?? ''}}')">
+
+    <input type="hidden" name="{{__cutfieldname}}[{{ cut.id }}][type]" value="{{ blocktype }}">
+    <input type="hidden" name="{{__cutfieldname}}[{{ cut.id }}][enabled]" value="1">
+
+    <div class="cut_header flex flex-col sm:flex-row sm:items-center sm:justify-between bg-gray-500">
+
+        <div class="flex flex items-center bg-gray-800 px-4 font-bold sm:mb-0 py-2 sm:py-3">
+            <input type="hidden" name="{{__cutfieldname}}[{{ cut.id }}][fields][cutType][]" value="{{cut.cutType[0].id}}">
+            <span class="text-sm mr-4 text-gray-500">Cut&nbsp;Type</span><span class="text-white">{{cut.cutType[0].title}}</span>
+
+            {#<select class=" max-w-sm sm:py-2" name="{{__cutfieldname}}[{{ cut.id }}][fields][cutType][]" x-model="cut_type">
+                <template x-for="cuttype in cut_types">
+                    <option x-bind:value="cuttype.id" x-text="cuttype.title" x-bind:selected="cuttype.id == cut_type"></option>
+                </template>
+            </select>#}
+        </div>
+
+        <div class="flex justify-between items-center py-2 px-3 sm:py-0 sm:justify-start">
+            <button class="btn-green mr-4 h-8" type="button" x-on:click="show_cut_options('cut_options_{{cut.id}}')">{{inlineSvg('pencil-square','h-5 mr-2')}}Edit Cut Options</button>
+            <div class="leading-none">
+            <button type="button" class="btn-light !p-0 self-start w-8 h-8 mr-1" x-on:click="moveup()">{{inlineSvg('chevron-up','h-7')}}</button>
+            <button type="button" class="btn-light !p-0 self-start w-8 h-8" x-on:click="movedown()">{{inlineSvg('chevron-down','h-7')}}</button>
+            </div>
+        </div>
+    </div>
+    <div class="cut_fields relative p-4 bg-gray-100">
+
+        <div class="text-xs sm:text-sm text-gray-700" x-text="_.findWhere(cut_types,{id: cut_type}).shortDescription"></div>
+
+        {#<div class="grow flex flex-col mb-4">
+            <label for="cut_{{ cut.id }}_description" class="field-label">Description</label>
+            <div x-data="{content: `{{ cut.cutDescription }}`, limit: 200}">
+            <textarea class=" resize-none" id="cut_{{ cut.id }}_description" name="{{__cutfieldname}}[{{ cut.id }}][fields][cutDescription]" x-bind:maxlength="limit" x-model="content" rows="3"></textarea>
+            <p class="text-xs text-gray-400">You have <span x-text="limit - content.length"></span> characters remaining</p>
+            </div>
+        </div>#}
+   
+        <div>
+            {% embed "_includes/components/modal.twig" with {'id': 'cut_options_' ~ cut.id, 'width': 'max-w-6xl h-full'} %}
+            {% block content %}
+                {% set __matrixfn = __cutfieldname ~ "[" ~ cut.id ~ "][fields][cutOptions]" %}
+                <div class="cut_options_wrapper flex flex-col w-full h-full">
+                    <div class="flex flex-col sm:flex-row bg-green-950 text-white px-4 py-2 justify-between items-center">
+                        <div class="text-center sm:text-left">
+                        <span class="font-bold text-md mr-4 mb-2 sm:mb-0" x-text="_.findWhere(cut_types,{id: cut_type}).title+': Cut Options'"></span>
+                        <span class="block text-xs text-white mb-2">{{inlineSvg('info', 'mr-1 h-4 opacity-50')}}First cut option will be the recommended option</span>
+                        </div>
+                        <div class="flex mb-2 sm:mb-0">
+                            <button x-data="{disabled: false, matrix_list: false, init() { setTimeout(() => { this.matrix_list = Alpine.$data(document.getElementById('{{__matrixfn}}'))}, 1000) }, add() { if (this.matrix_list) { this.matrix_list.add_option(); } } }" x-effect="disabled = matrix_list ? (matrix_list.total_options >= matrix_list.max_options) : true" type="button" class="btn-green mr-2 whitespace-nowrap disabled:opacity-50" x-bind:disabled="disabled" x-on:click="add">{{inlineSvg('plus-circle','w-5 h-5 mr-2')}}Add Cut Option</button>
+                            <button type="button" class="btn-light whitespace-nowrap" x-on:click="close_modal()">Save &amp; Close{{inlineSvg('x-mark','h-5 ml-2')}}</button>
+                        </div>
+                    </div>
+                    
+                    <div class="cut_options grow overflow-y-scroll p-3 sm:p-4">
+                        {% include '_includes/components/matrix_input.twig' with {
+                            matrix_field: getfield('cutsheettable.cutOptions'),
+                            matrix_data: cut.cutOptions,
+                            matrix_field_name: __matrixfn,
+                            matrix_item_twig: dirname(_self) ~ '_cutsheet_edit_cut_option.twig',
+                            matrix_item_delete_text: "Are you sure you want to delete this cut option?",
+                            matrix_item_hide_add: true,
+                        } %}
+                    </div>
+                    
+                </div>
+            {% endblock %}
+            {% endembed %}
+            
+
+        </div>
+    </div>
+</div>

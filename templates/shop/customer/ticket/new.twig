@@ -1,0 +1,262 @@
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = "Create New Ticket" %}
+
+{% block head_content %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block main %}
+
+{# -------- Resolve order from URL segment once -------- #}
+{% set segOrder = craft.app.request.getSegment(5) ?? '' %}
+{% set order = null %}
+
+{% if segOrder %}
+  {% set order = craft.orders.number(segOrder).one() ?? null %}
+  {% if not order %}
+    {% set order = craft.orders.reference(segOrder).one() ?? null %}
+  {% endif %}
+  {% if not order %}
+    {% set order = craft.orders.shortNumber(segOrder).one() ?? null %}
+  {% endif %}
+{% endif %}
+
+
+{# Current user bits #}
+{% set firstName = currentUser.firstName ?? '' %}
+{% set lastName  = currentUser.lastName  ?? '' %}
+{% set email     = currentUser.email     ?? '' %}
+{% set userId    = currentUser.id        ?? 0 %}
+
+{# Prefer Woo/bridge display number if available #}
+{% set wcRows = order
+  ? craft.app.db.createCommand(
+      "SELECT * FROM {{%hc_wc_orderlists}} WHERE orderId = :oid ORDER BY order_date DESC, id DESC",
+      { oid: order.id }
+    ).queryAll()
+  : []
+%}
+{% set wcOrderNumber = wcRows|length ? wcRows[0]['order_number'] : null %}
+{% set displayNumber = wcOrderNumber ?? (order ? order.shortNumber : segOrder) %}
+
+{% if orderNumber is string %}
+  {% set order = craft.orders.reference(orderNumber).one() ?? null %}
+{% else %}
+  {% set order = craft.orders.number(orderNumber).one() ?? null %}
+{% endif %}
+{# Vendor info (adjust to your schema if needed) #}
+{% set vendorId =  order.vendor.id ?? '' %}
+{% set vendorName = order.vendor.title ?? '' %}
+
+<div class="max-w-7xl mx-auto"
+     x-data="createTicketForm({
+       ticketType: 'Support',
+       subject: '',
+       message: '',
+       orderNumber: '{{ displayNumber|e('js') }}',
+       user_id: {{ userId ?: 0 }},
+       email: '{{ email|e('js') }}',
+       firstName: '{{ firstName|e('js') }}',
+       lastName: '{{ lastName|e('js') }}',
+       vendorId: '{{ vendorId|e('js') }}',
+       vendorName: '{{ vendorName|e('js') }}',
+       redirectTo: '{{ url('shop/customer/tickets')|e('js') }}'
+     })">
+
+  <!-- Breadcrumb -->
+  <nav class="flex py-4 text-sm px-[30px]" aria-label="Breadcrumb">
+    <ol class="inline-flex items-center space-x-1 md:space-x-3">
+      <li class="inline-flex items-center">
+        <a href="{{ siteUrl() }}" class="inline-flex items-center text-gray-500 hover:text-gray-700">
+          {{ inlineSvg('home','h-4 w-4 mr-2') }} Home
+        </a>
+      </li>
+      <li>
+        <div class="flex items-center">
+          <svg class="w-3 h-3 mx-1 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/></svg>
+          <a href="{{ url('shop/customer/tickets') }}" class="ml-1 text-gray-500 hover:text-gray-700 md:ml-2">My Tickets</a>
+        </div>
+      </li>
+      <li aria-current="page">
+        <div class="flex items-center">
+          <svg class="w-3 h-3 mx-1 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/></svg>
+          <span class="ml-1 font-medium text-gray-800 md:ml-2">Create Ticket</span>
+        </div>
+      </li>
+    </ol>
+  </nav>
+
+  <div class="bg-white rounded-lg border p-6 mb-6">
+    <div class="flex items-center mb-6">
+      <div class="bg-green-100 rounded-full p-3 mr-4">
+        {{ inlineSvg('ticket','h-8 w-8 text-blue-600') }}
+      </div>
+      <div>
+        <h1 class="text-2xl font-semibold text-gray-800">Create Support Ticket</h1>
+        <p class="text-gray-600">
+          {% if displayNumber %}Submit a new ticket for order #{{ displayNumber }}{% else %}Submit a new ticket{% endif %}
+        </p>
+      </div>
+    </div>
+
+    {# JSON to /api/ticket/create, then form-encoded to /api/ticket/send #}
+    <form @submit.prevent="submit" class="grid grid-cols-1 gap-6">
+      {{ csrfInput() }}
+      <input type="hidden" id="csrfValue" value="{{ craft.app.request.csrfToken }}">
+
+      <div>
+        <label for="ticketType" class="block text-sm font-medium text-gray-700 mb-1">Ticket Type</label>
+        <select id="ticketType" x-model="ticketType" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+          <option value="Support">Support</option>
+          <option value="Billing">Billing</option>
+          <option value="Delivery">Delivery</option>
+          <option value="Product Quality">Product Quality</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="subject" class="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+        <input id="subject" x-model="subject" type="text" class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Brief description of your issue">
+      </div>
+
+      <div>
+        <label for="message" class="block text-sm font-medium text-gray-700 mb-1">Message</label>
+        <textarea id="message" x-model="message" rows="5" class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Please describe your issue in detail"></textarea>
+      </div>
+
+      <template x-if="error">
+        <div class="rounded-md bg-red-50 p-3 text-sm text-red-700" x-text="error"></div>
+      </template>
+      <template x-if="success">
+        <div class="rounded-md bg-green-50 p-3 text-sm text-green-700" x-text="success"></div>
+      </template>
+
+      <div class="flex justify-end space-x-3">
+        <a href="{{ url('shop/customer/orders/' ~ (displayNumber ?? segOrder)) }}"
+           class="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+          Cancel
+        </a>
+        <button type="submit" :disabled="loading" class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-60">
+          {{ inlineSvg('paper-airplane','h-4 w-4 mr-1.5') }}
+          <span x-show="!loading">Submit Ticket</span>
+          <span x-show="loading">Submitting…</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function createTicketForm(seed) {
+    return {
+      // state
+      ticketType: seed.ticketType,
+      subject: seed.subject,
+      message: seed.message,
+      orderNumber: seed.orderNumber,
+      user_id: seed.user_id,
+      email: seed.email,
+      firstName: seed.firstName,
+      lastName: seed.lastName,
+      vendorId: seed.vendorId,
+      vendorName: seed.vendorName,
+      redirectTo: seed.redirectTo,
+
+      loading: false,
+      error: '',
+      success: '',
+
+      async submit() {
+        this.error = '';
+        this.success = '';
+
+        if (!this.message || !this.message.trim()) {
+          this.error = 'Please enter a message.';
+          return;
+        }
+        if (!this.user_id) {
+          this.error = 'User is not authenticated.';
+          return;
+        }
+
+        const autoTitle = `${this.orderNumber ? 'Order #' + this.orderNumber + ' - ' : ''}${(this.firstName || '')} ${(this.lastName || '')}`.trim();
+        const baseTitle = (this.subject && this.subject.trim()) ? this.subject.trim() : autoTitle;
+        const finalTitle = this.ticketType ? `[${this.ticketType}] ${baseTitle}` : baseTitle;
+
+        const csrfValue = document.getElementById('csrfValue')?.value;
+
+        // 1) CREATE
+        const createPayload = {
+          description: this.message,
+          user_id: this.user_id,
+          firstName: this.firstName || '',
+          lastName:  this.lastName  || '',
+          orderNumber: this.orderNumber || '',
+          title: finalTitle,
+          email: this.email || '',
+          vendorId: this.vendorId || '',
+          vendorName: this.vendorName || ''
+        };
+
+        this.loading = true;
+        let token = '', ticketId = '';
+
+        try {
+          const res = await fetch('/api/ticket/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfValue },
+            body: JSON.stringify(createPayload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.success) {
+            this.error = data?.error || 'Failed to create ticket. Please try again.';
+            this.loading = false;
+            return;
+          }
+          token = data.token;
+          ticketId = data.ticket_id;
+        } catch (_e) {
+          this.error = 'Network error while creating ticket.';
+          this.loading = false;
+          return;
+        }
+
+        // 2) SEND (uses your existing actionSendticketmsg signature)
+        const sendPayload = {
+          ticketid: ticketId,
+          ordernumber: this.orderNumber || '',
+          message: this.message,
+          vendorname: this.vendorName || 'Support',
+          vendorid: this.vendorId || '',
+          token: token,
+          uname: this.vendorName || 'Support', // must not be empty or "Send to:"
+          sender: 'user',
+          isSend: '1'
+        };
+
+        try {
+          const sendRes = await fetch('v/orders/ticket', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-CSRF-Token': csrfValue },
+            body: new URLSearchParams(sendPayload).toString()
+          });
+          const sendData = await sendRes.json().catch(() => ({}));
+          if (!sendRes.ok || !(sendData.status === 'done')) {
+            console.warn('Ticket created but send failed:', sendData);
+          }
+        } catch (_e) {
+          console.warn('Ticket created but send errored.');
+        } finally {
+          this.loading = false;
+        }
+
+        this.success = 'Ticket created and message sent.';
+        setTimeout(() => { window.location.href = this.redirectTo; }, 800);
+      }
+    }
+  }
+</script>
+
+{% endblock %}

@@ -1,0 +1,243 @@
+{% js %}
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('connections_manager', (_connection_data) => ({
+        options: [],
+        show_results: false,
+        searchstring: '',
+        has_results: false,
+        map: null,
+        icons: {},
+        map_selected: {},
+        map_type: '{{this_business.type == "farm" ? "butcher" : "farm"}}',
+        openToConnections: {{(this_business.openToConnections ?? false)|json_encode}},
+        saving: false,
+        connections: [],
+        blocked: [],
+        initialised: false,
+        modal_text: "",
+        add_op_type: "",
+        add_op_status: "init",
+        set_type(_bt) {
+            this.map_type = _bt;
+            this.get_ops();
+        },
+        get_ops() {
+			this.has_results = false;
+			this.options.forEach((_op) => {
+				_op.in_results = false;
+
+                let _mkr = this.map.getMarker(_op.id);
+                _mkr.setVisible(_op.type == this.map_type);
+
+				//check against search (for results only)
+				if (((this.searchstring == "") || _op.title.toLowerCase().includes(this.searchstring.toLowerCase())) 
+                && (_op.type == this.map_type) && (_op.openToConnections || _op.addedBusiness)) {
+                    _op.in_results = true;
+                    this.has_results = true;
+				}
+			});
+		},
+        select_business(_op) {
+            this.map.setMarkerIcon(this.map_selected.id, this.icons.green);
+            this.map_selected = _op;
+            this.map.setMarkerIcon(_op.id,this.icons.red).panToMarker(_op.id).zoom(9);
+            document.getElementById('b'+_op.id).scrollIntoView({ block: 'nearest',  behavior: 'smooth' });
+        },
+        open_add_op(_type) {
+            this.add_op_type = _type;
+            if (this.add_op_status != "init") {
+                this.add_op_status = "init";
+                $('#addopform')[0].reset();
+            }
+            open_modal("add_op_modal");
+        },
+        submit_add_op(_el) {
+            let _formdata = new FormData(_el);
+            if (!this.$validate.isComplete(_el)) {
+                return false;
+            }
+            console.log(_formdata);
+            this.add_op_status = "saving";
+            axios.post('{{siteUrl("actions/hacmod/business/op-connection")}}', _formdata, { headers: { 'Accept': 'application/json' } })
+            .then((response) => {
+                let data = response.data;
+                console.log(data);
+                this.get_connection_data();
+                this.add_op_status = "done";
+            })
+            .catch((error) => {
+                this.add_op_status = "error";
+                console.log(error.response.data);
+            });
+        },
+        conn_add(_op) {
+            this.change_connection(_op,'add');
+        },
+        conn_unadd(_op) {
+            let _mdl = open_modal("change_connection_modal");
+            if (!_op.addedBusiness) {
+                this.modal_text = "Are you sure you want to cancel this connection request?";
+            } else {
+                this.modal_text = "Are you sure you want to remove this connection?";
+            }
+			_mdl.confirm_callback = () => {
+                this.change_connection(_op,'unadd');
+				close_modal("change_connection_modal");
+			};
+        },
+        conn_block(_op) {
+            let _mdl = open_modal("change_connection_modal");
+            this.modal_text = "Are you sure you want to block '" + this.map_selected.title + "' ?";
+			_mdl.confirm_callback = () => {
+                this.change_connection(_op,'block');
+				close_modal("change_connection_modal");
+			};
+        },
+        conn_unblock(_op) {
+            let _mdl = open_modal("change_connection_modal");
+            this.modal_text = "Are you sure you want to unblock '" + this.map_selected.title + "' ?";
+			_mdl.confirm_callback = () => {
+                this.change_connection(_op,'unblock');
+				close_modal("change_connection_modal");
+			};
+        },
+        change_connection(_op, _action) {
+            var postdata = { 
+                id: {{this_business.id}},
+                connectionId: _op.id,
+                connectionAction: _action
+            };
+            console.log(postdata);
+            this.saving = true;
+            postdata[csrfTokenName] = csrfTokenValue;
+            axios.post('{{siteUrl("actions/hacmod/business/change-connection")}}', postdata, { headers: { 'Accept': 'application/json' } })
+            .then((response) => {
+                let data = response.data;
+                //console.log(data);
+                this.blocked = data.blocked;
+                this.connections = data.connections;
+            })
+            .catch((error) => {
+                console.log(error.response.data);
+            })
+            .finally(() => {
+                this.saving = false;
+            });
+        },
+        get_connection_data() {
+            var postdata = { id: {{this_business.id}} };
+            postdata[csrfTokenName] = csrfTokenValue;
+            axios.post('{{siteUrl("actions/hacmod/business/get-connections")}}', postdata, { headers: { 'Accept': 'application/json' } })
+            .then((response) => {
+                let data = response.data;
+                console.log(data);
+                this.blocked = data.blocked;
+                this.connections = data.connections;
+                this.initialised = true;
+                this.get_ops();
+            })
+            .catch((error) => {
+                //console.log(error.response.data);
+            });
+        },
+        get_available_connections() {
+            var postdata = { id: {{this_business.id}} };
+            postdata[csrfTokenName] = csrfTokenValue;
+            axios.post('{{siteUrl("actions/hacmod/business/get-available-connections")}}', postdata, { headers: { 'Accept': 'application/json' } })
+            .then((response) => {
+                let data = response.data;
+                console.log(data);
+                let _old_options = this.options;
+                this.options = data.businesses;
+
+                this.get_connection_data();
+
+                if (!this.initialised) {
+                    googleMaps.init('connection_map', () => {this._init_map();});
+                } else {
+                    //Add new businesses to the map
+                    this.options.forEach((_op) => {
+                        //check if this is a new business
+                        if (_.findIndex(_old_options, (_o) => (_o.id == _op.id)) == -1) {
+                            this.map.markers(_op, {
+                                icon: this.icons.green,
+                                markerClick: function() {
+                                    cm.select_business(this.data);
+                                },
+                                markerOptions: {
+                                    data: _op
+                                }
+                            });
+                        } 
+                    });
+                }
+            })
+            .catch((error) => {
+                //console.log(error.response.data);
+            });
+        },
+        set_open(_open) {
+            this.saving = true;
+            var postdata = { id: {{this_business.id}}, open: _open };
+            postdata[csrfTokenName] = csrfTokenValue;
+            axios.post('{{siteUrl("actions/hacmod/business/set-open")}}', postdata, { headers: { 'Accept': 'application/json' } })
+            .then((response) => {
+                let data = response.data;
+                console.log(data);
+                this.openToConnections = data.openToConnections; 
+            })
+            .catch((error) => {
+                //console.log(error.response.data);
+            })
+            .finally(() => {
+                this.saving = false;
+            });
+        },
+        _init_map() {
+            //Setup map icons
+            let _iconsize = new google.maps.Size(30,40);
+            this.icons = {
+                red: { url: "{{siteUrl('webassets/marker_red.png')}}", scaledSize: _iconsize },
+                blue: { url: "{{siteUrl('webassets/marker_blue.png')}}", scaledSize: _iconsize },
+                green: { url: "{{siteUrl('webassets/marker_green.png')}}", scaledSize: _iconsize },
+            }
+
+            //Get google map
+            this.map = googleMaps.getMap('connection_map');
+
+            //Get location of current business
+            let business_loc = {id: 'myself', lat: {{this_business.location.lat ?? -25}}, lng: {{this_business.location.lng ?? 133}}};
+            
+            //Add current business to the map
+            this.map.markers([business_loc], {
+                icon: this.icons.blue
+            });
+
+            //add businesses to map
+            this.options.forEach((_op) => {
+                let _loc = {lat: _op.lat, lng: _op.lng};
+                this.map.markers(_loc, {
+                    id: _op.id,
+                    icon: this.icons.green,
+                    markerClick: function() {
+                        cm.select_business(this.data);
+                    },
+                    markerOptions: {
+                        data: _op
+                    }
+                });
+            });
+
+            //Center the map on current business
+            this.map.center(business_loc).zoom(4);
+        },
+        init() {
+            window.cm = this;
+            this.get_available_connections();
+		},
+	}));
+});
+
+
+{% endjs %}

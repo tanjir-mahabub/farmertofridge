@@ -1,0 +1,163 @@
+{% set cart = cart is defined ? cart : craft.commerce.carts.cart %}
+{# {{dump(cart)}} #}
+{% if cart.gateway and cart.gateway.handle == 'Bank-Transfer' %}
+  {# <div class="bg-green-50 border-l-4 border-green-500 p-4 mb-6 rounded">
+    <h3 class="font-bold text-lg mb-3">Direct Deposit Instructions</h3>
+    
+    <div class="bg-white p-4 border border-gray-200 rounded-lg mb-4">
+      <h4 class="font-semibold text-green-800 mb-2">Payment Details:</h4>
+      <ul class="space-y-2">
+        <li><span class="font-medium">Bank:</span> Half A Cow PTY LTD</li>
+        <li><span class="font-medium">BSB:</span> 062 692</li>
+        <li><span class="font-medium">Account Number:</span> 7122 4729</li>
+      </ul>
+    </div>
+
+  
+  </div> #}
+
+  <form method="post" action="/pay/create">
+  {{ csrfInput() }}
+  <input type="hidden" name="amountCents" value="{{ (cart.total * 100)|round(0, 'floor') }}">
+  <input type="hidden" name="reference" value="{{ cart.id }}">
+  <input type="hidden" name="mode" value="redirect">
+  {# <button class="btn">Pay with Azupay</button> #}
+</form>
+<div id="azupay" x-data="azupayEmbed()" x-init="init()">
+  <!-- Loader state -->
+  <div
+    x-show="loading"
+    class="flex flex-col items-center justify-center w-full py-16 text-center bg-gray-50 border border-gray-200 rounded-lg"
+  >
+    <div class="relative w-12 h-12 mb-4">
+      <!-- animated ring -->
+      <div class="absolute inset-0 rounded-full border-4 border-green-600 border-t-transparent animate-spin"></div>
+      <!-- inner circle -->
+      <div class="absolute inset-2 rounded-full bg-white border border-green-200"></div>
+    </div>
+
+    <div class="text-base font-medium text-gray-800">
+      Securing payment session…
+    </div>
+    <div class="text-sm text-gray-500 mt-1 max-w-[240px]">
+      Please don't refresh or close this tab.
+    </div>
+  </div>
+
+  <!-- Iframe checkout -->
+  <iframe
+    x-ref="frame"
+    x-show="!loading"
+    :src="checkoutUrl"
+    class="w-full rounded-lg shadow"
+    style="border:0; min-height: 680px"
+    referrerpolicy="no-referrer"
+    sandbox="allow-forms allow-scripts allow-same-origin allow-popups">
+  </iframe>
+
+  <div class="mt-3 text-sm text-gray-600">
+    Status:
+    <span x-text="status || 'WAITING'"></span>
+    <template x-if="fallbackUrl">
+      <a :href="fallbackUrl" class="ml-3 underline text-green-700 hover:text-green-800">Open in a new tab</a>
+    </template>
+  </div>
+</div>
+<style>
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.animate-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+</style>
+<script>
+function azupayEmbed(){
+  return {
+    loading: true,
+    checkoutUrl: '',
+    paymentRequestId: '',
+    status: 'WAITING',
+    fallbackUrl: '',
+    init(){
+      fetch('/pay/create', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','X-CSRF-Token':'{{ craft.app.request.csrfToken }}'},
+        body: JSON.stringify({
+         
+          reference: '{{  cart.id ?? cart.shortNumber }}'
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if(!res.ok) throw new Error('Create failed');
+        console.log(res);
+        this.paymentRequestId = res.data.PaymentRequestStatus.paymentRequestId;
+        this.checkoutUrl = res.data.PaymentRequest.checkoutUrl;
+        this.fallbackUrl = res.data.PaymentRequest.checkoutUrl;
+        this.loading = false;
+        this.poll(); // backup to webhook
+        // Optional: if Azupay posts messages with height/status, listen here.
+        // window.addEventListener('message', this.onMessage);
+      })
+      .catch(err => { this.status = 'error: '+err.message; });
+    },
+  poll(){
+  if(!this.paymentRequestId) return;
+
+  const FINAL_STATES = ['COMPLETE','EXPIRED','RETURN_IN_PROGRESS','RETURN_COMPLETE','RETURN_FAILED','CANCELLED','FAILED'];
+
+  const tick = () => {
+    fetch(`/pay/status?paymentRequestId=${this.paymentRequestId}`)
+      .then(r => r.json())
+      .then(res => {
+        if (!res.ok) { setTimeout(tick, 4000); return; }
+
+        // Prefer the top-level status from your controller, else read the nested field
+        const s = res.status || (res.data?.PaymentRequestStatus?.status) || '';
+        if (s) this.status = s;
+
+        // Handle cart changed - recreate payment with new amount
+        if (s === 'CART_CHANGED') {
+          console.log('Cart changed, recreating Azupay payment...');
+          this.loading = true;
+          this.status = 'Updating payment amount...';
+          this.init(); // Recreate payment with updated cart total
+          return;
+        }
+
+        if (!FINAL_STATES.includes(s)) {
+          // still waiting (e.g., WAITING) → keep polling
+          setTimeout(tick, 2500);
+        } else {
+          // final state reached
+          if (s === 'COMPLETE') {
+            // Optional: brief success message, then redirect
+            this.status = 'COMPLETE';
+            setTimeout(() => {
+              window.location.href = "{{ siteUrl('/shop/customer/orders/' ~ cart.shortNumber ~ '?success=true') }}";
+            }, 800);
+          } else {
+            // handle other finals (show message / allow retry)
+            this.status = s;
+          }
+        }
+      })
+      .catch(() => setTimeout(tick, 4000));
+  };
+
+  tick();
+},
+
+    onMessage(evt){
+      // If Azupay provides postMessage, validate origin and handle:
+      // if (evt.origin !== 'https://pay-stg.azupay.com.au') return;
+      // Example payloads you might handle:
+      // { type:'resize', height: 760 } -> this.$refs.frame.style.minHeight = evt.data.height + 'px'
+      // { type:'status', status:'PAID', paymentRequestId:'...' } -> this.status = evt.data.status
+    }
+  }
+}
+</script>
+{% endif %}

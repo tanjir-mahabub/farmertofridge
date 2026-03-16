@@ -1,0 +1,930 @@
+{# Default portion should match what's actually available for this product.
+   productGetPrices() returns only enabled portions for wholeAnimal, and is ordered 8->4->2->1. #}
+{% set _portionPriceMap = productGetPrices(product, false, true)|default([]) %}
+{% set _portionKeys = _portionPriceMap|keys %}
+{# Avoid `??` on filter expressions (Twig compiles it to a `defined` test). #}
+{% set _defaultPortionId = (_portionKeys|length ? _portionKeys|first : '1') ~ '' %}
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+  Alpine.data('shopProduct', () => ({
+    costs: [],
+    total_cost: 0,
+    savingGuestAddress: false,
+    options: { addons: [] },
+    qty: 1,
+    portionOptionId: {{ _defaultPortionId|json_encode|raw }},
+
+    // Removed shippingMeta object
+    showGuestForm: false,
+    showAddressForm: false,
+    savingNewAddress: false,
+    addressTitle: '',
+    guestEmail: '',
+    address: {
+      fullName: '',
+      countryCode: 'AU',
+      administrativeArea: '',
+      locality: '',
+      postalCode: '',
+      addressLine1: '',
+      addressLine2: '',
+      phone: '',
+    },
+    createAccount: true,
+    accountPassword: '',
+    product_type: '{{ product.type.handle }}',
+    status: "ready",
+    errorMessage: "",
+    errors:"",
+
+    // ========== STEP WIZARD ==========
+    currentStep: 1,
+    stepDirection: 'forward',
+    shippingValid: false,
+
+    _addonPortions: {{ addonPortions|json_encode|raw }},
+    _isWholeAnimal: {{ isWholeAnimal ? 'true' : 'false' }},
+    _hasAddonRows: {{ hasAddons ? 'true' : 'false' }},
+    hasOptions: {{ hasOptions ? 'true' : 'false' }},
+
+    get hasAddons() {
+      // Non-wholeAnimal (normalProduct, productBox): always show if addon groups exist
+      if (!this._isWholeAnimal) return this._hasAddonRows;
+      // WholeAnimal: only show if the selected portion has addon groups with that portion active
+      if (this._addonPortions.length === 0) return false;
+      // Use portionOptionId (reactive, synced via portion-changed event listener)
+      const currentPortion = String(this.portionOptionId || '');
+      return this._addonPortions.includes(currentPortion);
+    },
+
+    get steps() {
+      const s = [];
+      if (this.hasOptions) s.push({ key: 'options', label: 'Options' });
+      s.push({ key: 'shipping', label: 'Shipping' });
+      if (this.hasAddons) s.push({ key: 'addons', label: 'Add-ons' });
+      s.push({ key: 'summary', label: 'Order Summary' });
+      return s;
+    },
+
+    get totalSteps() {
+      return this.steps.length;
+    },
+
+    stepKey(n) {
+      return this.steps[n - 1]?.key || '';
+    },
+
+    stepLabel(n) {
+      return this.steps[n - 1]?.label || '';
+    },
+
+    nextStep() {
+      if (this.currentStep < this.totalSteps && this.canAdvance) {
+        this.stepDirection = 'forward';
+        this.currentStep++;
+      }
+    },
+
+    prevStep() {
+      if (this.currentStep > 1) {
+        this.stepDirection = 'back';
+        this.currentStep--;
+        this.$nextTick(() => { const el = document.getElementById('productoptions'); if (el) el.scrollTo(0, 0); });
+      }
+    },
+
+    get canAdvance() {
+      const key = this.stepKey(this.currentStep);
+      if (key === 'shipping') {
+        return this.shippingValid;
+      }
+      // options, addons are always valid
+      return true;
+    },
+
+    get orderRecap() {
+      const recap = [];
+      // Portion
+      if (this.hasOptions && this.portionOptionId) {
+        const portionLabels = { '1': 'Whole', '2': 'Half', '4': 'Quarter', '8': 'Eighth' };
+        recap.push({ label: 'Portion', value: portionLabels[this.portionOptionId] || this.portionOptionId, stepKey: 'options' });
+      }
+      // Shipping
+      const shippingLine = this.costs.find(c => c._isShippingLine);
+      if (shippingLine) {
+        const desc = shippingLine.description?.() || 'Not selected';
+        recap.push({ label: 'Delivery', value: desc, stepKey: 'shipping' });
+      }
+      // Addons count
+      const addonCount = (this.options.addons || []).reduce((sum, a) => sum + Number(a.qty || 0), 0);
+      if (addonCount > 0) {
+        recap.push({ label: 'Add-ons', value: addonCount + ' item' + (addonCount > 1 ? 's' : ''), stepKey: 'addons' });
+      }
+      return recap;
+    },
+
+    cleanLabel(value) {
+      return String(value ?? '')
+        .replace(/&nbsp;?/gi, ' ')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    },
+
+    goToStep(n) {
+      // Only allow going back to completed steps, not skipping forward
+      if (n >= 1 && n <= this.currentStep) this.currentStep = n;
+    },
+    // ========== END STEP WIZARD ==========
+    guestAddressExists: false,
+    // Shipping loading states (synced from child component)
+    loadingmethods: false,
+    shippingQuoteLoading: false,
+
+    // ========== ADDRESS SEARCH (Google Places) ==========
+    addressSelected: false,
+    addressSearchQuery: '',
+    addressSuggestions: [],
+    showAddressSuggestions: false,
+    addressLoading: false,
+    cartToastTimer: null,
+    googleAutocompleteService: null,
+    googlePlacesService: null,
+    googleSessionToken: null,
+
+    // ========== COMPUTED PROPERTIES FOR SHIPPING ==========
+    get passwordStrength() {
+      const value = String(this.accountPassword || '');
+      const length = value.length;
+      const checks = {
+        length: length >= 5
+      };
+
+      let percent = 0;
+      let label = 'Enter a password';
+      let colorClass = 'bg-gray-400';
+
+      if (length > 0 && length < 5) {
+        percent = 20;
+        label = 'Too short';
+        colorClass = 'bg-red-500';
+      } else if (length >= 5 && length < 8) {
+        percent = 40;
+        label = 'Weak';
+        colorClass = 'bg-orange-500';
+      } else if (length >= 8 && length < 12) {
+        percent = 70;
+        label = 'Good';
+        colorClass = 'bg-yellow-500';
+      } else if (length >= 12) {
+        percent = 100;
+        label = 'Strong';
+        colorClass = 'bg-green-500';
+      }
+
+      return { percent, label, checks, colorClass };
+    },
+    get shippingCost() {
+      const shippingLine = this.costs.find(c => c._isShippingLine);
+      if (!shippingLine) return 0;
+      return Number(shippingLine.amount?.() || 0);
+    },
+    
+    get shippingType() {
+      const shippingLine = this.costs.find(c => c._isShippingLine);
+      return shippingLine?._shippingType || 'delivery';
+    },
+    
+    get shippingMethodId() {
+      const shippingLine = this.costs.find(c => c._isShippingLine);
+      return shippingLine?._shippingMethodId || null;
+    },
+    
+    get shippingBreakdown() {
+      const shippingLine = this.costs.find(c => c._isShippingLine);
+      return shippingLine?._shippingBreakdown || null;
+    },
+    
+    get shippingMethodOptionJson() {
+      const methodId = this.shippingMethodId;
+      if (!methodId) return '';
+      
+      return JSON.stringify({
+        methodId: methodId,
+        type: this.shippingType
+      });
+    },
+    
+    get shippingBreakdownJson() {
+      return JSON.stringify(this.shippingBreakdown || []);
+    },
+    // ========== END COMPUTED PROPERTIES ==========
+
+    init() {
+     this.guestAddressExists = this.checkGuestAddress();
+
+    window.addEventListener('guest-address-saved', () => {
+      this.guestAddressExists = this.checkGuestAddress();
+      this.showGuestForm = false;
+    });
+
+    // Keep shippingValid in sync via event from shipping component
+    window.addEventListener('checkout-updated', (e) => {
+      this.shippingValid = !!(e.detail && e.detail.isValid);
+    });
+
+    window.addEventListener('show-add-address-form', () => {
+      this.addressTitle = '';
+      this.address = {
+        fullName: '',
+        countryCode: 'AU',
+        administrativeArea: '',
+        locality: '',
+        postalCode: '',
+        addressLine1: '',
+        addressLine2: '',
+        phone: '',
+      };
+      this.addressSelected = false;
+      this.addressSearchQuery = '';
+      this.addressSuggestions = [];
+      this.showAddressSuggestions = false;
+      this.showAddressForm = true;
+    });
+
+    // Listen for shipping loading state changes from child component
+    this.$el.addEventListener('shipping-loading-changed', (e) => {
+      this.loadingmethods = e.detail.loadingmethods;
+    });
+
+    this.$el.addEventListener('quote-loading-changed', (e) => {
+      this.shippingQuoteLoading = e.detail.shippingQuoteLoading;
+    });
+
+
+      this.createAccount = document.querySelector('#createAccount')?.checked ?? true;
+
+      const rawAddress = localStorage.getItem('guestAddress');
+      const rawEmail   = localStorage.getItem('guestEmail');
+
+      if (rawAddress) {
+        this.address  = JSON.parse(rawAddress);
+        this.addresses = [ this.address ];
+      }
+      if (rawEmail) this.guestEmail = rawEmail;
+
+      window.sp = this;
+
+      // ✅ Add shipping cost line to costs array
+      this.ensureShippingCostLine();
+
+      {% if product.type.handle == 'productBox' %}
+        const priceInfo = {{ productGetPrices(product, false, true)|json_encode|raw }};
+        const boxData   = priceInfo["1"] || {
+          original: {{ product.defaultVariant.price }},
+          final: {{ product.defaultVariant.price }},
+          hasDiscount: false,
+          discountAmount: 0,
+        };
+
+        // ✅ Per-item line (multiplies by main qty)
+        this.costs.push({
+          _perOrder: false,
+          name: "Product Box",
+          description: () => "{{ product.title|e('js') }}",
+          amount: () => Number(boxData.final || 0),
+          originalAmount: boxData.original,
+          hasDiscount: boxData.hasDiscount,
+          discountAmount: boxData.discountAmount,
+        });
+      {% endif %}
+
+      {% if product.type.handle == 'normalProduct' %}
+        const priceInfo = {{ productGetPrices(product, false, true)|json_encode|raw }};
+        const baseData  = priceInfo["8"] || priceInfo["4"] || priceInfo["2"] || priceInfo["1"] || {
+          original: {{ product.defaultVariant.price }},
+          final: {{ product.defaultVariant.price }},
+          hasDiscount: false,
+          discountAmount: 0,
+        };
+
+        // ✅ Per-item line (multiplies by main qty)
+        this.costs.push({
+          _perOrder: false,
+          name: "Product",
+          description: () => "{{ product.defaultVariant.title|e('js') }}",
+          amount: () => Number(baseData.final || 0),
+          originalAmount: baseData.original,
+          hasDiscount: baseData.hasDiscount,
+          discountAmount: baseData.discountAmount,
+        });
+      {% endif %}
+
+      // ✅ Add-ons line (per order)
+      this.ensureAddonsCostLine();
+      this.applyAddons([]);
+
+      // ✅ Total on load
+      this.calc_total_cost();
+
+      // ✅ listen for addon selection events
+      window.addEventListener('addons-selected', (e) => {
+        this.applyAddons(e.detail.items || []);
+      });
+
+      /**
+       * ✅ SHIPPING EVENTS
+       * Update shipping cost directly in the costs array
+       */
+      const updateShippingCost = (e) => {
+        const d = e?.detail || {};
+        const shippingCost = Number(d.shippingCost || 0);
+        const shippingType = d.shippingType || 'delivery';
+        const shippingMethodId = d.shippingMethodId || null;
+        const breakdown = d.breakdown || null;
+
+        // Find shipping cost line
+        const shippingLine = this.costs.find(c => c._isShippingLine);
+        if (shippingLine) {
+          shippingLine._shippingType = shippingType;
+          shippingLine._shippingMethodId = shippingMethodId;
+          shippingLine._shippingBreakdown = breakdown;
+          
+          // If pickup, shipping cost is 0
+          if (shippingType === 'pickup') {
+            shippingLine.amount = () => 0;
+          } else {
+            shippingLine.amount = () => Number.isFinite(shippingCost) ? shippingCost : 0;
+          }
+          
+          shippingLine.description = () => {
+            if (shippingType === 'pickup') return "Pickup";
+            if (shippingMethodId) return "Delivery";
+            return "Not selected";
+          };
+        } else {
+          // Create shipping line if it doesn't exist
+          this.ensureShippingCostLine();
+        }
+        
+        this.calc_total_cost();
+      };
+
+      window.addEventListener('shipping-cost-updated', updateShippingCost);
+      window.addEventListener('shipping-quote-updated', updateShippingCost);
+
+      // ✅ Handle shipping type changes
+      window.addEventListener('shipping-type-changed', (e) => {
+        const shippingType = e?.detail?.shippingType;
+        if (!shippingType) return;
+        
+        const shippingLine = this.costs.find(c => c._isShippingLine);
+        if (shippingLine) {
+          shippingLine._shippingType = shippingType;
+          if (shippingType === 'pickup') {
+            shippingLine.amount = () => 0;
+          }
+          shippingLine.description = () => shippingType === 'pickup' ? "Pickup" : "Delivery";
+        }
+        this.calc_total_cost();
+      });
+
+      // ✅ watch qty changes if qty is bound in Alpine somewhere else
+      this.$watch('qty', (val) => {
+        this.calc_total_cost();
+        window.dispatchEvent(new CustomEvent('quantity-changed', {
+          detail: { quantity: Number(val) || 1 }
+        }));
+      });
+
+      // Reset modal state when any modal opens to avoid blank content on re-open.
+      window.addEventListener('modal-open', (e) => {
+        const isOpen = e?.detail === true || (e?.detail && typeof e.detail === 'object' && e.detail.detail === true);
+        if (isOpen) {
+          this.status = "ready";
+          this.errorMessage = "";
+          this.errors = "";
+          this.currentStep = 1;
+        }
+      });
+
+      // Listen for portion changes from the modal
+      window.addEventListener('portion-changed', (e) => {
+        if (e.detail && e.detail.id) {
+          this.portionOptionId = String(e.detail.id);
+          // Clamp currentStep if the addons step was removed
+          this.$nextTick(() => {
+            if (this.currentStep > this.totalSteps) {
+              this.currentStep = this.totalSteps;
+            }
+          });
+        }
+      });
+
+      // Prefill guest form when editing an existing guest address
+      this.$watch('showGuestForm', (isOpen) => {
+        if (!isOpen) return;
+        const raw = localStorage.getItem('guestAddress');
+        if (!raw) {
+          this.addressSelected = false;
+          this.addressSearchQuery = '';
+          return;
+        }
+        try {
+          const saved = JSON.parse(raw);
+          this.address = {
+            ...this.address,
+            ...saved
+          };
+          this.addressSelected = true;
+          this.addressSearchQuery = '';
+          this.addressSuggestions = [];
+          this.showAddressSuggestions = false;
+        } catch (e) {
+          this.addressSelected = false;
+        }
+      });
+    },
+
+    // -------------------- SHIPPING (Costs array line) --------------------
+    ensureShippingCostLine() {
+      if (!this.costs.find(c => c._isShippingLine)) {
+        this.costs.push({
+          _isShippingLine: true,
+          _perOrder: true, // ✅ shipping is per order
+          _shippingType: 'delivery',
+          _shippingMethodId: null,
+          _shippingBreakdown: null,
+          name: "Delivery Method",
+          description: () => {
+            const shippingLine = this.costs.find(c => c._isShippingLine);
+            const type = shippingLine?._shippingType || 'delivery';
+            const methodId = shippingLine?._shippingMethodId;
+            
+            if (type === 'pickup') return "Pickup";
+            if (methodId) return "Delivery";
+            return "Not selected";
+          },
+          amount: () => {
+            const shippingLine = this.costs.find(c => c._isShippingLine);
+            const type = shippingLine?._shippingType || 'delivery';
+            
+            if (type === 'pickup') return 0;
+            
+            // If we need to get the cost from the line itself, we might need to store it differently
+            // For now, return 0 and rely on events to update the amount function
+            return 0;
+          }
+        });
+      }
+    },
+
+    checkGuestAddress() {
+    return !!localStorage.getItem('guestAddress') && !!localStorage.getItem('guestEmail');
+  },
+
+    // -------------------- ADDONS --------------------
+    ensureAddonsCostLine() {
+      if (!this.costs.find(c => c._isAddonsLine)) {
+        this.costs.push({
+          _isAddonsLine: true,
+          _perOrder: true, // ✅ addons are per order (not multiplied by main qty)
+          name: "Add-ons",
+          description: () => "Selected extras",
+          amount: () => this.addonsTotal()
+        });
+      }
+    },
+
+    applyAddons(items) {
+      this.options.addons = (items || [])
+        .filter(it => Number(it.qty) > 0)
+        .map(it => ({
+          id: Number(it.id),
+          qty: Number(it.qty),
+          unit: Number(it.unit),
+          price: Number(it.price) || 0
+        }));
+
+      this.ensureAddonsCostLine();
+      this.calc_total_cost();
+    },
+
+    addonsTotal() {
+      const list = Array.isArray(this.options.addons) ? this.options.addons : [];
+      if (!list.length) return 0;
+      return list.reduce((sum, a) => sum + (Number(a.price) * Number(a.qty || 0)), 0);
+    },
+
+  
+    calc_total_cost() {
+      const q = Math.max(1, Number(this.qty) || 1);
+
+      let perItem = 0;
+      let perOrder = 0;
+
+      for (const c of this.costs) {
+        const val = Number(c.amount?.() || 0);
+        if (!Number.isFinite(val)) continue;
+
+        if (c._perOrder) perOrder += val;
+        else perItem += val;
+      }
+
+      const total = (perItem * q) + perOrder;
+      this.total_cost = total;
+
+      return total;
+    },
+
+    {% if product.type.handle != 'productBox' %}
+    /**
+     * Optional: add selections. Default per-item unless you pass perOrder=true.
+     */
+    add_product_selection(name, desc, amtCb, perOrder=false) {
+      if (!this.costs.find(c => c.name === name)) {
+        this.costs.push({
+          name,
+          description: desc,
+          amount: amtCb,
+          _perOrder: !!perOrder
+        });
+      }
+    },
+    {% endif %}
+
+    // ---------- Address Search (Google Places) ----------
+    initGooglePlaces() {
+      if (window.google && window.google.maps && window.google.maps.places) {
+        this.googleAutocompleteService = new google.maps.places.AutocompleteService();
+        const dummyDiv = document.createElement('div');
+        this.googlePlacesService = new google.maps.places.PlacesService(dummyDiv);
+        this.googleSessionToken = new google.maps.places.AutocompleteSessionToken();
+        return true;
+      }
+      return false;
+    },
+
+    searchAddress() {
+      if (this.addressSearchQuery.length < 3) {
+        this.addressSuggestions = [];
+        this.showAddressSuggestions = false;
+        return;
+      }
+
+      // Initialize Google Places if not already done
+      if (!this.googleAutocompleteService) {
+        if (!this.initGooglePlaces()) {
+          console.error('Google Places not loaded');
+          return;
+        }
+      }
+
+      this.addressLoading = true;
+
+      const request = {
+        input: this.addressSearchQuery,
+        sessionToken: this.googleSessionToken,
+        componentRestrictions: { country: 'au' },
+        types: ['address']
+      };
+
+      this.googleAutocompleteService.getPlacePredictions(request, (predictions, status) => {
+        this.addressLoading = false;
+        if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
+          this.addressSuggestions = predictions;
+          this.showAddressSuggestions = true;
+        } else {
+          this.addressSuggestions = [];
+        }
+      });
+    },
+
+    selectAddressSuggestion(suggestion) {
+      this.addressLoading = true;
+      this.showAddressSuggestions = false;
+
+      const request = {
+        placeId: suggestion.place_id,
+        fields: ['address_components', 'formatted_address', 'geometry'],
+        sessionToken: this.googleSessionToken
+      };
+
+      this.googlePlacesService.getDetails(request, (place, status) => {
+        this.addressLoading = false;
+
+        if (status === google.maps.places.PlacesServiceStatus.OK && place) {
+          // Parse address components
+          let streetNumber = '', route = '', locality = '', admin = '', postal = '', country = '', countryCode = '';
+
+          place.address_components.forEach(c => {
+            const t = c.types[0];
+            if (t === 'street_number') streetNumber = c.long_name;
+            if (t === 'route') route = c.long_name;
+            if (t === 'locality') locality = c.long_name;
+            if (t === 'administrative_area_level_1') admin = c.long_name;
+            if (t === 'postal_code') postal = c.long_name;
+            if (t === 'country') { country = c.long_name; countryCode = c.short_name; }
+          });
+
+          // Populate address fields
+          this.address.addressLine1 = [streetNumber, route].filter(Boolean).join(' ');
+          this.address.locality = locality || '';
+          this.address.administrativeArea = admin || '';
+          this.address.postalCode = postal || '';
+          this.address.country = country || 'Australia';
+          this.address.countryCode = countryCode || 'AU';
+
+          // Show address fields, hide search
+          this.addressSelected = true;
+          this.addressSearchQuery = '';
+          this.addressSuggestions = [];
+
+          // Create new session token for next search
+          this.googleSessionToken = new google.maps.places.AutocompleteSessionToken();
+
+          // If no postcode OR no state returned, run fallback geocoder strategies
+          if (!postal || !admin) {
+            const geocoder = new google.maps.Geocoder();
+            const lat = place.geometry && place.geometry.location ? place.geometry.location.lat() : null;
+            const lng = place.geometry && place.geometry.location ? place.geometry.location.lng() : null;
+            const formattedAddress = place.formatted_address || '';
+            const localityQuery = [locality, country].filter(Boolean).join(', ');
+
+            const extractPostcode = (results) => {
+              if (!results) return null;
+              for (const result of results) {
+                if (result.types && result.types.includes('postal_code')) {
+                  const pc = result.address_components.find(c => c.types.includes('postal_code'));
+                  if (pc) return pc.short_name;
+                }
+              }
+              for (const result of results) {
+                for (const comp of result.address_components) {
+                  if (comp.types.includes('postal_code')) return comp.short_name;
+                }
+              }
+              return null;
+            };
+
+            const extractState = (results) => {
+              if (!results) return null;
+              for (const result of results) {
+                for (const comp of result.address_components) {
+                  if (comp.types.includes('administrative_area_level_1')) return comp.long_name;
+                }
+              }
+              return null;
+            };
+
+            console.log('[Address] Missing from Places API — postcode:', !postal, '| state:', !admin);
+            console.log('[Address] Strategy 1 — geocode formatted_address:', formattedAddress);
+
+            // Strategy 1: geocode formatted address
+            geocoder.geocode({ address: formattedAddress }, (r1, s1) => {
+              console.log('[Address] Strategy 1 status:', s1, '| results:', JSON.stringify(r1));
+              const pc1 = extractPostcode(r1);
+              if (pc1 && !postal) { console.log('[Address] Strategy 1 found postcode:', pc1); this.address.postalCode = pc1; }
+              const st1 = extractState(r1);
+              if (st1 && !admin) { console.log('[Address] Strategy 1 found state:', st1); this.address.administrativeArea = st1; }
+              if ((pc1 || postal) && (st1 || admin)) return;
+
+              // Strategy 2: reverse geocode lat/lng
+              if (lat !== null && lng !== null) {
+                console.log('[Address] Strategy 2 — reverse geocode lat/lng:', lat, lng);
+                geocoder.geocode({ location: { lat, lng } }, (r2, s2) => {
+                  console.log('[Address] Strategy 2 status:', s2, '| results:', JSON.stringify(r2));
+                  const pc2 = extractPostcode(r2);
+                  if (pc2 && !this.address.postalCode) { console.log('[Address] Strategy 2 found postcode:', pc2); this.address.postalCode = pc2; }
+                  const st2 = extractState(r2);
+                  if (st2 && !this.address.administrativeArea) { console.log('[Address] Strategy 2 found state:', st2); this.address.administrativeArea = st2; }
+                  if (this.address.postalCode && this.address.administrativeArea) return;
+
+                  // Strategy 3: geocode suburb + country
+                  console.log('[Address] Strategy 3 — geocode locality query:', localityQuery);
+                  geocoder.geocode({ address: localityQuery }, (r3, s3) => {
+                    console.log('[Address] Strategy 3 status:', s3, '| results:', JSON.stringify(r3));
+                    const pc3 = extractPostcode(r3);
+                    if (pc3 && !this.address.postalCode) { console.log('[Address] Strategy 3 found postcode:', pc3); this.address.postalCode = pc3; }
+                    const st3 = extractState(r3);
+                    if (st3 && !this.address.administrativeArea) { console.log('[Address] Strategy 3 found state:', st3); this.address.administrativeArea = st3; }
+                    if (!this.address.postalCode || !this.address.administrativeArea) {
+                      console.warn('[Address] All 3 strategies failed. User must enter missing fields manually.');
+                    }
+                  });
+                });
+              } else {
+                console.log('[Address] Strategy 3 — geocode locality query:', localityQuery);
+                geocoder.geocode({ address: localityQuery }, (r3, s3) => {
+                  console.log('[Address] Strategy 3 status:', s3, '| results:', JSON.stringify(r3));
+                  const pc3 = extractPostcode(r3);
+                  if (pc3 && !this.address.postalCode) { console.log('[Address] Strategy 3 found postcode:', pc3); this.address.postalCode = pc3; }
+                  const st3 = extractState(r3);
+                  if (st3 && !this.address.administrativeArea) { console.log('[Address] Strategy 3 found state:', st3); this.address.administrativeArea = st3; }
+                  if (!this.address.postalCode || !this.address.administrativeArea) {
+                    console.warn('[Address] All 3 strategies failed. User must enter missing fields manually.');
+                  }
+                });
+              }
+            });
+          }
+        }
+      });
+    },
+
+    resetAddressSelection() {
+      // Clear address fields
+      this.address.addressLine1 = '';
+      this.address.addressLine2 = '';
+      this.address.locality = '';
+      this.address.administrativeArea = '';
+      this.address.postalCode = '';
+
+      // Reset to search mode
+      this.addressSelected = false;
+      this.addressSearchQuery = '';
+      this.addressSuggestions = [];
+      this.showAddressSuggestions = false;
+    },
+
+    // ---------- New address (logged-in users) ----------
+    saveNewAddress() {
+      const form = this.$refs.newAddressForm;
+      const data = new FormData(form);
+      this.savingNewAddress = true;
+
+      axios.post('/api/save-address', data, {
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'multipart/form-data'
+        }
+      })
+      .then(res => {
+        if (res.data.success) {
+          const addr = this.address;
+          const title = this.addressTitle || '';
+          const newEntry = {
+            label: [
+              addr.addressLine1,
+              addr.addressLine2,
+              addr.locality,
+              addr.administrativeArea,
+              addr.postalCode,
+              addr.phone ? 'Phone: ' + addr.phone : ''
+            ].filter(Boolean).join(', '),
+            value: res.data.addressId,
+            id: res.data.addressId,
+            phone: addr.phone,
+            address: {
+              fullName: title || '{{ currentUser ? currentUser.fullName|e("js") : "" }}',
+              addressLine1: addr.addressLine1,
+              addressLine2: addr.addressLine2,
+              administrativeArea: addr.administrativeArea,
+              locality: addr.locality,
+              postalCode: addr.postalCode,
+              phone: addr.phone,
+              id: res.data.addressId,
+            }
+          };
+
+          this.showAddressForm = false;
+
+          window.dispatchEvent(new CustomEvent('new-address-saved', {
+            detail: { entry: newEntry }
+          }));
+        } else {
+          alert(res.data.error || 'There was an issue saving your address. Please try again.');
+        }
+      })
+      .catch(err => {
+        if (err.response && err.response.data && err.response.data.error) {
+          alert('Error: ' + err.response.data.error);
+        } else {
+          alert('Unable to save your address. Please check your connection and try again.');
+        }
+      })
+      .finally(() => {
+        this.savingNewAddress = false;
+      });
+    },
+
+    // ---------- Guest address ----------
+saveGuestAddress() {
+  const form = this.$refs.guestForm;
+  const data = new FormData(form);
+
+  if (this.createAccount && this.accountPassword) {
+    data.append('accountPassword', this.accountPassword);
+  }
+ this.savingGuestAddress = true;
+  axios.post('{{siteUrl("actions/hacmod/orders/save-guest-address")}}', data, {
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+  .then(res => {
+    if (res.data.success || res.data.address) {
+      const returned = res.data.address || res.data;
+      this.address = Object.assign({}, this.address, returned);
+      localStorage.setItem('guestAddress', JSON.stringify(this.address));
+      localStorage.setItem('guestEmail', this.guestEmail);
+
+      if (this.createAccount && this.accountPassword) {
+        localStorage.setItem('guestAccountPassword', this.accountPassword);
+      }
+
+      this.showGuestForm = false;
+
+      // ✅ ADD THIS: Emit custom event to notify shipping component
+      window.dispatchEvent(new CustomEvent('guest-address-saved', {
+        detail: { address: this.address }
+      }));
+
+    } else {
+      alert('There was an issue saving your information. Please try again.');
+    }
+  })
+  .catch(err => {
+    if (err.response && err.response.data && err.response.data.message) {
+      alert('Error: ' + err.response.data.message);
+    } else if (err.response && err.response.data && err.response.data.errors) {
+      const errors = Object.values(err.response.data.errors).flat();
+      alert('Please fix the following errors:\n' + errors.join('\n'));
+    } else {
+      alert('Unable to save your information. Please check your connection and try again.');
+    }
+  }).finally(()=>{
+    this.savingGuestAddress = false;
+  });
+},
+
+    // ---------- Submit ----------
+    submit() {
+      let form = document.getElementById("addproductform");
+      if (!form) { console.error("Form not found with ID 'addproductform'"); return false; }
+
+      // Debug: log shipping cost before submit
+      console.log('Shipping cost being sent:', this.shippingCost);
+
+      if (this.$validate && !this.$validate.isComplete(form)) {
+        this.$dispatch('show-sidebar',{id: 'add_product_sidebar', open: false});
+        let _el = document.querySelector(".error-msg:not([hidden])");
+        if (_el) _el.scrollIntoView({ behavior: "smooth", block: "end", inline: "nearest" });
+        return false;
+      }
+
+      this.status = "saving";
+
+      // Close modal and show toast
+      close_modal('add_product_modal');
+      window.dispatchEvent(new CustomEvent('cart-status-changed', { detail: { status: 'saving' } }));
+
+      // Refresh CSRF token before submitting (prevents failures from stale tokens
+      // when users spend a long time in the multi-step product configuration modal)
+      let csrfRefresh = Promise.resolve();
+      try {
+        csrfRefresh = axios.get('/actions/users/session-info', { headers: { 'Accept': 'application/json' } })
+          .then((res) => {
+            if (res.data && res.data.csrfTokenValue) {
+              let csrfInput = form.querySelector('input[name="CRAFT_CSRF_TOKEN"]');
+              if (csrfInput) {
+                csrfInput.value = res.data.csrfTokenValue;
+              }
+            }
+          })
+          .catch(() => { /* proceed with existing token if refresh fails */ });
+      } catch (e) { /* proceed with existing token */ }
+
+      csrfRefresh.then(() => {
+        let formdata = new FormData(form);
+        return axios.post('/', formdata, { headers: { 'Accept': 'application/json' } });
+      })
+        .then((response) => {
+          this.status = "success";
+          window.dispatchEvent(new CustomEvent('cart-status-changed', { detail: { status: 'success' } }));
+          console.log("Response success:", response.data);
+          // Reset form state so re-opening the modal doesn't show a blank screen.
+          this.status = "ready";
+        })
+        .catch((error) => {
+          this.status = 'error';
+          let errMsg = 'Something went wrong. Please try again.';
+          if (error.response && error.response.data) {
+            if (error.response.data.errors && error.response.data.errors.shippingAddress) {
+              this.errors = error.response.data.errors;
+              errMsg = error.response.data.message || 'Validation error';
+            } else {
+              errMsg = error.response.data.message || 'Request failed';
+            }
+          } else {
+            errMsg = error.message || errMsg;
+          }
+          this.errorMessage = errMsg;
+          window.dispatchEvent(new CustomEvent('cart-status-changed', { detail: { status: 'error', errorMessage: errMsg } }));
+        });
+    }
+  }));
+});
+{% endjs %}

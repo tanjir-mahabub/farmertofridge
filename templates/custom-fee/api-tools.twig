@@ -1,0 +1,191 @@
+{% requireLogin %}
+
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}" data-theme="light">
+<head>
+  {% include '_includes/_head.twig' %}
+</head>
+<body class="min-h-screen bg-gray-100">
+{% set canManageAdminSections = canManageAdminSections ?? false %}
+{% set f2fReferenceId = f2fReferenceId ?? '' %}
+{% set searchPerformed = searchPerformed ?? false %}
+{% set searchError = searchError ?? null %}
+{% set commerceOrderData = commerceOrderData ?? null %}
+{% set hcSummary = hcSummary ?? null %}
+{% set hcRows = hcRows ?? [] %}
+
+<div class="min-h-screen">
+  <header class="flex flex-col gap-3 justify-between bg-gray-800 px-4 py-3 md:flex-row md:items-center">
+    <div>
+      <h1 class="text-lg font-bold text-white opacity-90">API Tools</h1>
+      <p class="text-xs text-gray-300">Manual order repair and confirmation actions.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <a href="{{ url('adminv2/dashboard') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Dashboard</a>
+      {% if canManageAdminSections %}
+        <a href="{{ url('adminv2/shop-page-management') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Shop Page</a>
+        <a href="{{ url('adminv2/custom-fee') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Custom Fee</a>
+        <a href="{{ url('adminv2/api-tools') }}" class="px-3 py-2 text-xs text-white bg-gray-900 rounded border border-gray-900 hover:bg-black">API Tools</a>
+      {% endif %}
+      <a href="{{ url('adminv2/invoice-management') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Invoice</a>
+      <a href="{{ cpUrl('') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Craft Admin</a>
+      <a href="{{ url('logout') }}" class="px-3 py-2 text-xs text-gray-200 rounded border border-gray-500 hover:bg-gray-700">Logout</a>
+    </div>
+  </header>
+
+  <main class="w-full p-4 lg:p-8">
+    <div class="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+      Signed in as {{ currentUser.email }}.
+    </div>
+
+    <div class="mb-6 rounded-xl border bg-white p-4 shadow-sm">
+      <div class="mb-4">
+        <h2 class="text-lg font-semibold text-gray-800">Search By F2F Reference ID</h2>
+      </div>
+
+      <form method="get" action="{{ url('adminv2/api-tools') }}" class="flex flex-wrap items-end gap-3">
+        <label class="block">
+          <span class="mb-1 block text-sm font-medium text-gray-700">F2F Reference ID</span>
+          <input type="text" name="f2fReferenceId" value="{{ f2fReferenceId }}" placeholder="e.g. 5b5a8d3 or F2F 5b5a8d3" class="w-72 rounded-md border px-3 py-2 text-sm">
+        </label>
+        <button type="submit" class="rounded-md bg-green-700 px-4 py-2 text-sm text-white hover:bg-green-800">Search</button>
+      </form>
+
+      {% if searchPerformed %}
+        {% if searchError %}
+          <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ searchError }}</div>
+        {% else %}
+          <div class="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div class="rounded-lg border p-4">
+              <h3 class="text-sm font-semibold text-gray-800">Craftcms admin order</h3>
+              <table class="mt-3 min-w-full text-sm">
+                <tbody>
+                  <tr><td class="py-1 font-medium text-gray-600">ID</td><td class="py-1 text-gray-900">{{ commerceOrderData.id }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Reference</td><td class="py-1 text-gray-900">{{ commerceOrderData.reference }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Short Number</td><td class="py-1 text-gray-900">{{ commerceOrderData.shortNumber }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Number</td><td class="py-1 text-gray-900">{{ commerceOrderData.number }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Status</td><td class="py-1 text-gray-900">{{ commerceOrderData.status ?: 'N/A' }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Paid Status</td><td class="py-1 text-gray-900">{{ commerceOrderData.paidStatus }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Completed</td><td class="py-1 text-gray-900">{{ commerceOrderData.isCompleted ? 'Yes' : 'No' }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Date Ordered</td><td class="py-1 text-gray-900">{{ commerceOrderData.dateOrdered }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Email</td><td class="py-1 text-gray-900">{{ commerceOrderData.email }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Item Subtotal</td><td class="py-1 text-gray-900">${{ commerceOrderData.itemSubtotal|number_format(2, '.', ',') }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Shipping</td><td class="py-1 text-gray-900">${{ commerceOrderData.totalShippingCost|number_format(2, '.', ',') }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Total Price</td><td class="py-1 text-gray-900">${{ commerceOrderData.totalPrice|number_format(2, '.', ',') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="rounded-lg border p-4">
+              <h3 class="text-sm font-semibold text-gray-800">Farm Dashboard Summary</h3>
+              <table class="mt-3 min-w-full text-sm">
+                <tbody>
+                  <tr><td class="py-1 font-medium text-gray-600">Rows Found</td><td class="py-1 text-gray-900">{{ hcSummary.rowCount }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Unique order_number</td><td class="py-1 text-gray-900">{{ hcSummary.uniqueOrderNumbers }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Item Total</td><td class="py-1 text-gray-900">${{ hcSummary.itemTotal|number_format(2, '.', ',') }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Shipping Total</td><td class="py-1 text-gray-900">${{ hcSummary.shippingTotal|number_format(2, '.', ',') }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Discount Total</td><td class="py-1 text-gray-900">${{ hcSummary.discountTotal|number_format(2, '.', ',') }}</td></tr>
+                  <tr><td class="py-1 font-medium text-gray-600">Payment Fee Total</td><td class="py-1 text-gray-900">${{ hcSummary.paymentFeeTotal|number_format(2, '.', ',') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 overflow-hidden rounded-lg border">
+            <div class="border-b bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-800">Farm Dashboard Summary</div>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-100 text-left text-xs uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th class="px-3 py-2">ID</th>
+                    <th class="px-3 py-2">orderId</th>
+                    <th class="px-3 py-2">order_number</th>
+                    <th class="px-3 py-2">order_date</th>
+                    <th class="px-3 py-2">status</th>
+                    <th class="px-3 py-2">seller</th>
+                    <th class="px-3 py-2">item</th>
+                    <th class="px-3 py-2">qty</th>
+                    <th class="px-3 py-2">item_cost</th>
+                    <th class="px-3 py-2">shipping</th>
+                    <th class="px-3 py-2">discount</th>
+                    <th class="px-3 py-2">payment_fee</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in hcRows %}
+                    <tr class="border-t">
+                      <td class="px-3 py-2">{{ row.id }}</td>
+                      <td class="px-3 py-2">{{ row.orderId }}</td>
+                      <td class="px-3 py-2">{{ row.order_number }}</td>
+                      <td class="px-3 py-2">{{ row.order_date }}</td>
+                      <td class="px-3 py-2">{{ row.order_status }}</td>
+                      <td class="px-3 py-2">{{ row.product_seller }}</td>
+                      <td class="px-3 py-2">{{ row.item_name }}</td>
+                      <td class="px-3 py-2">{{ row.quantity }}</td>
+                      <td class="px-3 py-2">{{ row.item_cost }}</td>
+                      <td class="px-3 py-2">{{ row.shipping_cost }}</td>
+                      <td class="px-3 py-2">{{ row.discount_amount }}</td>
+                      <td class="px-3 py-2">{{ row.payment_fee_amount }}</td>
+                    </tr>
+                  {% else %}
+                    <tr><td colspan="12" class="px-3 py-3 text-gray-500">No hc_wc_orderlists rows found for this Commerce order id.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="rounded-xl border bg-white p-4 shadow-sm">
+      <div class="mb-4">
+        <h2 class="text-lg font-semibold text-gray-800">Admin API Tools</h2>
+        <p class="text-sm text-gray-500">Run order repair and email confirmation </p>
+      </div>
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <form method="post" action="{{ url('v/orders/mark-paid') }}" target="_blank" class="rounded-lg border p-4">
+          {{ csrfInput() }}
+          <h3 class="text-sm font-semibold text-gray-800">craftcms order unpaid to paid</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+            <input type="text" name="orderId" placeholder="orderId (optional)" class="w-full rounded-md border px-3 py-2 text-sm">
+            <input type="text" name="orderNumber" placeholder="orderNumber (optional)" class="w-full rounded-md border px-3 py-2 text-sm">
+          </div>
+          <button type="submit" class="mt-3 rounded-md bg-green-700 px-4 py-2 text-sm text-white hover:bg-green-800">Run</button>
+        </form>
+
+        <form method="post" action="{{ url('v/orders/backfill-orderlists') }}" target="_blank" class="rounded-lg border p-4">
+          {{ csrfInput() }}
+          <h3 class="text-sm font-semibold text-gray-800">Pushed order to farm dashboard</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+            <input type="text" name="orderId" placeholder="orderId (optional)" class="w-full rounded-md border px-3 py-2 text-sm">
+            <input type="text" name="orderNumber" placeholder="orderNumber (optional)" class="w-full rounded-md border px-3 py-2 text-sm">
+          </div>
+          <button type="submit" class="mt-3 rounded-md bg-green-700 px-4 py-2 text-sm text-white hover:bg-green-800">Run</button>
+        </form>
+
+        <form method="get" action="{{ url('open/order-confirmation') }}" target="_blank" class="rounded-lg border p-4">
+          <h3 class="text-sm font-semibold text-gray-800">Send Customer Confirmation</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+            <input type="email" name="to" placeholder="to@example.com" required class="w-full rounded-md border px-3 py-2 text-sm">
+            <input type="text" name="orderId" placeholder="orderId / orderNumber" required class="w-full rounded-md border px-3 py-2 text-sm">
+          </div>
+          <button type="submit" class="mt-3 rounded-md bg-green-700 px-4 py-2 text-sm text-white hover:bg-green-800">Send</button>
+        </form>
+
+        <form method="get" action="{{ url('open/farmer-order-confirmation') }}" target="_blank" class="rounded-lg border p-4">
+          <h3 class="text-sm font-semibold text-gray-800">Send Farmer Confirmation</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <input type="text" name="orderId" placeholder="orderId / orderNumber" required class="w-full rounded-md border px-3 py-2 text-sm">
+            <input type="text" name="to" placeholder="Optional: farmer1@example.com, farmer2@example.com" class="w-full rounded-md border px-3 py-2 text-sm">
+          </div>
+          <button type="submit" class="mt-3 rounded-md bg-green-700 px-4 py-2 text-sm text-white hover:bg-green-800">Send</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+{% include '_includes/_scripts.twig' %}
+</body>
+</html>

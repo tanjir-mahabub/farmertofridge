@@ -1,0 +1,665 @@
+{% extends "_layout.twig" %}
+
+{% set page_title = "Home" %}
+
+{% block body_content %}
+<style>
+#findfarm {
+    background: #ff1818;
+    color: #fff;
+    border: none;
+    font-weight: 600;
+    padding: 12px 20px;
+    cursor: pointer;
+    border-radius: 10px;
+}
+#findfarm:hover {
+    background-color: #d91515;
+}
+</style>
+
+
+<section class="flex relative items-center w-full text-white bg-gradient-to-r from-emerald-600 v1section1 elementor-element-a880a1e h-screen_">
+{# <div class="e-con e-flex"> #}
+  <div class="container e-con-inner elementor-element-af747dc">
+    <div class="elementor-element-98f5ede">
+      <img src="/webassets/farmer-fresh-logo.png" alt="Farmer to Fridge Logo">
+    </div>
+
+    <div class="elementor-element-eb9d75e e-con-full e-flex">
+      <div class="flex w-full gap-3">
+        <a href="{{ url('shop') }}" class="w-1/2 text-center browse-btn" id="findmeat">
+          <span class="block">Browse By Product</span>
+        </a>
+        <a href="{{ url('farms') }}?type=farm" class="w-1/2 text-center browse-btn" id="findfarm">
+          <span class="block">Browse By Farms</span>
+        </a>
+      </div>
+    </div>
+  </div>
+{# </div> #}
+</section> 
+
+<section class="py-12 text-center">
+
+    
+      <h1 class="text-2xl font-extrabold text-center text-gray-900 sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl">
+  FIND FARMS ALL OVER AUSTRALIA
+</h1>
+
+
+</section> 
+
+<section> 
+
+<div class="flex justify-center items-center mt-6">
+  <div class="w-full max-w-4xl text-center">
+    <img
+      decoding="async"
+      width="721"
+      height="512"
+      src="/webassets/map.jpg"
+      class="mx-auto"
+      alt=""
+    />
+  </div>
+</div>
+
+<div class="items-center text-center dvtitlecnt">
+   
+        <h1 class="elementor-heading-title">OUR NETWORK OF INDEPENDENT FARMERS IS GROWING</h1>
+    
+</div>
+</section> 
+
+<section> 
+    <div class="flex flex-col justify-between items-center px-6 mx-auto max-w-7xl">
+        <div class="w-full imgalign">
+            <img loading="lazy" decoding="async" width="2256" height="784" src="{{ siteUrl('assets/uploads/Untitled.webp') }}" class="attachment-full size-full wp-image-36460 lazyload" alt="" srcset="{{ siteUrl('assets/uploads/Untitled.webp') }} 2256w, https://old.farmertofridge.com.au/wp-content/uploads/2025/01/Untitled-300x104.png 300w, {{ siteUrl('assets/uploads/Untitled.webp') }} 1030w, {{ siteUrl('assets/uploads/Untitled.webp') }} 768w, {{ siteUrl('assets/uploads/Untitled.webp') }} 1536w, {{ siteUrl('assets/uploads/Untitled.webp') }} 2048w, {{ siteUrl('assets/uploads/Untitled.webp') }} 600w" sizes="(max-width: 2256px) 100vw, 2256px" /></noscript>														
+        </div>
+    </div>
+
+    <div class="items-center text-center widget-container">
+        <div class="elementor-button-wrapper" style="margin-top:50px">
+        <a class="elementor-button elementor-button-link elementor-size-sm"
+            href="{{ url('shop') }}">
+            <span class="elementor-button-content-wrapper">
+            <span class="elementor-button-text">Shop All Products</span>
+            </span>
+        </a>
+        </div>
+    </div>
+
+
+</section> 
+
+
+
+  <style>
+ 
+    .elementor-element-a880a1e {
+      background-image:  url('{{ siteUrl }}webassets/dji_mimo_20250727_172500_0_1753607897814_photo.jpg');;
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-size: cover;
+      padding: 60px 20px;
+      color: white;
+      padding-top: 100px;
+    }
+
+    .elementor-element-af747dc {
+      background-image: url('https://old.farmertofridge.com.au/wp-content/uploads/2024/12/0ea9edec679adb4245f0076b3cf1e324.svg');
+      background-position: 50% 6vh;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+
+    .elementor-element-eb9d75e {
+      --display: flex;
+    }
+        @media (min-width: 769px) {
+        .elementor-element-eb9d75e {
+            padding: 40px !important;
+        }
+        }
+    .e-con-full.e-flex,
+    .e-con.e-flex > .e-con-inner {
+      flex-direction: var(--flex-direction);
+    }
+
+    .e-con.e-flex {
+      --flex-direction: column;
+      --flex-basis: auto;
+      --flex-grow: 0;
+      --flex-shrink: 1;
+      flex: var(--flex-grow) var(--flex-shrink) var(--flex-basis);
+      display: var(--display, flex);
+    }
+
+    .imgalign{
+        margin-top:-70px;
+    }
+
+    .v1section1 .container {
+      max-width: 700px;
+      margin: auto;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    .elementor-element-98f5ede img {
+      width: 60%;
+      display: block;
+      margin: 0 auto 20px;
+      margin-top: -50px;
+    }
+        @media (max-width: 550px) {
+        .elementor-element-98f5ede img {
+            width: 80%; /* Increase width on mobile */
+            margin-top: -30px; /* Optional: Adjust top margin for better mobile spacing */
+        }
+        }
+    #findmeat {
+      background: #ff1818;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      padding: 12px 20px;
+      cursor: pointer;
+      border-radius: 10px;
+    }
+
+    #findmeat:hover {
+      background-color: #d91515;
+    }
+
+    .dvtitle2{
+        margin: -100px;
+        width: 80%;
+    }
+    
+.dvtitlecnt {
+    display: flex;
+    flex-direction: column;
+    --container-widget-width: 100%;
+    --container-widget-height: initial;
+    --container-widget-flex-grow: 0;
+    --container-widget-align-self: initial;
+    padding-top: 5%;
+    padding-bottom: 0%;
+    padding-left: 0%;
+    padding-right: 0%;
+    line-height:1.5em;
+}
+.e-con.e-flex>.e-con-inner {
+    align-content: center;
+    align-items: flex-start;
+    align-self: auto;
+    flex-basis: auto;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-wrap: var(--flex-wrap);
+    justify-content: var(--justify-content);
+}
+
+
+
+.elementor-35878 .elementor-element.elementor-element-0db757d {
+    width: var(--container-widget-width, 91%);
+    max-width: 91%;
+    --container-widget-width: 91%;
+    --container-widget-flex-grow: 0;
+    text-align: center;
+}
+
+.title{
+    --display: flex;
+    --flex-direction: column;
+    --container-widget-width: 100%;
+    --container-widget-height: initial;
+    --container-widget-flex-grow: 0;
+    --container-widget-align-self: initial;
+    --flex-wrap-mobile: wrap;
+    --padding-top: 5%;
+    --padding-bottom: 0%;
+    --padding-left: 0%;
+    --padding-right: 0%;
+}
+
+.elementor-heading-title {
+    font-family: "Poppins", Sans-serif;
+    font-size: 2em;
+    font-weight: bold;
+    letter-spacing: 0px;
+    color: #000000;
+}
+
+.elementor-widget-image {
+    text-align: center;
+}
+
+.elementor-35878 .elementor-element.elementor-element-cd493ac {
+    --display: flex;
+    --flex-direction: column;
+    --container-widget-width: 100%;
+    --container-widget-height: initial;
+    --container-widget-flex-grow: 0;
+    --container-widget-align-self: initial;
+    --flex-wrap-mobile: wrap;
+}
+:is(.elementor-section-wrap,[data-elementor-id])>.e-con {
+    --margin-left: auto;
+    --margin-right: auto;
+    max-width: min(100%, var(--width));
+}
+.e-con-boxed.e-flex {
+    align-content: normal;
+    align-items: normal;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: normal;
+}
+
+ .elementor-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 28px;
+      background-color: #037938;
+      font-family: "Poppins", Sans-serif;
+      font-size: 31px;
+      font-weight: 500;
+      font-style: normal;
+      line-height: 36px;
+      color: white;
+      text-decoration: none;
+      border-radius: 11px;
+      transition: background 0.3s ease;
+    }
+
+    .elementor-button:hover {
+      background-color: #025c2a;
+    }
+
+    .elementor-button-content-wrapper,
+    .elementor-button-text {
+      display: inline-block;
+    }
+
+    .widget-container{
+        margin-top:-50px;
+        margin-bottom:50px;
+    }
+
+    @media (min-width: 600px) {
+      #deliverysearchform {
+        flex-direction: row;
+        gap: 10px;
+      }
+
+      #deliverysearchform .form-control {
+        flex: 1;
+        margin-bottom: 0;
+        color:#000 !important;
+      }
+
+    #deliverysearchform .form-control input {
+        color:#000 !important;
+      }
+
+      #deliverysearchform button {
+        width: auto;
+      }
+
+    }
+
+      @media (max-width: 600px) {
+        .dvtitlecnt {
+                line-height: 2.5em;
+                margin-bottom: 10%;
+            }
+      }
+
+ .awesomplete > input , input #product-search ,input #filter-location {
+    display: block;
+    margin-bottom: 5px;
+    border-radius: 10px;
+    color: #000000;
+}
+.text-base {
+    color: #000000;
+}
+
+  </style>
+
+<script>
+/* Script to handle filter form submission */
+function applyProductFilters(formElement) {
+    // Get the current URL and its search params
+    const url = new URL(window.location.href);
+    const searchParams = url.searchParams;
+
+    // Get form data
+    const formData = new FormData(formElement);
+
+    // Validate location field if provided
+    const locationValue = formData.get('l');
+    if (locationValue && locationValue.trim() !== '') {
+        const trimmedLocation = locationValue.trim();
+
+        if (!trimmedLocation.includes(',')) {
+            alert('Please enter suburb and postcode separated by a comma (e.g. Maylands, 6051)');
+            return false;
+        }
+
+        const [suburb, postcode] = trimmedLocation.split(',').map(part => part.trim());
+
+        if (!suburb || !postcode) {
+            alert('Both suburb and postcode are required (e.g. Maylands, 6051)');
+            return false;
+        }
+
+        if (!/^\d+$/.test(postcode)) {
+            alert('Postcode must contain only numbers');
+            return false;
+        }
+    }
+
+    // Handle checkboxes for attributes
+    const attributeCheckboxes = formElement.querySelectorAll('input[name="attributes[]"]');
+    const checkedAttributes = Array.from(attributeCheckboxes)
+        .filter(checkbox => checkbox.checked)
+        .map(checkbox => checkbox.value);
+    
+    // Clear any existing attributes from formData
+    for (const pair of formData.entries()) {
+        if (pair[0] === 'attributes[]') {
+            formData.delete('attributes[]');
+        }
+    }
+    
+    // Add checked attributes back to formData
+    checkedAttributes.forEach(value => {
+        formData.append('attributes[]', value);
+    });
+    
+    // Handle checkboxes for additives
+    const additiveCheckboxes = formElement.querySelectorAll('input[name="additives[]"]');
+    const checkedAdditives = Array.from(additiveCheckboxes)
+        .filter(checkbox => checkbox.checked)
+        .map(checkbox => checkbox.value);
+    
+    // Clear any existing additives from formData
+    for (const pair of formData.entries()) {
+        if (pair[0] === 'additives[]') {
+            formData.delete('additives[]');
+        }
+    }
+    
+    // Add checked additives back to formData
+    checkedAdditives.forEach(value => {
+        formData.append('additives[]', value);
+    });
+    
+    // Preserve existing parameters that aren't in the form
+    searchParams.forEach((value, key) => {
+        if (!formData.has(key) && key !== 'p') { // Preserve all except pagination
+            formData.append(key, value);
+        }
+    });
+    
+    // Build new URL with form data
+    const newUrl = new URL(url.origin + url.pathname);
+    for (const [key, value] of formData.entries()) {
+        if (value !== '' && value !== null) { // Skip empty values
+            newUrl.searchParams.append(key, value);
+        }
+    }
+    
+    // Redirect to the new URL
+    window.location.href = newUrl.toString();
+    return false;
+}
+
+function removeFilterValue(filterName, value) {
+    // Get current URL
+    const url = new URL(window.location.href);
+    
+    // Get all values of the filter
+    const values = url.searchParams.getAll(filterName + '[]');
+    
+    // Remove the specific value
+    const newValues = values.filter(v => v !== value);
+    
+    // Remove all instances of the filter
+    url.searchParams.delete(filterName + '[]');
+    
+    // Add back the remaining values
+    newValues.forEach(v => {
+        url.searchParams.append(filterName + '[]', v);
+    });
+    
+    // Also remove page parameter to return to first page
+    url.searchParams.delete('p');
+    
+    // Redirect
+    window.location.href = url.toString();
+}
+
+function clearFilter(filterName) {
+    // Get current URL
+    const url = new URL(window.location.href);
+    
+    // Check if the parameter has array notation
+    if (url.searchParams.has(filterName + '[]')) {
+        url.searchParams.delete(filterName + '[]');
+    } else {
+        url.searchParams.delete(filterName);
+    }
+    
+    // Also remove page parameter to return to first page
+    url.searchParams.delete('p');
+    
+    // Redirect
+    window.location.href = url.toString();
+}
+
+function clearAllFilters() {
+    // Get current URL
+    const url = new URL(window.location.href);
+    const location = url.searchParams.get('l');
+    
+    // Clear all parameters
+    url.search = '';
+    
+    // Keep location if it exists
+    if (location) {
+        url.searchParams.set('l', location);
+    }
+    
+    // Redirect
+    window.location.href = url.toString();
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Make sure quick filter links preserve search query if it exists
+    const searchQuery = new URLSearchParams(window.location.search).get('q');
+    const locationParam = new URLSearchParams(window.location.search).get('l');
+    
+    if (searchQuery) {
+        document.querySelectorAll('.quick-filter-link').forEach(link => {
+            const linkUrl = new URL(link.href);
+            linkUrl.searchParams.set('q', searchQuery);
+            link.href = linkUrl.toString();
+        });
+    }
+});
+</script>
+
+ 
+  
+{# Animal Categories #}
+{% include 'home/_category_section.twig' %}
+
+
+
+{# Enhanced Featured Products Section #}
+<section class="py-20 w-full bg-gradient-to-br from-emerald-50 to-emerald-100" id="reviews">
+  <div class="container mx-auto max-w-7xl">
+    <div class="mb-8 text-center">
+      <h2 class="mb-3 text-3xl font-bold md:text-4xl">Hearing from our satisfied customers</h2>
+      <p class="mx-auto max-w-2xl text-gray-600">Don't just take our word for it </p>
+    </div>
+
+  
+    <div class="px-6 mx-auto max-w-7xl">
+      <script defer async src='https://cdn.trustindex.io/loader.js?4d87f6f54d47964fcb36620ebdb'></script>
+      <div class="ti-widget" data-ti-widget-id="4d87f6f54d47964fcb36620ebdb"></div>
+      <noscript>
+        <div class="p-6 text-center bg-white rounded-xl shadow">
+          <p class="text-gray-600">
+            Reviews require JavaScript to load. Please enable JavaScript or
+            <a href="https://www.trustindex.io" class="text-emerald-600 underline">view on Trustindex</a>.
+          </p>
+        </div>
+      </noscript>
+    </div>
+
+  </div>
+</section>
+{# Why Choose Us Section #}
+{% include 'home/_why_choose_us.twig' %}
+
+{# How It Works Section - New section #}
+<section class="py-20 w-full bg-white">
+    <div class="mx-auto max-w-7xl">
+        <div class="mb-16 text-center">
+            <h2 class="mb-4 text-3xl font-bold md:text-4xl">How It Works</h2>
+            <p class="mx-auto max-w-2xl text-gray-600">Getting premium quality meat from local farms to your fridge has never been easier</p>
+        </div>
+        
+        <div class="relative">
+            <div class="hidden absolute right-0 left-0 top-1/2 h-0.5 bg-emerald-200 transform -translate-y-1/2 md:block -z-10"></div>
+            
+            <div class="grid grid-cols-1 gap-8 md:grid-cols-4">
+                <div class="flex flex-col items-center text-center">
+                    <div class="flex justify-center items-center mb-6 w-16 h-16 text-2xl font-bold text-emerald-600 bg-emerald-100 rounded-full">1</div>
+                    <h3 class="mb-3 text-xl font-semibold">Browse Meat Options</h3>
+                    <p class="text-gray-600">Explore our selection of whole animal options and premium meat boxes from farms near you.</p>
+                </div>
+                
+                <div class="flex flex-col items-center text-center">
+                    <div class="flex justify-center items-center mb-6 w-16 h-16 text-2xl font-bold text-emerald-600 bg-emerald-100 rounded-full">2</div>
+                    <h3 class="mb-3 text-xl font-semibold">Place Your Order</h3>
+                    <p class="text-gray-600">Select your preferred cut, box, or whole animal option and choose a convenient delivery time.</p>
+                </div>
+                
+                <div class="flex flex-col items-center text-center">
+                    <div class="flex justify-center items-center mb-6 w-16 h-16 text-2xl font-bold text-emerald-600 bg-emerald-100 rounded-full">3</div>
+                    <h3 class="mb-3 text-xl font-semibold">Farm to Processing</h3>
+                    <p class="text-gray-600">Our partner farms prepare your selected meat with careful butchering and proper aging when applicable.</p>
+                </div>
+                
+                <div class="flex flex-col items-center text-center">
+                    <div class="flex justify-center items-center mb-6 w-16 h-16 text-2xl font-bold text-emerald-600 bg-emerald-100 rounded-full">4</div>
+                    <h3 class="mb-3 text-xl font-semibold">Doorstep Delivery</h3>
+                    <p class="text-gray-600">We deliver your premium meat right to your door in temperature-controlled, eco-friendly packaging.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-12 text-center">
+            <a href="/about" class="inline-flex items-center font-medium text-emerald-600 hover:text-emerald-700">
+                Learn more about our process
+                <svg xmlns="http://www.w3.org/2000/svg" class="ml-1 w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L12.586 11H5a1 1 0 110-2h7.586l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                </svg>
+            </a>
+        </div>
+    </div>
+</section>
+
+{# Newsletter Section - New section #}
+
+
+    {% include "newsletter/subscribe.twig"  %}
+
+    {% include "guide/_home_teaser.twig"  %}
+
+
+{# Enhanced CTA Section #}
+<section class="py-20 w-full text-white bg-green-600">
+    <div class="container px-6 mx-auto text-center">
+        <h2 class="mb-6 text-3xl font-bold md:text-4xl">Ready to taste the difference?</h2>
+        <p class="mx-auto mb-10 max-w-3xl text-xl text-emerald-100">Join thousands of happy customers who enjoy premium quality meat delivered straight to their door.</p>
+        
+        <div class="flex flex-wrap gap-4 justify-center">
+            <a href="{{ url('shop') }}" class="px-8 py-4 text-lg font-medium text-emerald-800 bg-white rounded-lg transition-all duration-200 transform hover:bg-emerald-50 hover:scale-105">
+                Shop Meat Products
+            </a>
+            <a href="/login/register" class="px-8 py-4 text-lg font-medium text-white rounded-lg border-2 border-white transition-all duration-200 transform hover:bg-white hover:text-emerald-800 hover:scale-105">
+                Create an Account
+            </a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block styles %}
+<style>
+
+.to-emerald-800 {
+  background-image: url('{{ siteUrl('assets/uploads/_1000x750_crop_center-center_none/20220405_082926.jpg') }}');
+  background-size: cover;      
+  background-position: center; 
+  background-repeat: no-repeat;  
+}
+
+@media (min-width: 1024px) {
+    .lg\:py-40 {
+        padding-top: 0rem !important;
+    }
+}
+
+.bg-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.2'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Animation classes */
+.animate-fadeIn {
+    animation: fadeIn 1s ease-in-out;
+}
+
+.animate-slideInUp {
+    animation: slideInUp 0.8s ease-out forwards;
+    opacity: 0;
+}
+
+.animation-delay-200 {
+    animation-delay: 0.2s;
+}
+
+.animation-delay-400 {
+    animation-delay: 0.4s;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideInUp {
+    from {
+        transform: translateY(40px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+</style>
+{% endblock %}

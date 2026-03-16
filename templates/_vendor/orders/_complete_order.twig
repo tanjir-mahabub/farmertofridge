@@ -1,0 +1,178 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Complete Orders List" %}
+
+{% block dashboard_header %}
+  <div class="flex flex-row justify-between items-center pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+    <button
+      type="button"
+      x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+      class="p-2 leading-none text-white bg-green-800 lg:hidden">
+      {{ inlineSvg('bars-3','h-6') }}
+    </button>
+    <h1 class="font-bold text-white opacity-80 lg:text-2xl">Complete Orders List</h1>
+  </div>
+{% endblock %}
+
+{% block dashboard_content %}
+  {% set _table_headers = _table_headers ?? [] %}
+  {% set _table_rows    = _table_rows ?? [] %}
+  {% set sortBy         = sortBy  ?? 'desc' %}
+  {% set orderBy        = orderBy ?? 'completedDate' %}
+  {% set farmId         = farmId is defined ? farmId : craft.app.request.getParam('farmId') %}
+  {% set currentPage    = currentPage is defined ? currentPage : (craft.app.request.getParam('page') ?? 1) %}
+  {% set perPage        = perPage is defined ? perPage : (craft.app.request.getParam('perPage') ?? 25) %}
+  {% set pageCount      = pageCount is defined ? pageCount : 1 %}
+  {% set totalCount     = totalCount is defined ? totalCount : 0 %}
+  {% set status         = status is defined ? status : craft.app.request.getQueryParam('status') %}
+  {% if farms is not defined or farms|length == 0 %}
+    {% set farms = craft.entries()
+      .section('businesses')
+      .type('farm')
+      .status(null)
+      .vendorId(vendor.id ?? -1)
+      .orderBy('title ASC')
+      .all() %}
+  {% endif %}
+
+  <form method="get" action="{{ siteUrl('v/complete-order') }}" class="pr-6 pl-6 mt-4">
+    <input type="hidden" name="vendorId" value="{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}">
+    <div class="flex gap-3 items-center">
+      <label class="text-sm font-medium text-gray-700">Farm</label>
+      <select name="farmId" class="px-3 py-2 rounded-md border" onchange="window.location.href=this.value">
+        <option
+          value="{{ siteUrl('v/complete-order', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), perPage: perPage, page: 1, status: status ?? null }) }}"
+          {{ not farmId ? 'selected' : '' }}>
+          All farms
+        </option>
+        {% for f in farms %}
+          <option
+            value="{{ siteUrl('v/complete-order', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: f.id, perPage: perPage, page: 1, status: status ?? null }) }}"
+            {{ farmId and farmId == f.id ? 'selected' : '' }}>
+            {{ f.title }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label class="text-sm font-medium text-gray-700">Status</label>
+      <select name="status" class="px-3 py-2 rounded-md border" onchange="window.location.href=this.value">
+        <option value="{{ siteUrl('v/complete-order', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: farmId ?? null, perPage: perPage, page: 1 }) }}" {{ not status ? 'selected' : '' }}>All statuses</option>
+        {% for s in ['Delivered','Refunded'] %}
+          <option value="{{ siteUrl('v/complete-order', { vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''), farmId: farmId ?? null, status: s, perPage: perPage, page: 1 }) }}" {{ status == s ? 'selected' : '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+
+  {% set baseParams = {
+    vendorId: vendorId ?? (vendor.wc_vendor_id ?? ''),
+    farmId: farmId ?? null,
+    status: status ?? null
+  } %}
+  {% set prevPage = currentPage > 1 ? currentPage - 1 : 1 %}
+  {% set nextPage = currentPage < pageCount ? currentPage + 1 : pageCount %}
+  {% set startItem = totalCount > 0 ? ((currentPage - 1) * perPage) + 1 : 0 %}
+  {% set endItem = currentPage * perPage > totalCount ? totalCount : currentPage * perPage %}
+
+  {# ✅ Totals Cards on Top #}
+  {% if _table_rows|length %}
+    {% set totalOrder = 0 %}
+    {% set totalPGFee = 0 %}
+    {% set totalPlatform = 0 %}
+    {% set totalDue = 0 %}
+
+    {% for row in _table_rows %}
+      {% set totalOrder    = totalOrder + (row.orderTotal|replace({',':''})|float) %}
+      {% set totalPGFee    = totalPGFee + (row.paymentGatewayFee|replace({',':''})|float) %}
+      {% set totalPlatform = totalPlatform + (row.platformFee|replace({',':''})|float) %}
+      {% set totalDue      = totalDue + (row.dueToFarmer|replace({',':''})|float) %}
+    {% endfor %}
+
+    <div class="grid grid-cols-1 gap-4 pr-6 pl-6 mt-6 mb-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="p-4 text-white bg-green-900 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Order Amount</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalOrder|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-800 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Platform Fees</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalPlatform|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-700 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Payment Gateway Fees</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalPGFee|number_format(2, '.', ',') }}</p>
+      </div>
+      <div class="p-4 text-white bg-green-600 rounded-xl shadow-md">
+        <p class="text-sm opacity-70">Total Due to Farmers</p>
+        <p class="mt-1 text-2xl font-bold">${{ totalDue|number_format(2, '.', ',') }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ✅ Reusable table component #}
+  {% include '_includes/components/table.twig' with {
+    _table_headers: _table_headers,
+    _table_rows: _table_rows,
+    _table_sortby: sortBy,
+    _table_orderby: orderBy
+  } %}
+
+  {# Bottom pagination #}
+  <div class="flex flex-wrap gap-4 justify-between items-center px-6 mt-6 mb-12">
+    <div class="text-sm text-gray-600">
+      Showing {{ startItem }}–{{ endItem }} of {{ totalCount }} orders
+    </div>
+
+    <div class="flex flex-wrap gap-2 items-center">
+      {# Per-page selector #}
+      <form method="get" action="{{ siteUrl('v/complete-order') }}" class="mr-2">
+        <input type="hidden" name="vendorId" value="{{ vendorId ?? (vendor.wc_vendor_id ?? '') }}">
+        <input type="hidden" name="farmId"   value="{{ farmId ?? '' }}">
+        <input type="hidden" name="status"   value="{{ status ?? '' }}">
+        <input type="hidden" name="page"     value="1">
+        <select name="perPage" class="px-2 py-1.5 text-sm rounded-md border border-slate-300" onchange="this.form.submit()">
+          {% for n in [25, 50, 100] %}
+            <option value="{{ n }}" {{ perPage == n ? 'selected' : '' }}>{{ n }} / page</option>
+          {% endfor %}
+        </select>
+      </form>
+
+      {# Pagination nav #}
+      {% if pageCount > 1 %}
+        <nav class="flex gap-1 items-center">
+          {% if currentPage > 1 %}
+            <a href="{{ siteUrl('v/complete-order', baseParams|merge({ page: prevPage, perPage: perPage })) }}"
+               class="px-2.5 py-1.5 text-sm bg-white rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50">
+              Prev
+            </a>
+          {% else %}
+            <span class="px-2.5 py-1.5 text-sm rounded-md border cursor-default border-slate-200 text-slate-400 bg-slate-50">Prev</span>
+          {% endif %}
+
+          {% set windowSize = 2 %}
+          {% for p in 1..pageCount %}
+            {% if p == 1 or p == pageCount or (p >= currentPage - windowSize and p <= currentPage + windowSize) %}
+              {% if p == currentPage %}
+                <span class="px-3 py-1.5 text-sm font-semibold text-white bg-green-700 rounded-md">{{ p }}</span>
+              {% else %}
+                <a href="{{ siteUrl('v/complete-order', baseParams|merge({ page: p, perPage: perPage })) }}"
+                   class="px-3 py-1.5 text-sm bg-white rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50">
+                  {{ p }}
+                </a>
+              {% endif %}
+            {% elseif p == 2 or p == pageCount - 1 %}
+              <span class="px-1 text-slate-400">...</span>
+            {% endif %}
+          {% endfor %}
+
+          {% if currentPage < pageCount %}
+            <a href="{{ siteUrl('v/complete-order', baseParams|merge({ page: nextPage, perPage: perPage })) }}"
+               class="px-2.5 py-1.5 text-sm bg-white rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50">
+              Next
+            </a>
+          {% else %}
+            <span class="px-2.5 py-1.5 text-sm rounded-md border cursor-default border-slate-200 text-slate-400 bg-slate-50">Next</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

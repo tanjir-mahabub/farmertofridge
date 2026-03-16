@@ -1,0 +1,332 @@
+{# =========================
+   EXISTING CODE + UPDATED (SweetAlert added; nothing removed)
+   ========================= #}
+
+{% macro steps_section_start() %}
+    <div id="steps" class="grow relative overflow-hidden w-full">
+        {# Inline status element — keep rendering class/text as before #}
+        <div class="text-sm p-2 mb-4" x-bind:class="saving_class" x-text="saving_result"></div>
+{% endmacro %}
+
+{% macro steps_section_end() %}
+    </div>
+{% endmacro %}
+
+{% macro step_start(name, condition = 'return true;', on_open = '') %}
+    <div x-data="{name: '{{name|raw}}', is_valid() { {{condition}} }, on_open() { {{on_open}} }, init() { steps.push(this); }}" class="wz-slide absolute top-0 left-0 p-4 w-full h-full overflow-hidden flex flex-col">
+    <div class="shadow-lg bg-white border-gray-300 border rounded w-full h-full grow relative overflow-y-auto max-h-full">
+    <div class="p-4 w-full min-h-full flex flex-col justify-center items-center">
+{% endmacro %}
+
+{% macro step_end() %}
+    </div>
+    </div>
+    </div>
+{% endmacro %}
+
+{% macro navigation_buttons() %}
+    <div class="w-full flex justify-between px-4 pb-4">
+        <button type="button" class="btn-green" x-on:click="step_prev()" x-bind:disabled="step_index == 0">Prev</button>
+        <div class="flex gap-2">
+            <button type="button" class="btn-green" 
+                x-show="step_index < steps.length - 1" 
+                x-on:click="step_next()" 
+                x-bind:disabled="(get_step().is_valid() == false)">
+                Next
+            </button>
+            <button type="submit" class="btn-green" 
+                x-show="step_index == steps.length - 1" 
+                x-on:click="saveAndExit()">
+                Save and Exit
+            </button>
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro start() %}
+    <div x-data="wizard" class="absolute top-0 left-0 w-full h-full flex justify-center overflow-y-auto">
+    <div class="w-full min-h-full flex flex-col items-center">
+    <div class="px-4 pt-4 w-full">{% include '_includes/components/progress_bar.twig' %}</div>
+{% endmacro %}
+
+{% macro end() %}
+    </div>
+    </div>
+
+    {% js %}
+    // Ensure clamp exists globally
+    window.clamp = window.clamp || ((n, min, max) => Math.min(Math.max(n, min), max));
+
+    // Load SweetAlert (prefer SweetAlert2) once
+    (function ensureSwal(){
+      if (window.__swalInjected) return;
+      if (window.Swal || window.swal) { window.__swalInjected = true; return; }
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11';
+      s.defer = true;
+      s.onload = function(){ window.__swalInjected = true; };
+      document.head.appendChild(s);
+    })();
+
+    // Helper to fire SweetAlert with graceful fallback (define once)
+    if (!window.__fireSwal) {
+      window.__fireSwal = function(message, type) {
+        var icon = (type === 'success' ? 'success' : (type === 'error' ? 'error' : 'info'));
+        if (window.Swal && Swal.fire) {
+          Swal.fire({
+            icon: icon,
+            title: message,
+            timer: 2500,
+            showConfirmButton: false
+          });
+        } else if (window.swal) {
+          // SweetAlert v1 signature
+          swal({
+            icon: icon,
+            title: message,
+            timer: 2500,
+            buttons: false
+          });
+        } else {
+          // last resort
+          alert(message);
+        }
+      };
+    }
+    const fireSwal = window.__fireSwal;
+
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('wizard', () => ({ 
+            step_index: 0,
+            step_index_prev: 0,
+            steps: [],
+            get_step(_index = this.step_index) {
+                return this.steps[_index];
+            },
+            step_next() {
+                this.step_goto(this.step_index + 1);
+            },
+            step_prev() {
+                this.step_goto(this.step_index - 1);
+            },
+            step_goto(_new_step_index) {
+
+                _new_step_index = clamp(_new_step_index,0,this.steps.length-1);
+
+                //Check if between steps are valid before proceeding, only move to maximum valid step
+                if (_new_step_index > this.step_index) {
+                    let _final_index = this.step_index;
+                    while (this.get_step(_final_index).is_valid()) {
+                        _final_index++;
+                        if (_final_index == _new_step_index) { break; }
+                    }
+                    _new_step_index = _final_index;
+                }
+                
+                this.step_index_prev = this.step_index;
+                this.step_index = _new_step_index;
+                this.step_pos_update();
+                alp_call("#progressbar",'step_goto',[this.step_index]);
+                let _get_step = this.get_step();
+                console.log(`Moved to step: ${_new_step_index} - '${_get_step.name}'`);
+                _get_step.on_open();
+            },
+            step_pos_update() {
+                this.steps.forEach((_step, _index) => {
+                    _step.$el.style.transform = `translateX(${(_index - this.step_index)* 100}%)`;
+                });
+            },
+            saveAndExit() {
+                document.getElementById('pdwzform').dispatchEvent(new Event('submit'));
+            },
+            init() {
+                this.$nextTick(() => {
+                    this.step_goto(0);
+                    setTimeout(() => {
+                        alp_call("#progressbar",'set_steps',[this.steps.map(s => s.name ), (_step) => { console.log("me:"+_step); this.step_goto(_step)}]);
+                        document.querySelectorAll(".wz-slide").forEach((el) => {
+                          el.classList.add("transition-transform", "duration-500");
+                          el.classList.remove("hidden");
+                        });
+                    }, 10);
+                });
+
+                // Listen for global save events (optional if you dispatch them)
+                window.addEventListener('wizard:saved', (e) => {
+                  fireSwal(e.detail?.message || 'Saved successfully.', 'success');
+                });
+                window.addEventListener('wizard:save:error', (e) => {
+                  fireSwal(e.detail?.message || 'Save failed.', 'error');
+                });
+
+                // Observe the inline status element (saving_result) to auto-show swal on change
+                const container = document.getElementById('steps');
+                const msgEl = container && container.querySelector('[x-text="saving_result"]');
+                if (msgEl) {
+                  const observer = new MutationObserver(() => {
+                    const msg = (msgEl.textContent || '').trim();
+                    if (!msg) return;
+                    const cls = msgEl.className || '';
+                    const type = /alert-green|text-emerald|bg-emerald|success/i.test(cls) ? 'success'
+                               : /alert-red|text-red|bg-red|error/i.test(cls) ? 'error'
+                               : 'info';
+                    fireSwal(msg, type);
+                  });
+                  observer.observe(msgEl, { characterData: true, childList: true, subtree: true });
+                  this._msgObserver = observer;
+                }
+            }
+        }))
+    });
+    {% endjs %}
+
+{% endmacro %}
+
+
+{% macro wizard_with_save() %}
+    <div x-data="wizardWithSave" class="absolute top-0 left-0 w-full h-full flex justify-center overflow-y-auto">
+    <div class="w-full min-h-full flex flex-col items-center">
+    <div class="px-4 pt-4 w-full">{% include '_includes/components/progress_bar.twig' %}</div>
+{% endmacro %}
+
+{% macro wizard_with_save_end() %}
+    </div>
+    </div>
+
+    {% js %}
+    // Ensure clamp exists globally
+    window.clamp = window.clamp || ((n, min, max) => Math.min(Math.max(n, min), max));
+
+    // Load SweetAlert (prefer SweetAlert2) once
+    (function ensureSwal(){
+      if (window.__swalInjected) return;
+      if (window.Swal || window.swal) { window.__swalInjected = true; return; }
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11';
+      s.defer = true;
+      s.onload = function(){ window.__swalInjected = true; };
+      document.head.appendChild(s);
+    })();
+
+    // Helper to fire SweetAlert with graceful fallback (define once)
+    if (!window.__fireSwal) {
+      window.__fireSwal = function(message, type) {
+        var icon = (type === 'success' ? 'success' : (type === 'error' ? 'error' : 'info'));
+        if (window.Swal && Swal.fire) {
+          Swal.fire({
+            icon: icon,
+            title: message,
+            timer: 2500,
+            showConfirmButton: false
+          });
+        } else if (window.swal) {
+          swal({
+            icon: icon,
+            title: message,
+            timer: 2500,
+            buttons: false
+          });
+        } else {
+          alert(message);
+        }
+      };
+    }
+    const fireSwal = window.__fireSwal;
+
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('wizardWithSave', () => ({ 
+            step_index: 0,
+            step_index_prev: 0,
+            steps: [],
+            get_step(_index = this.step_index) {
+                return this.steps[_index];
+            },
+            step_next() {
+                this.step_goto(this.step_index + 1);
+            },
+            step_prev() {
+                this.step_goto(this.step_index - 1);
+            },
+            step_goto(_new_step_index) {
+                _new_step_index = clamp(_new_step_index,0,this.steps.length-1);
+
+                //Check if between steps are valid before proceeding, only move to maximum valid step
+                if (_new_step_index > this.step_index) {
+                    let _final_index = this.step_index;
+                    while (this.get_step(_final_index).is_valid()) {
+                        _final_index++;
+                        if (_final_index == _new_step_index) { break; }
+                    }
+                    _new_step_index = _final_index;
+                }
+                
+                this.step_index_prev = this.step_index;
+                this.step_index = _new_step_index;
+                this.step_pos_update();
+                alp_call("#progressbar",'step_goto',[this.step_index]);
+                let _get_step = this.get_step();
+                console.log(`Moved to step: ${_new_step_index} - '${_get_step.name}'`);
+                _get_step.on_open();
+            },
+            step_pos_update() {
+                this.steps.forEach((_step, _index) => {
+                    _step.$el.style.transform = `translateX(${(_index - this.step_index)* 100}%)`;
+                });
+            },
+            saveAndExit() {
+                const form = document.getElementById('pdwzform');
+                if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            },
+            init() {
+                this.$nextTick(() => {
+                    this.step_goto(0);
+                    setTimeout(() => {
+                        alp_call("#progressbar",'set_steps',[this.steps.map(s => s.name ), (_step) => { console.log("me:"+_step); this.step_goto(_step)}]);
+                        document.querySelectorAll(".wz-slide").forEach((el) => {
+                          el.classList.add("transition-transform", "duration-500");
+                          el.classList.remove("hidden");
+                        });
+                    }, 10);
+                });
+
+                // Listen for global save events (if your save code dispatches them)
+                window.addEventListener('wizard:saved', (e) => {
+                    fireSwal(e.detail?.message || 'Saved successfully.', 'success');
+                });
+                window.addEventListener('wizard:save:error', (e) => {
+                    fireSwal(e.detail?.message || 'Save failed.', 'error');
+                });
+
+                // Observe the inline status element (saving_result) to auto-show swal on change
+                const container = document.getElementById('steps');
+                const msgEl = container && container.querySelector('[x-text="saving_result"]');
+                if (msgEl) {
+                  const observer = new MutationObserver(() => {
+                    const msg = (msgEl.textContent || '').trim();
+                    if (!msg) return;
+                    const cls = msgEl.className || '';
+                    const type = /alert-green|text-emerald|bg-emerald|success/i.test(cls) ? 'success'
+                               : /alert-red|text-red|bg-red|error/i.test(cls) ? 'error'
+                               : 'info';
+                    fireSwal(msg, type);
+                  });
+                  observer.observe(msgEl, { characterData: true, childList: true, subtree: true });
+                  this._msgObserver = observer;
+                }
+            }
+        }))
+    });
+    {% endjs %}
+{% endmacro %}
+
+{% macro wizard_with_save_navigation() %}
+    <div class="w-full flex justify-between px-4 pb-4">
+        <button type="button" class="btn-green" x-on:click="step_prev()" x-bind:disabled="step_index == 0">Prev</button>
+        <div x-show="step_index < steps.length - 1">
+            <button type="button" class="btn-green" x-on:click="step_next()" x-bind:disabled="(get_step().is_valid() == false)">Next</button>
+        </div>
+        <div x-show="step_index == steps.length - 1">
+            <button type="button" class="btn-green" x-on:click="saveAndExit()">Save and Exit</button>
+        </div>
+    </div>
+{% endmacro %}

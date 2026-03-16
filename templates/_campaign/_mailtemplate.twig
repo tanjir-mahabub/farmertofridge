@@ -1,0 +1,5 @@
+{% set mjmltext %}
+    {% include '_campaign/types/_' ~ campaign.campaignType.handle ~ '.twig' %}
+{% endset %}
+
+{{mjmltext|mjmlCli}}

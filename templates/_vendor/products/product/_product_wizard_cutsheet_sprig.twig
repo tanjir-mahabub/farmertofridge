@@ -1,0 +1,143 @@
+{% if sprig.isInclude %}
+  <div class="w-full h-full flex flex-col" sprig s-method="post" id="cts" s-trigger="updatecutsheet from:window" s-target="#cutsheetsummary" s-swap="innerHTML">
+    <div class="p-4 text-right modal-header">
+      <div class="flex justify-between items-center">
+        <button type="button" onclick="window.showCutSheetHelp()" class="btn-green text-sm px-3 py-1">
+          <span class="material-icons text-sm align-middle mr-1">help_outline</span> Show Help
+        </button>
+        <button type="button" class="btn-light" x-on:click.stop="close_modal()">Close</button>
+      </div>
+    </div>
+    <div id="cutsheetsummary" class="grow overflow-y-auto">
+{% endif %}
+
+{% if fields.butcherId is defined %}
+  {# Resolve the product once #}
+  {% set product = product ?? (craft.products.status(null).id(_productId).one() ?? null) %}
+
+  <div class="p-4">
+    {% set cutsheet = null %}
+    {% set butcher = null %}
+    {% set selectedButcherId = fields.butcherId[0] ?? null %}
+
+    {# --- Normalize product.meatCategoryMultiSelect into flat array of strings --- #}
+    {% set rawMC = product ? (product.meatCategoryMultiSelect ?? []) : [] %}
+    {% set productMeatCats = [] %}
+    {% for v in rawMC %}
+      {% if v is iterable and v.value is defined %}
+        {% set productMeatCats = productMeatCats|merge([v.value|trim]) %}
+      {% else %}
+        {% set productMeatCats = productMeatCats|merge([v|trim]) %}
+      {% endif %}
+    {% endfor %}
+    {% set productMeatCats = productMeatCats|filter(v => v is not empty) %}
+
+    {% if selectedButcherId %}
+      {% set butcher = craft.entries().section('businesses').id(selectedButcherId).one() %}
+
+      {# 1) Try butcher-specific cutsheet by meat categories (OR match) #}
+      {% if productMeatCats|length %}
+        {% set cutsheet = craft.entries()
+          .section('cutsheets')
+          .type('default')
+          .butcherId(butcher.id)
+          .meatCategoryMultiSelect(productMeatCats)
+          .one() ?? null
+        %}
+      {% endif %}
+
+      {# 2) Fallback: butcher-specific by animalCategory #}
+      {# {% if not cutsheet and product %}
+        {% set cutsheet = craft.entries()
+          .section('cutsheets')
+          .type('default')
+          .butcherId(butcher.id)
+          .animalCategory(product.animalCategory)
+          .one() ?? null
+        %}
+      {% endif %} #}
+
+      {% if not cutsheet %}
+        <div class="alert-red w-max mb-4 text-xs !p-2">
+          {{ inlineSvg('info', 'mr-3 h-5') }}
+          <div>
+            No cutsheet available with product butcher
+            <span class="capitalize font-semibold">&quot;{{ butcher.title }}&quot;</span>
+            for <span class="capitalize font-semibold">&quot;{{ product.animalCategory ?? 'Unknown' }}&quot;</span>.
+          </div>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="alert-red w-max mb-4 text-xs !p-2">
+        {{ inlineSvg('info', 'mr-3 h-5') }}
+        <div>No butcher has been selected.</div>
+      </div>
+    {% endif %}
+
+    {# 3) Global HAC fallback if still no cutsheet #}
+    {% if not cutsheet %}
+      {% set hac_butcher = craft.entries().section('businesses').slug('half-a-cow-online-butcher').one() ?? null %}
+      {% if hac_butcher %}
+        {# 3a) try global by product meat categories #}
+        {% if productMeatCats|length %}
+          {% set cutsheet = craft.entries()
+            .section('cutsheets')
+            .type('default')
+            .butcherId(hac_butcher.id)
+            .meatCategoryMultiSelect(productMeatCats)
+            .one() ?? null
+          %}
+        {% endif %}
+
+        {# 3b) then global by animalCategory #}
+        {# {% if not cutsheet and product %}
+          {% set cutsheet = craft.entries()
+            .section('cutsheets')
+            .type('default')
+            .butcherId(hac_butcher.id)
+            .animalCategory(product.animalCategory)
+            .one() ?? null
+          %}
+        {% endif %} #}
+
+        {% if cutsheet %}
+          <div class="alert-dark w-max mb-4 text-xs !p-2">
+            {{ inlineSvg('info', 'mr-3 h-5') }}
+            <div>Using global cutsheet instead.</div>
+          </div>
+          {% set butcher = butcher ?? hac_butcher %}
+        {% else %}
+          <div class="alert-red w-max mb-4 text-xs !p-2">
+            {{ inlineSvg('info', 'mr-3 h-5') }}
+            <div>No global cutsheet available.</div>
+          </div>
+          {% exit %}
+        {% endif %}
+      {% else %}
+        <div class="alert-red w-max mb-4 text-xs !p-2">
+          {{ inlineSvg('info', 'mr-3 h-5') }}
+          <div>No global butcher found.</div>
+        </div>
+        {% exit %}
+      {% endif %}
+    {% endif %}
+
+    <div class="alert-dark !p-2 text-xs">
+      {{ inlineSvg('info', 'mr-3 h-4 shrink-0') }}
+      Cutsheet options and pricing are controlled by your nominated butcher.<br>
+      As a farmer you can limit portion sizes offered. Butchers may include an extra fee for a specific cut option.<br>
+      This is collected at point of sale and will be required to be paid to the butcher.
+    </div>
+  </div>
+
+  {# Only include the summary if we actually found a cutsheet #}
+  {% if cutsheet %}
+    {% include '_vendor/cutsheets/cutsheet/_cutsheet_summary.twig' %}
+  {% endif %}
+
+{% endif %}
+
+{% if sprig.isInclude %}
+    </div>
+  </div>
+{% endif %}

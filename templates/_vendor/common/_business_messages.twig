@@ -1,0 +1,90 @@
+<div class="absolute w-full h-full flex flex-col p-4">
+{% embed "_includes/components/modal.twig" with {'id': 'contact_list_modal', 'width': 'max-w-xl h-full'} %}
+  {% block content %}
+    <div class="flex flex-col w-full h-full">
+    <div class="flex justify-between items-center p-2 border-b-2 border-gray-400">
+        <span class="pl-2 font-semibold">Start a conversation</span>
+        <button type="button" class="btn-light whitespace-nowrap" x-on:click="close_modal()">Close{{inlineSvg('x-mark','h-5 ml-2')}}</button>
+    </div>
+    <div class="grow p-4 overflow-y-scroll divide-y divide-solid divide-gray-400 ">
+        {% set businesses = craft.entries().section('businesses').id(['not', business.id]).status(null).orderBy('title ASC').all()|map(b => {
+            id: b.id,
+            title: (b.title ?? '')|raw,
+            photo: (b.businessLogo.one().url('thumb') ?? null),
+        }) %}
+        {% for chatbusiness in businesses %}
+        
+        <div x-data="chatContact({{chatbusiness|json_encode}})" class="flex items-center p-2 hover:bg-green-200">
+            <div class="rounded-full bg-slate-500 w-12 h-12 bg-cover bg-center" x-bind:style="styles"></div>
+            <div class="grow items-center flex justify-between pl-2">
+                <div class="text-sm" x-text="title"></div>
+                <button type="button" class="btn-green" x-on:click="select()">Start Chat</button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    </div>
+  {% endblock %}
+{% endembed %}
+<div class="mb-4">
+    <button class="btn-green" x-on:click="open_modal('contact_list_modal')">View Contacts</button>
+</div>
+<div id="talkjs-container" class="w-full h-full grow">
+  <i>Loading chat...</i>
+</div>
+</div>
+
+{% js %}
+
+(function(t,a,l,k,j,s){
+s=a.createElement('script');s.async=1;s.src="https://cdn.talkjs.com/talk.js";a.head.appendChild(s)
+;k=t.Promise;t.Talk={v:3,ready:{then:function(f){if(k)return new k(function(r,e){l.push([f,r,e])});l
+.push([f])},catch:function(){return k&&new k()},c:l}};})(window,document,[]);
+
+Talk.ready.then(function () {
+  window.mychatuser = new Talk.User({
+    id: '{{business.id}}',
+    name: `{{business.title|raw}}`,
+    {% if (business.businessLogo.one() ?? false) != false %}
+    photoUrl: `{{business.businessLogo.one().url('thumb')}}`
+    {% endif %}
+  });
+  window.talkSession = new Talk.Session({
+    appId: 'tskppiNA',
+    me: mychatuser,
+  });
+
+  window.inbox = talkSession.createInbox();
+  inbox.mount(document.getElementById('talkjs-container'));
+});
+
+document.addEventListener('alpine:init', () => {
+	Alpine.data('chatContact', (_options) => ({ 
+		id: _options.id ?? '',
+        title: _options.title ?? '',
+        photo: _options.photo ?? 'nophoto.jpg',
+        styles: {
+            'background-image': "url()"
+        },
+        init() {
+            this.styles['background-image'] = "url(" + this.photo + ")";
+        },
+        select() {
+            var other = new Talk.User({
+                id: this.id,
+                name: this.title,
+                photoUrl: this.photo
+            });
+
+            var conversation = talkSession.getOrCreateConversation(Talk.oneOnOneId(mychatuser, other));
+            conversation.setParticipant(mychatuser);
+            conversation.setParticipant(other);
+
+            inbox.select(conversation);
+
+            this.close_modal();
+        }
+	}));
+});
+
+{% endjs %}

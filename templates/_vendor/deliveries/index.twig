@@ -1,0 +1,267 @@
+{# deliveries/index.twig #}
+{% requireLogin %}
+
+{# Use the dedicated deliveries layout (it already resolves farm + sidebar) #}
+{% extends '_vendor/deliveries/deliveries_layout.twig' %}
+
+{# Optional: override header title if you prefer your custom label #}
+{% block dashboard_header %}
+<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+  <button type="button"
+          x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})"
+          class="p-2 leading-none text-white bg-green-800 lg:hidden">
+    {{ inlineSvg('bars-3', 'h-6') }}
+  </button>
+  <h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Order Management Dashboard</h2>
+  {% if currentUser.admin and (farm.cpEditUrl ?? false) %}
+    <a class="btn-green py-1 px-2 text-xs" target="_blank" href="{{ farm.cpEditUrl }}">Craft Edit</a>
+  {% endif %}
+</div>
+{% endblock %}
+
+{# Put ALL of your page’s UI inside page_content #}
+{% block page_content %}
+{# ---------- your original deliveries body starts here ---------- #}
+
+<div class="relative flex w-full h-full min-h-0">
+
+  {# Content (independent scroll) #}
+  <div class="relative grow min-w-0 h-full overflow-auto">
+
+    {# Loading overlay #}
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+      <div class="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
+        <p class="text-gray-700">Loading deliveries...</p>
+      </div>
+    </div>
+
+    <div class="py-5">
+      <h3 class="text-xl font-semibold mb-4 ml-3">Deliveries</h3>
+
+      {# Filters #}
+      <form method="get" action="" class="mb-2 p-4 bg-gray-100 rounded">
+        <div class="flex flex-wrap gap-4 items-end">
+          <div>
+            <label class="block text-sm font-medium mb-1">Start Date</label>
+            <input type="date" name="startDate" value="{{ startDate }}" class="p-2 border rounded">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">End Date</label>
+            <input type="date" name="endDate" value="{{ endDate }}" class="p-2 border rounded">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Region</label>
+            <select name="regionId" class="pr-5 border rounded">
+              {% for region in regions %}
+                <option value="{{ region.id }}" {{ regionId == region.id ? 'selected' }}>
+                  {{ region.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded">Filter</button>
+          <a href="{{ url(craft.app.request.pathInfo) }}" class="px-4 py-2 bg-gray-500 text-white rounded">Reset</a>
+        </div>
+      </form>
+
+      {# Search #}
+      <div class="ml-3 mb-4">
+        <input type="text" id="searchInput" placeholder="Search"
+               class="w-full md:w-1/3 p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      {# Table #}
+      {% if allDeliveries is not empty %}
+        <div class="ml-3 overflow-auto shadow-md rounded-lg">
+          <table class="w-full table-auto border-collapse min-w-[1200px]">
+            <thead>
+              <tr class="bg-gray-200 text-left">
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Client</th>
+                <th class="px-4 py-3">Delivery Info</th>
+                <th class="px-4 py-3">Address</th>
+                <th class="px-4 py-3">Time Window</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="deliveriesTable">
+              {% for date, deliveries in allDeliveries %}
+                {% for delivery in deliveries %}
+                  <tr class="hover:bg-gray-50 border-b delivery-row" data-name="{{ delivery.name|lower }}">
+                    <td class="px-4 py-3 whitespace-nowrap">{{ delivery.date|date('d M Y') }}</td>
+                    <td class="px-4 py-3">
+                      <div class="font-medium">{{ delivery.client_name }}</div>
+                      <div class="text-sm text-gray-500 delivery-invoice">#{{ delivery.invoice }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="font-medium">Ticket: {{ delivery.ticket }}</div>
+                      <div class="text-sm delivery-tracking">Tracking: <a href="https://lnk.bcrc.io/?{{ delivery.tracking }}">{{ delivery.tracking }}</a></div>
+                      <div class="text-sm">Service: {{ delivery.service_name }}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="delivery-name">{{ delivery.name }}</div>
+                      <div class="delivery-street1">{{ delivery.street1 }}</div>
+                      <div>{{ delivery.suburb }} {{ delivery.state }} {{ delivery.postcode }}</div>
+                      <div class="text-sm text-gray-500 delivery-phone">{{ delivery.phone1 }}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div>Start: {{ delivery.time_window_start|date('H:i') }}</div>
+                      <div>End: {{ delivery.time_window_end|date('H:i') }}</div>
+                      {% if delivery.estimated_time %}
+                        <div class="text-sm">Estimated: {{ delivery.estimated_time|date('H:i') }}</div>
+                      {% endif %}
+                      {% if delivery.actual_time %}
+                        <div class="text-sm font-medium">Actual: {{ delivery.actual_time|date('H:i') }}</div>
+                      {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span class="px-2 py-1 rounded text-xs font-medium
+                        {% if delivery.status == 'Delivered' %} bg-green-100 text-green-800
+                        {% elseif delivery.status in ['Failed','Cancelled'] %} bg-red-100 text-red-800
+                        {% elseif delivery.status == 'Processed' %} bg-green-100 text-blue-800
+                        {% else %} bg-yellow-100 text-yellow-800
+                        {% endif %}">
+                        {{ delivery.status }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div class="flex items-center gap-3">
+                        <a href="{{ url('v/orders/delivery-pod', {
+                              id: craft.app.request.getSegment(3),
+                              tracking: delivery.tracking
+                            }) }}"
+                           class="text-blue-600 hover:underline"
+                           title="Download POD"
+                           target="_blank" rel="noopener">
+                          {{ inlineSvg('eye', 'h-5 w-5') }} POD
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 text-center">
+          <form method="get" action="" class="inline-block">
+            <input type="hidden" name="extendDays" value="{{ extendDays + 1 }}">
+            <input type="hidden" name="endDate" value="{{ endDate }}">
+            <input type="hidden" name="regionId" value="{{ regionId }}">
+            <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors">
+              Load More (Show Older Deliveries)
+            </button>
+          </form>
+        </div>
+      {% else %}
+        <div class="p-8 text-center bg-gray-100 rounded">
+          <p class="text-gray-600">No deliveries available for the selected date range.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# --- Page JS (unchanged; just scoped) --- #}
+<script>
+(function() {
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const loadMoreInput = document.querySelector('form[action=""] input[name="extendDays"]');
+  if (loadMoreInput) {
+    loadMoreInput.closest('form').addEventListener('submit', function() {
+      loadingOverlay.classList.remove('hidden');
+    });
+  }
+})();
+
+document.addEventListener('DOMContentLoaded', function() {
+  const searchInput = document.getElementById('searchInput');
+  const deliveryRows = document.querySelectorAll('.delivery-row');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+
+  loadingOverlay.classList.remove('hidden');
+  window.addEventListener('load', function() {
+    loadingOverlay.classList.add('hidden');
+  });
+
+  const norm = s => (s || '').toLowerCase().trim();
+  const normInvoice = s => norm(s).replace(/^#/, '');
+
+  searchInput.addEventListener('input', function() {
+    const termRaw = norm(this.value);
+    const termNoHash = termRaw.replace(/^#/, '');
+
+    loadingOverlay.classList.remove('hidden');
+
+    setTimeout(() => {
+      deliveryRows.forEach(row => {
+        const name     = norm(row.querySelector('.delivery-name')?.textContent);
+        const tracking = norm(row.querySelector('.delivery-tracking')?.textContent);
+        const street   = norm(row.querySelector('.delivery-street1')?.textContent);
+        const phone    = norm(row.querySelector('.delivery-phone')?.textContent);
+        const status   = norm(row.querySelector('.delivery-status')?.textContent);
+        const invoiceT = row.querySelector('.delivery-invoice')?.textContent || '';
+        const invoice  = normInvoice(invoiceT);
+
+        const matches =
+          name.includes(termRaw) ||
+          tracking.includes(termRaw) ||
+          street.includes(termRaw) ||
+          phone.includes(termRaw) ||
+          status.includes(termRaw) ||
+          invoice.includes(termNoHash);
+
+        row.style.display = matches ? '' : 'none';
+      });
+
+      loadingOverlay.classList.add('hidden');
+    }, 100);
+  });
+
+  // Highlight
+  searchInput.addEventListener('input', function() {
+    const termRaw = norm(this.value);
+    const termNoHash = termRaw.replace(/^#/, '');
+    const selectors = [
+      '.delivery-name',
+      '.delivery-tracking',
+      '.delivery-street1',
+      '.delivery-phone',
+      '.delivery-status',
+      '.delivery-invoice'
+    ];
+
+    document.querySelectorAll(selectors.join(',')).forEach(el => {
+      el.innerHTML = el.textContent;
+    });
+    if (!termRaw) return;
+
+    const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    selectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        const original = el.textContent;
+
+        if (sel === '.delivery-invoice') {
+          if (termNoHash && normInvoice(original).includes(termNoHash)) {
+            const re = new RegExp(escapeRe(termNoHash), 'gi');
+            el.innerHTML = original.replace(re, m => `<span class="bg-yellow-200">${m}</span>`);
+          }
+          return;
+        }
+
+        if (norm(original).includes(termRaw)) {
+          const re = new RegExp(escapeRe(termRaw), 'gi');
+          el.innerHTML = original.replace(re, m => `<span class="bg-yellow-200">${m}</span>`);
+        }
+      });
+    });
+  });
+});
+</script>
+
+{# ---------- your original deliveries body ends here ---------- #}
+{% endblock %}

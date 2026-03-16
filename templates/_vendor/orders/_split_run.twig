@@ -1,0 +1,845 @@
+{% extends '_vendor/_layout.twig' %}
+{% set page_title = "Order Split Runs" %}
+
+{% block dashboard_header %}
+
+	<div class="flex flex-row items-center justify-between pr-4 grow lg:px-4 lg:py-2 bg-green-950">
+		<button type="button" x-on:click.debounce.100ms="$dispatch('show-sidebar',{id:'dashboard_sidebar',open:true})" class="p-2 leading-none text-white bg-green-800 lg:hidden">{{inlineSvg('bars-3','h-6')}}</button>
+		<h2 class="text-lg font-bold text-white lg:text-2xl opacity-80">Order Run (Split)</h2>
+	</div>
+
+{% endblock %}
+
+{% block dashboard_content %}
+
+	{# <div class="p-10">
+	    <h1 class="my-4 text-4xl font-bold">Split Run</h1>
+	    <div class="relative flex gap-8">
+	        <div class="flex flex-col w-full">
+	            <div class="flex items-center">
+	                {{ inlineSvg('shield-check', 'h-11 mr-2 text-blue-700') }}
+	                <h2 class="w-2/4 my-4 text-3xl font-normal text-start">Original Run</h2>
+	            </div>
+	            <div class="flex items-center justify-between mb-4">
+	                <div class="flex items-center gap-x-4">
+	                    <div class="text-start"><a class="mx-auto my-4 btn-green" href="{{ siteUrl('v/orders/status') }}">Run status</a></div>
+	                    <div class="text-start"><a class="mx-auto my-4 btn-red" href="{{ siteUrl('v/orders/archive') }}">Archive (Hide)</a></div>
+	                </div>
+	            </div>
+	            <div class="total-orders">
+	                <div class="flex gap-8 mb-4">
+	                    <p class="font-semibold">Total Orders: <span class="text-blue-600" id="totalLeftOrders">0</span></p>
+	                    <p class="font-semibold">Total Price: <span class="text-blue-600" id="totalLeftPrice">0</span></p>
+	                    <p class="font-semibold">Total Beef: <span class="text-blue-600" id="totalLeftBeef">0</span></p>
+	                    <p class="font-semibold">Total Chicken: <span class="text-blue-600" id="totalLeftChicken">0</span></p>
+	                    <p class="font-semibold">Total Cow: <span class="text-blue-600" id="totalLeftCow">0</span></p>
+	                </div>
+	            </div>
+	            <div class="flex items-center gap-4">
+	                <p class="pb-3 italic">Guide: Here you can select orders in this table to move to a new run.</p>
+	            </div>
+	            <div class="w-full gap-4">
+	                <div class="left-table">
+	                    <div class="table-container" style="max-height: 400px; overflow-y: auto;">
+	
+	                        {% set orders = craft.app.orderService.getOrders() %}
+	                        
+	                        <table class="table">
+	                            <thead class="">
+	                                <tr>
+	                                    <th scope="col"><input type="checkbox" id="selectAllLeft" class="checkbox"></th>
+	                                    <th scope="col">Customer Name</th>
+	                                    <th scope="col">Product</th>
+	                                    <th scope="col">Order Placed</th>
+	                                    <th scope="col">Price</th>
+	                                    <th scope="col">Weight/Quantity</th>
+	                                    <th scope="col">Address</th>
+	                                    <th scope="col">Order Number</th>
+	                                    <th scope="col">Customer Notes</th>
+	                                </tr>
+	                            </thead>
+	                            <tbody id="leftTableBody">
+	                                <!-- Rows will be dynamically generated -->
+	                                {% for order in orders %}
+	                                    <tr class="clickable-row">
+	                                        <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                        <td class="name">{{ order.customer_name }}</td>
+	                                        <td class="product">{{ order.product | join(', ') }}</td>
+	                                        <td class="order-date">{{ order.order_placed }}</td>
+	                                        <td class="price">{{ order.price }}</td>
+	                                        <td class="weight">{{ order.weight_quantity | join(', ') }}</td>
+	                                        <td class="address">{{ order.address }}</td>
+	                                        <td class="order-number">{{ order.order_number }}</td>
+	                                        <td class="notes">{{ order.customer_notes }}</td>
+	                                    </tr>
+	                                {% endfor %}   
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">Nathan Smith</td>
+	                                    <td class="product">Chicken Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">John Smith</td>
+	                                    <td class="product">Cow Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">Nathan Smith</td>
+	                                    <td class="product">Beef Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">Warren Smith</td>
+	                                    <td class="product">Cow Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">Aezon Smith</td>
+	                                    <td class="product">Beef Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                                <tr class="clickable-row">
+	                                    <th scope="row"><input type="checkbox" class="delete-checkbox" /></th>
+	                                    <td class="name">Nice Smith</td>
+	                                    <td class="product">Chicken Meat</td>
+	                                    <td class="order-date">28/05/2024</td>
+	                                    <td class="price">$3600</td>
+	                                    <td class="weight">30 kgs.</td>
+	                                    <td class="address">Queensland AUS</td>
+	                                    <td class="order-number">#4450</td>
+	                                    <td class="notes">Please ensure that the meats are tender and juicy.</td>
+	                                </tr>
+	                            </tbody>
+	                        </table>
+	                    </div>
+	                    <div class="flex justify-between mt-4 pagination">
+	                        <div class="left-page">
+	                            <button id="prevPageLeft" class="underline btn">Previous</button>
+	                            <span id="currentPageLeft">1</span>/<span id="totalPagesLeft">1</span>
+	                            <button id="nextPageLeft" class="underline btn">Next</button>
+	                        </div>
+	                        <div class="right-page">
+	                            <div class="flex flex-row items-center">
+	                                <label for="rowsPerPageLeft">Rows per page:</label>
+	                                <select id="rowsPerPageLeft" class="w-auto ml-2">
+	                                    <option value="5">25</option>
+	                                    <option value="10">50</option>
+	                                    <option value="15">75</option>
+	                                    <option value="20">100</option>
+	                                </select>
+	                            </div>
+	                        </div>
+	                    </div>
+	                </div>
+	            </div>
+	        </div>
+	
+	        <div class="relative flex flex-col items-center justify-center gap-4">
+	            <button id="moveRight" class="mx-2 btn-green">→</button>
+	            <button id="moveLeft" class="mx-2 btn-green">←</button>
+	        </div>
+	
+	        <div class="flex flex-col w-full">
+	            <div class="flex items-center">
+	                {{ inlineSvg('folder-plus', 'h-11 mr-2 text-blue-700') }}
+	                <h2 class="w-2/4 my-4 text-3xl font-normal text-start">Create New Run</h2>
+	            </div>
+	            <div class="relative flex flex-col w-full">
+	                <div class="flex items-center justify-between mb-4">
+	                    <div class="flex items-center gap-x-4">
+	                        <div class="text-start"><a class="mx-auto my-4 btn-yellow" href="{{ siteUrl('v/orders/order-message-run') }}">Message Run</a></div>
+	                        <div class="text-start"><a class="mx-auto my-4 btn-green" href="{{ siteUrl('v/orders/status') }}">Run status</a></div>
+	                        <div class="text-start"><a class="mx-auto my-4 btn-red" href="{{ siteUrl('v/orders/archive') }}">Archive (Hide)</a></div>
+	                    </div>
+	                </div>
+	                <div class="total-orders">
+	                    <div class="flex gap-8 mb-4">
+	                        <p class="font-semibold">Total Orders: <span class="text-blue-600" id="totalRightOrders">0</span></p>
+	                        <p class="font-semibold">Total Price: <span class="text-blue-600" id="totalRightPrice">0</span></p>
+	                        <p class="font-semibold">Total Beef: <span class="text-blue-600" id="totalRightBeef">0</span></p>
+	                        <p class="font-semibold">Total Chicken: <span class="text-blue-600" id="totalRightChicken">0</span></p>
+	                        <p class="font-semibold">Total Cow: <span class="text-blue-600" id="totalRightCow">0</span></p>
+	                    </div>
+	                </div>
+	                <div class="flex items-center gap-4">
+	                    <p class="pb-3 italic">Guide: You can also select orders in this table to move orders back to the original run.</p>
+	                </div>
+	                <div class="w-full gap-4">
+	                    <div class="right-table table-container" style="max-height: 400px; overflow-y: auto;">
+	                        <table class="table">
+	                            <thead class="">
+	                                <tr>
+	                                    <th scope="col"><input type="checkbox" id="selectAllRight" class="checkbox"></th>
+	                                    <th scope="col">Customer Name</th>
+	                                    <th scope="col">Product</th>
+	                                    <th scope="col">Order Placed</th>
+	                                    <th scope="col">Price</th>
+	                                    <th scope="col">Weight/Quantity</th>
+	                                    <th scope="col">Address</th>
+	                                    <th scope="col">Order Number</th>
+	                                    <th scope="col">Customer Notes</th>
+	                                </tr>
+	                            </thead>
+	                            <tbody id="rightTableBody">
+	                                <!-- Orders moved to this run will be added here -->
+	                            </tbody>
+	                        </table>
+	                    </div>
+	                    <div class="flex items-center justify-between gap-4 mt-4 pagination">
+	                        <div class="left-page">
+	                            <button id="prevPageRight" class="underline btn">Previous</button>
+	                            <span id="currentPageRight">1</span>/<span id="totalPagesRight">1</span>
+	                            <button id="nextPageRight" class="underline btn">Next</button>
+	                        </div>
+	                        <div class="right-page">
+	                            <div class="flex flex-row items-center">
+	                                <label for="rowsPerPageRight">Rows per page:</label>
+	                                <select id="rowsPerPageRight" class="w-auto ml-2">
+	                                    <option value="5">25</option>
+	                                    <option value="10">50</option>
+	                                    <option value="15">75</option>
+	                                    <option value="20">100</option>
+	                                </select>
+	                            </div>
+	                        </div>
+	                    </div>
+	                </div>
+	            </div>
+	        </div>
+	    </div>
+	
+	    <script>
+	        document.addEventListener('DOMContentLoaded', () => {
+	            const leftTableBody = document.getElementById('leftTableBody');
+	            const rightTableBody = document.getElementById('rightTableBody');
+	            const selectAllLeft = document.getElementById('selectAllLeft');
+	            const selectAllRight = document.getElementById('selectAllRight');
+	
+	            const updateTotals = () => {
+	                const calculateTotals = (tableBody) => {
+	                    let totalOrders = 0;
+	                    let totalPrice = 0;
+	                    let totalBeef = 0;
+	                    let totalChicken = 0;
+	                    let totalCow = 0;
+	
+	                    [...tableBody.rows].forEach(row => {
+	                        const price = parseFloat(row.querySelector('.price').textContent.replace('$', ''));
+	                        const product = row.querySelector('.product').textContent;
+	
+	                        totalOrders++;
+	                        totalPrice += price;
+	                        if (product.includes('Beef')) totalBeef++;
+	                        if (product.includes('Chicken')) totalChicken++;
+	                        if (product.includes('Cow')) totalCow++;
+	                    });
+	
+	                    return { totalOrders, totalPrice, totalBeef, totalChicken, totalCow };
+	                };
+	
+	                const leftTotals = calculateTotals(leftTableBody);
+	                const rightTotals = calculateTotals(rightTableBody);
+	
+	                document.getElementById('totalLeftOrders').textContent = leftTotals.totalOrders;
+	                document.getElementById('totalLeftPrice').textContent = `$${leftTotals.totalPrice.toFixed(2)}`;
+	                document.getElementById('totalLeftBeef').textContent = leftTotals.totalBeef;
+	                document.getElementById('totalLeftChicken').textContent = leftTotals.totalChicken;
+	                document.getElementById('totalLeftCow').textContent = leftTotals.totalCow;
+	
+	                document.getElementById('totalRightOrders').textContent = rightTotals.totalOrders;
+	                document.getElementById('totalRightPrice').textContent = `$${rightTotals.totalPrice.toFixed(2)}`;
+	                document.getElementById('totalRightBeef').textContent = rightTotals.totalBeef;
+	                document.getElementById('totalRightChicken').textContent = rightTotals.totalChicken;
+	                document.getElementById('totalRightCow').textContent = rightTotals.totalCow;
+	            };
+	
+	            const moveSelectedRows = (fromTable, toTable, selectAllCheckbox) => {
+	                [...fromTable.querySelectorAll('input[type="checkbox"]:checked')].forEach(checkbox => {
+	                    const row = checkbox.closest('tr');
+	                    toTable.appendChild(row);
+	                    checkbox.checked = false; // Uncheck checkbox in the new table
+	                });
+	                selectAllCheckbox.checked = false; // Uncheck the select all checkbox
+	                updateTotals();
+	            };        
+	
+	            const toggleSelectAll = (checkbox, tableBody) => {
+	                const isChecked = checkbox.checked;
+	                [...tableBody.querySelectorAll('input[type="checkbox"]')].forEach(cb => cb.checked = isChecked);
+	            };
+	
+	            selectAllLeft.addEventListener('change', () => {
+	                toggleSelectAll(selectAllLeft, leftTableBody);
+	            });
+	
+	            selectAllRight.addEventListener('change', () => {
+	                toggleSelectAll(selectAllRight, rightTableBody);
+	            });
+	
+	            document.getElementById('moveRight').addEventListener('click', () => {
+	                moveSelectedRows(leftTableBody, rightTableBody, selectAllLeft);
+	            });
+	
+	            document.getElementById('moveLeft').addEventListener('click', () => {
+	                moveSelectedRows(rightTableBody, leftTableBody, selectAllRight);
+	            });
+	
+	            const makeRowsClickable = (tableBody) => {
+	                [...tableBody.querySelectorAll('tr')].forEach(row => {
+	                    row.classList.add('clickable-row');
+	                    row.style.cursor = 'pointer';
+	                    row.addEventListener('click', (event) => {
+	                        if (event.target.type !== 'checkbox') {
+	                            const checkbox = row.querySelector('input[type="checkbox"]');
+	                            checkbox.checked = !checkbox.checked;
+	                        }
+	                    });
+	                });
+	            };
+	
+	            makeRowsClickable(leftTableBody);
+	            makeRowsClickable(rightTableBody);
+	
+	            updateTotals();
+	        });
+	    </script>
+	</div> #}
+
+	<div class="p-10">
+		<h1 class="my-4 text-4xl font-semibold">Split Run</h1>
+		<div class="relative flex gap-8 overflow-auto mr-28">
+			<div class="flex flex-col w-full">
+				<div class="flex items-center">
+					{{ inlineSvg('shield-check', 'h-11 mr-2 text-blue-700') }}
+					<h2 class="w-full my-4 text-3xl font-medium text-start">Original Run</h2>
+				</div>
+				<div class="flex items-center justify-between mb-4">
+					<div class="flex items-center gap-x-4">
+						<div class="text-start">
+							<a class="mx-auto my-4 btn-green" href="{{ siteUrl('v/orders/status') }}">Run status</a>
+						</div>
+						<div class="text-start">
+							<a class="mx-auto my-4 btn-red" href="{{ siteUrl('v/orders/archive') }}">Archive (Hide)</a>
+						</div>
+					</div>
+				</div>
+				<div class="total-orders">
+					<div class="flex gap-4 mb-4">
+						<p class="font-normal">Total Orders:
+							<span class="text-blue-600" id="totalLeftOrders">0</span>
+						</p>
+						<p class="font-normal">Total Price:
+							<span class="text-blue-600" id="totalLeftPrice">0</span>
+						</p>
+						<p class="font-normal">Total Beef:
+							<span class="text-blue-600" id="totalLeftBeef">0</span>
+						</p>
+						<p class="font-normal">Total Chicken:
+							<span class="text-blue-600" id="totalLeftChicken">0</span>
+						</p>
+						<p class="font-normal">Total Cow:
+							<span class="text-blue-600" id="totalLeftCow">0</span>
+						</p>
+					</div>
+				</div>
+				<div class="flex items-center gap-4">
+					<p class="pb-3 italic">Guide: Here you can select orders in this table to move to a new run.</p>
+				</div>
+
+				<div class="w-full gap-4">
+					<div class="left-table">
+						<div class="table-container" style="max-height: 400px; overflow-y: auto;">
+
+							<table class="table">
+								<thead class="">
+									<tr>
+										<th scope="col"><input type="checkbox" id="selectAllLeft" class="checkbox"></th>
+										<th scope="col">Customer Name</th>
+										<th scope="col">Product</th>
+										<th scope="col">Order Placed</th>
+										<th scope="col">Price</th>
+										<th scope="col">Weight/Quantity</th>
+										<th scope="col">Address</th>
+										<th scope="col">Order Number</th>
+										<th scope="col">Customer Notes</th>
+									</tr>
+								</thead>
+								<tbody id="leftTableBody">
+
+									{% set storeId = 66 %}
+									{% set orders = craft.app.orderService.getOrders(storeId)  %}
+									<!-- Rows will be dynamically generated -->
+									{% for order in orders %}
+										<tr class="clickable-row">
+											<th scope="row"><input type="checkbox" class="delete-checkbox"/></th>
+											<td class="name">{{ order.customer_name }}</td>
+											<td class="product">
+												<span class="product-short">{{ order.product | join(', ') | slice(0, 30) }}
+													{% if order.product | join(', ') | length > 30 %}...
+													{% endif %}
+												</span>
+												<span class="product-full">{{ order.product | join(', ') }}</span>
+											</td>
+											<td class="order-date">{{ order.order_placed }}</td>
+											<td class="price">${{ order.price }}</td>
+											<td class="weight">{{ order.weight_quantity | join(', ') }}</td>
+											<td class="address">{{ order.address }}</td>
+											<td class="order-number">{{ order.order_number }}</td>
+											<td class="notes">
+												<span class="notes-short">{{ order.customer_notes | slice(0, 30) }}
+													{% if order.customer_notes | length > 30 %}...
+													{% endif %}
+												</span>
+												<span class="notes-full">{{ order.customer_notes }}</span>
+											</td>
+										</tr>
+									{% endfor %}
+
+								</tbody>
+							</table>
+						</div>
+						<div class="flex justify-between mt-4 pagination">
+							<div class="left-page">
+								<button id="prevPageLeft" class="underline btn">Previous</button>
+								<span id="currentPageLeft">1</span>/<span id="totalPagesLeft">1</span>
+								<button id="nextPageLeft" class="underline btn">Next</button>
+							</div>
+							<div class="right-page">
+								<div class="flex flex-row items-center">
+									<label for="rowsPerPageLeft">Rows per page:</label>
+									<select id="rowsPerPageLeft" class="w-auto ml-2">
+										<option value="25">25</option>
+										<option value="50">50</option>
+										<option value="75">75</option>
+										<option value="100">100</option>
+									</select>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="relative flex flex-col items-center justify-center gap-4">
+				<button id="moveRight" class="mx-2 btn-green">→</button>
+				<button id="moveLeft" class="mx-2 btn-green">←</button>
+			</div>
+
+			<div class="flex flex-col w-full">
+				<div class="flex items-center">
+					{{ inlineSvg('folder-plus', 'h-11 mr-2 text-blue-700') }}
+					<h2 class="w-full my-4 text-3xl font-medium text-start">Create New Run</h2>
+				</div>
+				<div class="relative flex flex-col w-full">
+					<div class="flex items-center justify-between mb-4">
+						<div class="flex items-center gap-x-4">
+							<div class="text-start">
+								<a class="mx-auto my-4 btn-yellow" href="{{ siteUrl('v/orders/order-message-run') }}">Message Run</a>
+							</div>
+							<div class="text-start">
+								<a class="mx-auto my-4 btn-green" href="{{ siteUrl('v/orders/status') }}">Run status</a>
+							</div>
+							<div class="text-start">
+								<a class="mx-auto my-4 btn-red" href="{{ siteUrl('v/orders/archive') }}">Archive (Hide)</a>
+							</div>
+						</div>
+					</div>
+					<div class="total-orders">
+						<div class="flex gap-4 mb-4">
+							<p class="font-normal">Total Orders:
+								<span class="text-blue-600" id="totalRightOrders">0</span>
+							</p>
+							<p class="font-normal">Total Price:
+								<span class="text-blue-600" id="totalRightPrice">0</span>
+							</p>
+							<p class="font-normal">Total Beef:
+								<span class="text-blue-600" id="totalRightBeef">0</span>
+							</p>
+							<p class="font-normal">Total Chicken:
+								<span class="text-blue-600" id="totalRightChicken">0</span>
+							</p>
+							<p class="font-normal">Total Cow:
+								<span class="text-blue-600" id="totalRightCow">0</span>
+							</p>
+						</div>
+					</div>
+					<div class="flex items-center gap-4">
+						<p class="pb-3 italic">Guide: You can also select orders in this table to move orders back to the original run.</p>
+					</div>
+					<div class="w-full gap-4">
+						<div class="right-table table-container" style="max-height: 400px; overflow-y: auto;">
+							<table class="table">
+								<thead class="right-table-head">
+									<tr>
+										<th scope="col"><input type="checkbox" id="selectAllRight" class="checkbox"></th>
+										<th scope="col">Customer Name</th>
+										<th scope="col">Product</th>
+										<th scope="col">Order Placed</th>
+										<th scope="col">Price</th>
+										<th scope="col">Weight/Quantity</th>
+										<th scope="col">Address</th>
+										<th scope="col">Order Number</th>
+										<th scope="col">Customer Notes</th>
+									</tr>
+								</thead>
+								<tbody
+									id="rightTableBody"><!-- Orders moved to this run will be added here -->
+								</tbody>
+							</table>
+						</div>
+						<div class="flex items-center justify-between gap-4 mt-4 pagination">
+							<div class="left-page">
+								<button id="prevPageRight" class="underline btn">Previous</button>
+								<span id="currentPageRight">1</span>/<span id="totalPagesRight">1</span>
+								<button id="nextPageRight" class="underline btn">Next</button>
+							</div>
+							<div class="right-page">
+								<div class="flex flex-row items-center">
+									<label for="rowsPerPageRight">Rows per page:</label>
+									<select id="rowsPerPageRight" class="w-auto ml-2">
+										<option value="25">25</option>
+										<option value="50">50</option>
+										<option value="75">75</option>
+										<option value="100">100</option>
+									</select>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			document.addEventListener('DOMContentLoaded', () => {
+const leftTableBody = document.getElementById('leftTableBody');
+const rightTableBody = document.getElementById('rightTableBody');
+const selectAllLeft = document.getElementById('selectAllLeft');
+const selectAllRight = document.getElementById('selectAllRight');
+
+// Left Table -- rows per page
+const rowsPerPageLeft = document.getElementById('rowsPerPageLeft');
+const currentPageLeft = document.getElementById('currentPageLeft');
+const totalPagesLeft = document.getElementById('totalPagesLeft');
+
+// Right Table -- rows per page
+const rowsPerPageRight = document.getElementById('rowsPerPageRight');
+const currentPageRight = document.getElementById('currentPageRight');
+const totalPagesRight = document.getElementById('totalPagesRight');
+
+// Left Table -- rows per page
+let leftCurrentPage = 1;
+let leftRowsPerPage = parseInt(rowsPerPageLeft.value);
+
+// Right Table -- rows per page
+let rightCurrentPage = 1;
+let rightRowsPerPage = parseInt(rowsPerPageRight.value);
+
+const updateTotals = () => {
+const calculateTotals = (tableBody) => {
+let totalOrders = 0;
+let totalPrice = 0;
+let totalBeef = 0;
+let totalChicken = 0;
+let totalCow = 0;
+
+[...tableBody.rows].forEach(row => {
+const price = parseFloat(row.querySelector('.price').textContent.replace('$', ''));
+const product = row.querySelector('.product').textContent;
+
+totalOrders++;
+totalPrice += price;
+if (product.includes('Beef')) 
+totalBeef++;
+
+if (product.includes('Chicken')) 
+totalChicken++;
+
+if (product.includes('Cow')) 
+totalCow++;
+
+});
+
+return {
+totalOrders,
+totalPrice,
+totalBeef,
+totalChicken,
+totalCow
+};
+};
+
+const leftTotals = calculateTotals(leftTableBody);
+const rightTotals = calculateTotals(rightTableBody);
+
+document.getElementById('totalLeftOrders').textContent = leftTotals.totalOrders;
+document.getElementById('totalLeftPrice').textContent = `$${
+leftTotals.totalPrice.toFixed(2)
+}`;
+document.getElementById('totalLeftBeef').textContent = leftTotals.totalBeef;
+document.getElementById('totalLeftChicken').textContent = leftTotals.totalChicken;
+document.getElementById('totalLeftCow').textContent = leftTotals.totalCow;
+
+document.getElementById('totalRightOrders').textContent = rightTotals.totalOrders;
+document.getElementById('totalRightPrice').textContent = `$${
+rightTotals.totalPrice.toFixed(2)
+}`;
+document.getElementById('totalRightBeef').textContent = rightTotals.totalBeef;
+document.getElementById('totalRightChicken').textContent = rightTotals.totalChicken;
+document.getElementById('totalRightCow').textContent = rightTotals.totalCow;
+};
+
+const moveSelectedRows = (fromTable, toTable, selectAllCheckbox) => {
+[...fromTable.querySelectorAll('input[type="checkbox"]:checked')].forEach(checkbox => {
+const row = checkbox.closest('tr');
+toTable.appendChild(row);
+checkbox.checked = false; // Uncheck checkbox in the new table
+});
+selectAllCheckbox.checked = false; // Uncheck the select all checkbox
+updateTotals();
+paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+};
+
+const toggleSelectAll = (checkbox, tableBody) => {
+const isChecked = checkbox.checked;
+[...tableBody.querySelectorAll('input[type="checkbox"]')].forEach(cb => cb.checked = isChecked);
+};
+
+selectAllLeft.addEventListener('change', () => {
+toggleSelectAll(selectAllLeft, leftTableBody);
+});
+
+selectAllRight.addEventListener('change', () => {
+toggleSelectAll(selectAllRight, rightTableBody);
+});
+
+document.getElementById('moveRight').addEventListener('click', () => {
+moveSelectedRows(leftTableBody, rightTableBody, selectAllLeft);
+});
+
+document.getElementById('moveLeft').addEventListener('click', () => {
+moveSelectedRows(rightTableBody, leftTableBody, selectAllRight);
+});
+
+const makeRowsClickable = (tableBody) => {
+[...tableBody.querySelectorAll('tr')].forEach(row => {
+row.classList.add('clickable-row');
+row.style.cursor = 'pointer';
+row.addEventListener('click', (event) => {
+if (event.target.type !== 'checkbox') {
+const checkbox = row.querySelector('input[type="checkbox"]');
+checkbox.checked = ! checkbox.checked;
+}
+});
+});
+};
+
+makeRowsClickable(leftTableBody);
+makeRowsClickable(rightTableBody);
+
+const paginate = (tableBody, page, rowsPerPage, currentPageElement, totalPagesElement) => {
+const rows = [...tableBody.rows];
+const totalPages = Math.ceil(rows.length / rowsPerPage);
+currentPageElement.textContent = page;
+totalPagesElement.textContent = totalPages;
+
+rows.forEach((row, index) => {
+row.style.display = (index >= (page - 1) * rowsPerPage && index < page * rowsPerPage) ? '' : 'none';
+});
+};
+
+rowsPerPageLeft.addEventListener('change', () => {
+leftRowsPerPage = parseInt(rowsPerPageLeft.value);
+leftCurrentPage = 1;
+paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+});
+
+document.getElementById('prevPageLeft').addEventListener('click', () => {
+if (leftCurrentPage > 1) {
+leftCurrentPage--;
+paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+}
+});
+
+document.getElementById('nextPageLeft').addEventListener('click', () => {
+const totalPages = Math.ceil(leftTableBody.rows.length / leftRowsPerPage);
+if (leftCurrentPage < totalPages) {
+leftCurrentPage++;
+paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+}
+});
+
+
+const paginateRight = (tableBody, page, rowsPerPage, currentPageElement, totalPagesElement) => {
+const rows = [...tableBody.rows];
+const totalPages = Math.ceil(rows.length / rowsPerPage);
+currentPageElement.textContent = page;
+totalPagesElement.textContent = totalPages;
+
+rows.forEach((row, index) => {
+if (index >= (page - 1) * rowsPerPage && index < page * rowsPerPage) {
+row.style.display = '';
+} else {
+row.style.display = 'none';
+}
+});
+};
+
+rowsPerPageRight.addEventListener('change', () => {
+rightRowsPerPage = parseInt(rowsPerPageRight.value);
+rightCurrentPage = 1;
+paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+});
+
+document.getElementById('prevPageRight').addEventListener('click', () => {
+if (rightCurrentPage > 1) {
+rightCurrentPage--;
+paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+}
+
+});
+
+document.getElementById('nextPageRight').addEventListener('click', () => {
+const totalPages = Math.ceil(rightTableBody.rows.length / rightRowsPerPage);
+if (rightCurrentPage < totalPages) {
+rightCurrentPage++;
+paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+}
+
+});
+
+paginate(leftTableBody, leftCurrentPage, leftRowsPerPage, currentPageLeft, totalPagesLeft);
+paginateRight(rightTableBody, rightCurrentPage, rightRowsPerPage, currentPageRight, totalPagesRight);
+updateTotals();
+
+});
+		</script>
+
+
+	</div>
+
+	<style>
+
+		.table-container {
+		
+		}
+
+		.table thead th {
+			position: sticky;
+			top: 0;
+			background-color: black; /* Optional: to make the header more visible */
+			color: white;
+			z-index: 1;
+		}
+
+		table {
+			border-collapse: collapse;
+			border: 1px solid rgb(140 140 140);
+			font-size: 0.8rem;
+		}
+
+		caption {
+			caption-side: bottom;
+			padding: 10px;
+			font-weight: bold;
+		}
+
+		thead,
+		tfoot {
+			background-color: rgb(228 240 245);
+		}
+
+		th,
+		td {
+			border: 1px solid rgb(160 160 160);
+			padding: 8px 10px;
+			text-align: center;
+		}
+
+		tr {
+			font-size: 12px;
+		}
+
+
+		thead tr th {
+			border: none;
+		}
+
+		td:last-of-type {
+			text-align: center;
+		}
+
+		tbody > tr:nth-of-type(even) {
+			background-color: rgb(237 238 242);
+		}
+
+		tfoot th {
+			text-align: right;
+		}
+
+		tfoot td {
+			font-weight: bold;
+		}
+
+		.clickable-row:hover {
+			background-color: rgb(219 234 254);
+		}
+
+
+		.pl-10 {
+			padding-left: 2.5rem !important; /* Adjust to make space for the icon */
+		}
+
+		.product,
+		.notes {
+			position: relative;
+		}
+		.product-full,
+		.notes-full {
+			display: none;
+			position: absolute;
+			background-color: white;
+			border: 1px solid #ccc;
+			padding: 5px;
+			z-index: 10;
+			width: auto;
+			max-width: 300px;
+			word-wrap: break-word;
+		}
+		.product:hover .product-full,
+		.notes:hover .notes-full {
+			display: block;
+		}
+	</style>
+
+{% endblock %}

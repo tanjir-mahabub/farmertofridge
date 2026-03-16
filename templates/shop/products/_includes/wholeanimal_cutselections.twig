@@ -1,0 +1,240 @@
+<div class="w-full mb-8 bg-white p-2 sm:p-6 rounded-lg shadow-sm transition-all duration-300" x-init="add_product_selection('Cut Selections',() => '',() => 0)">
+    <h4 class="font-semibold mb-4 text-xl text-gray-800 border-b-2 border-gray-200 pb-2">Cut Sheet Selections</h4>
+
+    <div class="bg-green-50 p-4 rounded-lg border border-green-200 text-sm mb-6">
+        <p class="text-green-800">This is where you tell the butcher how they should prepare each part of your cow.</p>
+        <p class="text-green-800 mt-2">Regardless of whether you order a 1/4, or a whole cow, you'll get a selection of each cut. The more quarters you order, the more of each cut you'll receive.</p>
+        <p class="text-green-800 mt-2">The overall price won't change, unless your selection requires more work by the butcher. These extra costs are indicated beneath each option if applicable.</p>
+    </div>
+
+  <div class="w-full mb-8 bg-white rounded-lg">
+    <!-- Header and description sections remain the same -->
+    
+    {% set portions_labels = {
+        "1": "Whole",
+        "2": "Half",
+        "4": "Quarter",
+        "8": "Eighth"
+    } %}
+    
+    {% set cuts = product_cutsheet.cutsheettable.with([
+        'cutType',
+        ['cutOptions.cutOption:cutOptionImage', {
+            withTransforms: ['medium']
+        }]
+    ]).all() %}
+
+{% for portion, priceData in product_prices %}
+  {% set portionOptions = portionOptions|merge([portion]) %}
+{% endfor %}
+
+
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    {% for cut in cuts %}
+        {% set cutFallbackImage = cut.cutImage.one().getUrl('medium') ?? '' %}
+        {% set cutOptions = cut.cutOptions|map(co => {
+            id: co.id,
+            name: co.cutOptionName,
+            description: co.cutOptionDescription,
+            image: co.cutOptionImage[0].getUrl('medium') ?? cutFallbackImage ?? '',
+            portions: {
+                "1": {enabled: co.cutPortion1Enabled, price: moneyvalue(co.cutPortion1Price) },
+                "2": {enabled: co.cutPortion2Enabled, price: moneyvalue(co.cutPortion2Price) },
+                "4": {enabled: co.cutPortion4Enabled, price: moneyvalue(co.cutPortion4Price) },
+                "8": {enabled: co.cutPortion8Enabled, price: moneyvalue(co.cutPortion8Price) }
+            }
+        }) %}
+    {% set has_available_options = false %}
+    {% for option in cutOptions %}
+        {% for portion, label in portions_labels %}
+            {% if option.portions[portion].enabled %}
+                {% set has_available_options = true %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+        {% if cutOptions|length > 0  and has_available_options %}
+        <div data-cut-card class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+            <p class="text-lg font-semibold mb-2 text-gray-800">{{cut.cutType[0].title}}</p>
+            <p class="text-sm mb-4 text-gray-600">{{cut.cutType[0].shortDescription}}</p>
+            
+
+            
+   <div x-data="cutselection('{{cut.cutType[0].title}}', {{cutOptions|json_encode}}, 'options[wholeAnimalCutSelections][{{loop.index0}}]', '{{ cutFallbackImage|e('js') }}')">
+ <input type="hidden" name="addons" :value="JSON.stringify(options.addons)">
+
+
+
+  {% for portion, label in portions_labels %}
+    <div x-show="options.portion == '{{portion}}' || (options.portion == null && '{{portion}}' == '8')">
+
+      {% set order = portionOptions %}
+      {% set available_options = [] %}
+      {% set unavailable_options = [] %}
+
+      {% for option in cutOptions %}
+        {% if option.portions[portion].enabled %}
+          {% set available_options = available_options|merge([option]) %}
+        {% else %}
+          {% set unavailable_options = unavailable_options|merge([option]) %}
+        {% endif %}
+      {% endfor %}
+
+      {# Filter: only include options that have at least one portion checkbox checked #}
+      {% set visible_options = [] %}
+      {% for option in cutOptions %}
+        {% set hasAnyPortionChecked = false %}
+        {% for p, lbl in portions_labels %}
+          {% if option.portions[p].enabled %}
+            {% set hasAnyPortionChecked = true %}
+          {% endif %}
+        {% endfor %}
+        {% if hasAnyPortionChecked %}
+          {% set firstEnabled = null %}
+          {% for p in order %}
+            {% if firstEnabled is null and option.portions[p].enabled %}
+              {% set firstEnabled = p %}
+            {% endif %}
+          {% endfor %}
+          {% set visible_options = visible_options|merge([{
+            label: option.name,
+            value: option.id,
+            image: option.image,
+            description: option.description,
+            disabled: not option.portions[portion].enabled,
+            price: option.portions[portion].enabled ? option.portions[portion].price|number_format(2) : '',
+            suggestPortion: firstEnabled
+          }]) %}
+        {% endif %}
+      {% endfor %}
+
+      {% if visible_options|length > 0 %}
+        {% include '_includes/components/radio_input.twig' with {
+          options: visible_options,
+          fieldname: "''",
+          wide: true,
+          select_first: true,
+          xmodel: "cutOptionId"
+        } %}
+      {% else %}
+        <div class="bg-gray-100 p-3 rounded text-sm text-gray-500">
+          No options available for this portion size
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  <input type="hidden" x-bind:name="fieldname" x-bind:value="cutOptionFieldValue || ''">
+
+  {# --- Available for (still inside x-data) --- #}
+  {# <div class="available-box mt-4 bg-green-50 p-3 rounded border border-green-100">
+    <p class="text-sm font-medium text-green-800 mb-2">Available for:</p>
+    <div class="flex flex-wrap gap-2">
+      {% for portion, label in portions_labels %}
+        {% set is_available = false %}
+        {% for option in cutOptions %}
+          {% if option.portions[portion].enabled %}
+            {% set is_available = true %}
+          {% endif %}
+        {% endfor %}
+        <span class="px-2 py-1 text-xs rounded-full {% if is_available %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-400 opacity-50{% endif %}">
+          {{ label }} {% if not is_available %}(Unavailable){% endif %}
+        </span>
+      {% endfor %}
+    </div>
+  </div> #}
+
+<p class="mt-3 text-sm text-gray-700"
+   x-show="selectedDesc()"
+   x-text="selectedDesc()"></p>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+    </div>
+</div>
+</div>
+
+{% js %}
+document.addEventListener('alpine:init', () => {
+  Alpine.data('cutselection', (_cutType, _cutOptions, _fieldname, _cutFallbackImage) => ({
+    // state
+    cutOptionId: null,
+    cutOption: null,
+    cutOptions: _cutOptions,
+    cutFallbackImage: _cutFallbackImage || '',
+    cutOptionFieldValue: null,
+    cutOptionFieldOptions: [],
+    cutType: _cutType,
+    fieldname: _fieldname,
+
+    // build the options available for the current portion
+    updatecutOption() {
+      const portion = this.options?.portion;
+      this.cutOptionFieldOptions = (this.cutOptions || [])
+        .filter(co => portion && (co.portions?.[portion]?.enabled ?? false))
+        .map(co => ({
+          label: co.name + "<br>" + (co.portions[portion].price ? "+ $" + Number(co.portions[portion].price).toFixed(2) : ""),
+          value: co.id,
+          image: co.image,
+          description: co.description,
+          disabled: false
+        }));
+
+      if (this.cutOptionFieldOptions.length === 0) {
+        this.cutOption = null;
+        this.cutOptionFieldValue = JSON.stringify({ type: this.cutType, option: null, price: 0 });
+        return;
+      }
+
+      // keep the selected option if still valid; otherwise null
+      this.cutOption = _.find(this.cutOptions, { id: this.cutOptionId }) ?? null;
+      if (this.cutOption && !(this.cutOption.portions?.[portion]?.enabled)) {
+        this.cutOption = null;
+      }
+
+      this.cutOptionFieldValue = this.cutOption ? JSON.stringify({
+        type: this.cutType,
+        option: this.cutOption.name,
+        price: this.cutOption.portions[portion].price
+      }) : '';
+    },
+
+    selectedDesc() {
+
+            const id = this.cutOptionId;
+            
+            if (!id) return '';
+
+            const op = (this.cutOptions || []).find(o => String(o.id) === String(id));
+            if (!op || !op.description) return '';
+
+            const html = String(op.description);
+            const m = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i); // prefer first <p>…</p>
+            const raw = m ? m[1] : html;
+            return raw.replace(/<[^>]*>/g, '').trim();
+    },
+
+    init() {
+      // react to changes
+      this.$watch('cutOptionId', () => this.updatecutOption());
+      this.$watch('options.portion', () => this.updatecutOption());
+
+      // product summary line — push directly so we can attach image + flag
+      if (!this.costs.find(c => c.name === this.cutType && c._isCutSelection)) {
+        this.costs.push({
+          name: this.cutType,
+          description: () => this.cutOption?.name ?? '',
+          amount: () => this.cutOption?.portions[this.options?.portion]?.price ?? 0,
+          _perOrder: false,
+          _isCutSelection: true,
+          image: () => this.cutOption?.image || this.cutFallbackImage || '',
+        });
+      }
+
+      // ensure options are built once on mount so description can render immediately
+      this.updatecutOption();
+    }
+  }));
+});
+{% endjs %}

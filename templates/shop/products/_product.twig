@@ -1,0 +1,1938 @@
+{% extends 'shop/_private/layouts' %}
+
+{% set page_title = "Products | " ~ product.title %}
+
+{% block main %}
+	{# Facebook Pixel ViewContent Event #}
+	{% set defaultVariant = product.defaultVariant ?? product.variants.one() %}
+	{% do fbEvent('ViewContent', {}, {
+		content_ids: [defaultVariant.sku ?? product.id],
+		content_type: 'product',
+		content_name: product.title,
+		value: defaultVariant.price ?? 0,
+		currency: 'AUD'
+	}) %}
+
+	<style>
+		.poppinsFont {
+			font-family: 'Poppins', sans-serif;
+		}
+		.hide {
+			display: none;
+		}
+
+		/* Shimmer effect for skeleton loaders */
+		@keyframes shimmer {
+			0% {
+				background-position: -1000px 0;
+			}
+			100% {
+				background-position: 1000px 0;
+			}
+		}
+
+		.animate-shimmer {
+			animation: shimmer 2s infinite linear;
+			background: linear-gradient(
+				to right,
+				#f0f0f0 0%,
+				#e0e0e0 20%,
+				#f0f0f0 40%,
+				#f0f0f0 100%
+			);
+			background-size: 1000px 100%;
+		}
+
+		/* Cart Toast Animations */
+		@keyframes loading {
+			0% { width: 0%; }
+			50% { width: 70%; }
+			100% { width: 100%; }
+		}
+
+		@keyframes shrink {
+			0% { width: 100%; }
+			100% { width: 0%; }
+		}
+
+		@keyframes checkmark {
+			0% {
+				stroke-dasharray: 100;
+				stroke-dashoffset: 100;
+			}
+			100% {
+				stroke-dashoffset: 0;
+			}
+		}
+
+		@keyframes cartBounce {
+			0%, 100% { transform: translateY(0); }
+			50% { transform: translateY(-8px); }
+		}
+
+		.cart-bounce {
+			animation: cartBounce 0.6s ease-in-out;
+		}
+
+		.cart-timer-bar {
+			animation: shrink 5s linear forwards;
+		}
+	</style>
+
+	{% set product_cutsheet = productGetCutsheet(product) %}
+
+	{% set product_prices = productGetPrices(product,false,true) %}
+
+
+	{% set product_owner = product[product.productOwner ~ "Id"].one() %}
+	{% set locationParam = craft.app.request.getQueryParam("l") %}
+	{% set location = locationParam ? locationParam|split(',')|map((l) => l|trim) : [] %}
+	{% set postcode = location[1] ?? '' %}
+	{% set suburb   = location[0] ?? '' %}
+
+	{% set addressTable = craft.app.db.tablePrefix ~ 'addresses' %}
+	{% if currentUser %}
+		{# Fetch all addresses where user_id matches the logged-in user #}
+		{% set userAddresses = craft.app.db.createCommand(
+              'SELECT * FROM ' ~ addressTable ~ ' WHERE user_id = :uid ORDER BY dateCreated DESC',
+              {':uid': currentUser.id}
+          ).queryAll() %}
+
+	{% endif %}
+
+	<div class="px-6 mx-auto max-w-7xl">
+
+		<div
+			x-data="shopProduct" class="product-page">
+			<!-- Product breadcrumb navigation -->
+			<nav class="py-4 breadcrumbs text-md poppinsFont">
+				<ol class="flex flex-wrap items-center space-x-1">
+					<li>
+						<a href="{{ siteUrl }}" class="text-black hover:text-green-700">Home</a>
+					</li>
+					<li class="flex items-center">
+						<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewbox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+						</svg>
+					</li>
+					<li>
+						<a href="{{ url('shop') }}{% if location and location|length > 0 %}?l={{ location|join(',') }}{% endif %}" class="text-black hover:text-green-700">Products</a>
+					</li>
+					<li class="flex items-center">
+						<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-400" fill="none" viewbox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+						</svg>
+					</li>
+					<li class="max-w-xs truncate" style="color: #14D178">{{ product.title }}</li>
+				</ol>
+			</nav>
+
+			<div class="flex flex-col mb-[20px] bg-white ">
+				<div class="flex flex-col justify-between lg:flex-row md:gap-3">
+					<div class="flex flex-wrap pb-4 w-full justify-normal md:justify-between lg:justify-normal md:pb-0 lg:pb-4">
+
+						<div class="pt-[26px] w-full lg:w-1/2 px-[10px]  bp1286:pl-[30px]">
+							{% include "_includes/components/product-carousel.twig" with {
+      images: product.image.all(),
+      product: product
+    } %}
+						</div>
+
+						<div class="pl-[10px] mb:pl-[50px]  w-full md:w-1/2 pt-[10px] md:pt-[26px]">
+								<div class="flex justify-between items-start">
+									<div class="flex flex-col gap-1">
+										<div class="flex flex-wrap items-end gap-2">
+											<a href="{{ product_owner.url ?? '#' }}" class="group">
+												<h3 class="font-semibold  items-end text-[#14D178] transition-colors" style="font-family: 'Intro', sans-serif; font-weight:700; font-size: 32px">
+													{{product_owner.title ?? ''}}
+												</h3>
+											</a>
+											{% if product_owner.location ?? false %}
+												<p class="text-[#353535] mb-1">
+													<span class="text-[14px] poppinsFont">
+														{{ product_owner.location.state }}
+														{{ product_owner.location.city }}
+													</span>
+												</p>
+											{% endif %}
+										</div>
+										{% if product_owner.id is defined %}
+											{% set _prefix = craft.app.db.tablePrefix %}
+											{% set _farmReviewStats = craft.app.db.createCommand(
+											"SELECT COUNT(*) as cnt, ROUND(AVG(ratingOverall),1) as avg_rating FROM " ~ _prefix ~ "farm_reviews WHERE farmId = :fid AND status = 'approved' AND isPublic = 1",
+											{ ':fid': product_owner.id }
+										).queryOne() %}
+											{% if _farmReviewStats and _farmReviewStats.cnt > 0 %}
+												<a href="{{ product_owner.url ?? '#' }}#farm-reviews" class="inline-flex flex-col items-start mt-1 group">
+													{% include '_components/reviews/_star-rating.twig' with { rating: _farmReviewStats.avg_rating, size: 'sm' } %}
+														<span class="mt-0.5 text-xs text-gray-500 group-hover:text-green-600">({{ _farmReviewStats.cnt }} farm review{{ _farmReviewStats.cnt != 1 ? 's' : '' }})</span>
+													</a>
+												{% endif %}
+										{% endif %}
+										{# {% if product_owner.shortDescription ?? false %}
+																																																																		                          <p class="mt-1 text-sm text-gray-600">{{ product_owner.shortDescription|striptags|slice(0, 100) }}{% if product_owner.shortDescription|length > 100 %}...{% endif %}</p>
+																																																																		                        {% endif %} #}
+									</div>
+
+								{# {% if (product_owner.businessLogo.one() ?? false) != false %}
+																																																										                        <img src="{{product_owner.businessLogo.one().getUrl('thumb')}}" class="object-contain w-16 h-16 rounded-md shadow-sm md:w-20 md:h-20" alt="{{product_owner.title}} logo">
+																																																										                      {% endif %} #}
+							</div>
+
+							<!-- Product title and badge -->
+							<div class="my-[12px]">
+								<div class="flex items-start justify-between mb-2 w-full bp1286:w-[360px] mb:mb-[68px]">
+									<h1 class="text-[36px] md:text-[36px]
+										
+																																																																										                            font-extrabold text-gray-900" style="font-family:inter; line-height: 44px;">
+										{{- product.defaultVariant.title -}}
+									</h1>
+								</div>
+											{# {{dump(product)}} #}
+								{% set priceData = product_prices['8'] ?? product_prices['4'] ?? product_prices['2'] ?? product_prices['1'] ?? null %}
+
+								<div class="bg-[#14D178] px-[12px] rounded-lg poppinsFont flex items-center mb-2 bp1286:mb-0 w-max whitespace-nowrap">
+									{% if priceData and priceData.hasDiscount %}
+										<span class="text-[24px] md:text-[32px] font-bold text-white">
+											From ${{ priceData.final|number_format(2, '.', ',') }}
+										</span>
+										<span class="ml-2 text-[18px] md:text-[20px] font-semibold text-white/80 line-through">
+											${{ priceData.original|number_format(2, '.', ',') }}
+										</span>
+									{% elseif priceData %}
+										<span class="text-[24px] md:text-[32px] font-bold text-white">
+											From ${{ priceData.final|number_format(2, '.', ',') }}
+										</span>
+									{% endif %}
+								</div>
+
+
+								<!-- Price and stock information -->
+								<div
+									class="flex flex-col mt-2 bp1286:items-center bp1286:flex-row bp1286:space-x-4">
+
+									{# {% set originalKg = kgData.original %}
+																																																																		            {% set finalKg    = kgData.final %}
+																																																																		            {{dump(originalKg)}}
+																																																																		            {{dump(finalKg)}} #}
+
+									{% if product.type.handle == 'wholeAnimal' %}
+										{% set kgPortions = productGetKgPrice(product, true) %}
+										{% set halfData   = kgPortions['8'] ?? kgPortions['4'] ?? kgPortions['2'] ?? kgPortions['1']?? null %}
+
+										{% if halfData %}
+											{% if halfData.hasDiscount and halfData.final < halfData.original %}
+												<span class="font-bold">
+													${{ halfData.final|number_format(2, '.', ',') }}/kg   
+													{% if product.dressedWeight and product.dressedWeight != 0 %}Dressed Weight{% endif %}
+           											 {% if product.isBoxedWeight and product.isBoxedWeight != 0 %}Boxed Weight{% endif %}
+												</span>
+												<span class="ml-2 text-sm line-through opacity-80">
+													${{ halfData.original|number_format(2, '.', ',') }}/kg
+												</span>
+											{% else %}
+												<span class="font-bold">
+													${{ halfData.final|number_format(2, '.', ',') }}/kg 
+													{% if product.dressedWeight and product.dressedWeight != 0 %}Dressed Weight{% endif %}
+           											 {% if product.isBoxedWeight and product.isBoxedWeight != 0 %}Boxed Weight{% endif %}
+												</span>
+											{% endif %}
+										{% endif %}
+
+									{% endif %}
+										{% if product.type.handle != 'wholeAnimal' and priceData and priceData.weight %}
+									<span class="font-bold text-black flex items-center ml-0  whitespace-nowrap">
+										{{ priceData.weight }} kg{% if product.type.handle == 'productBox' and product.isBoxedWeight and product.isBoxedWeight != 0 %} Boxed Weight{% endif %}
+									</span>
+									{% endif %}
+
+
+										{% if product.defaultVariant.stock > 0 %}
+											<span class="text-sm  text-black flex items-center ml-0 bp1286:ml-[26px] whitespace-nowrap">
+												<svg class="mr-1" width="26" height="26" viewbox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+													<path d="M25.6983 15.6299C25.1325 14.7931 24.5668 13.9862 24.001 13.1494C23.8753 12.9701 23.8753 12.8506 24.001 12.6713C24.5668 11.8644 25.1011 11.0575 25.6669 10.2506C26.3269 9.29426 25.9812 8.36782 24.8497 7.97931C23.9067 7.65057 22.9638 7.29195 22.0208 6.96322C21.8322 6.90345 21.7379 6.78391 21.7379 6.57471C21.7065 5.58851 21.6437 4.6023 21.5808 3.64598C21.5179 2.6 20.6693 2.0023 19.6006 2.27127C18.5948 2.51035 17.589 2.77931 16.6146 3.04828C16.3946 3.10805 16.2689 3.04828 16.1117 2.89885C15.4831 2.12184 14.823 1.37471 14.1944 0.627587C13.5029 -0.209196 12.4342 -0.209196 11.7113 0.627587C11.0827 1.37471 10.4226 2.12184 9.82542 2.86897C9.66826 3.07816 9.51111 3.10805 9.25965 3.04828C8.28528 2.77931 7.3109 2.54023 6.61941 2.36092C5.26786 2.06207 4.45064 2.57012 4.38777 3.64598C4.32491 4.63219 4.26205 5.61839 4.23062 6.63448C4.23062 6.84368 4.13632 6.93333 3.94774 7.02299C2.97336 7.38161 1.99899 7.74023 1.02461 8.09885C0.0188014 8.48736 -0.295513 9.4138 0.301683 10.2805C0.86745 11.1172 1.43322 11.9241 1.99898 12.7609C2.1247 12.9402 2.1247 13.0598 1.99898 13.269C1.40178 14.1057 0.836017 14.9425 0.270249 15.8092C-0.264085 16.6161 0.0816587 17.5724 1.0246 17.931C1.99898 18.2897 3.00479 18.6483 3.97916 19.0069C4.19918 19.0667 4.26204 19.1862 4.26204 19.3954C4.29347 20.3517 4.4192 21.2782 4.4192 22.2345C4.4192 23.1908 5.29928 24.0575 6.52511 23.6989C7.49948 23.4 8.47386 23.1908 9.44823 22.9218C9.63683 22.8621 9.76255 22.892 9.88827 23.0713C10.5483 23.8483 11.177 24.5954 11.837 25.3724C12.5599 26.2092 13.5972 26.2092 14.2887 25.3724C14.9487 24.5954 15.5774 23.8483 16.2374 23.0713C16.3632 22.9218 16.4574 22.8621 16.6775 22.9218C17.6833 23.1908 18.6891 23.4299 19.6949 23.6989C20.7321 23.9678 21.6122 23.3701 21.6436 22.354C21.7065 21.3678 21.7694 20.3816 21.8008 19.3655C21.8008 19.1264 21.9265 19.0368 22.1151 18.977C23.0581 18.6483 24.0324 18.2897 24.9754 17.931C25.9812 17.4529 26.2955 16.4966 25.6983 15.6299ZM18.1862 10.7287L11.8999 16.7058C11.7427 16.8552 11.5227 16.9747 11.3027 17.0046C11.2398 17.0046 11.1455 17.0345 11.0827 17.0345C10.7998 17.0345 10.4855 16.9149 10.2655 16.7058L7.68808 14.2552C7.24805 13.8368 7.24805 13.1494 7.68808 12.731C8.12812 12.3126 8.85105 12.3126 9.29109 12.731L11.0513 14.4046L16.5203 9.2046C16.9604 8.78621 17.6833 8.78621 18.1233 9.2046C18.6262 9.62299 18.6262 10.3103 18.1862 10.7287Z" fill="#14D178"/>
+												</svg>
+
+												In Stock
+											</span>
+										{% else %}
+											<span class="text-sm  text-red-600 flex items-center ml-0 bp1286:ml-[26px] whitespace-nowrap">
+												<svg version="1.0" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewbox="0 0 26 26" style="enable-background:new 0 0 26 26;" xml:space="preserve">
+													<style type="text/css">
+														.st0 {
+															fill: #ED1C24;
+														}
+														.st1 {
+															fill: #FFFFFF;
+														}
+													</style>
+													<g>
+														<path class="st0" d="M25.7,15.6c-0.6-0.8-1.1-1.6-1.7-2.5c-0.1-0.2-0.1-0.3,0-0.5c0.6-0.8,1.1-1.6,1.7-2.4c0.7-1,0.3-1.9-0.8-2.3
+																																																																																																																		                              C23.9,7.7,23,7.3,22,7c-0.2-0.1-0.3-0.2-0.3-0.4c0-1-0.1-2-0.2-2.9c-0.1-1-0.9-1.6-2-1.4c-1,0.2-2,0.5-3,0.8
+																																																																																																																		                              c-0.2,0.1-0.3,0-0.5-0.1c-0.6-0.8-1.3-1.5-1.9-2.3c-0.7-0.8-1.8-0.8-2.5,0c-0.6,0.7-1.3,1.5-1.9,2.2C9.7,3.1,9.5,3.1,9.3,3
+																																																																																																																		                              c-1-0.3-1.9-0.5-2.6-0.7C5.3,2.1,4.5,2.6,4.4,3.6c-0.1,1-0.1,2-0.2,3c0,0.2-0.1,0.3-0.3,0.4C3,7.4,2,7.7,1,8.1
+																																																																																																																		                              c-1,0.4-1.3,1.3-0.7,2.2c0.6,0.8,1.1,1.6,1.7,2.5c0.1,0.2,0.1,0.3,0,0.5c-0.6,0.8-1.2,1.7-1.7,2.5c-0.5,0.8-0.2,1.8,0.8,2.1
+																																																																																																																		                              c1,0.4,2,0.7,3,1.1c0.2,0.1,0.3,0.2,0.3,0.4c0,1,0.2,1.9,0.2,2.8s0.9,1.8,2.1,1.5c1-0.3,1.9-0.5,2.9-0.8c0.2-0.1,0.3,0,0.4,0.1
+																																																																																																																		                              c0.7,0.8,1.3,1.5,1.9,2.3c0.7,0.8,1.8,0.8,2.5,0c0.7-0.8,1.3-1.5,1.9-2.3c0.1-0.1,0.2-0.2,0.4-0.1c1,0.3,2,0.5,3,0.8
+																																																																																																																		                              c1,0.3,1.9-0.3,1.9-1.3c0.1-1,0.1-2,0.2-3c0-0.2,0.1-0.3,0.3-0.4c0.9-0.3,1.9-0.7,2.9-1C26,17.5,26.3,16.5,25.7,15.6z"/>
+														<path class="st1" d="M14.1,13l3.1-3c0.3-0.3,0.3-0.8,0-1.1c-0.3-0.3-0.8-0.3-1.1,0L13,12l-3.2-3C9.5,8.7,9,8.7,8.7,9
+																																																																																																										                              c-0.3,0.3-0.3,0.8,0,1.1l3.1,3l-3.1,3c-0.3,0.3-0.3,0.8,0,1.1c0.1,0.2,0.3,0.2,0.5,0.2c0.2,0,0.4-0.1,0.5-0.2l3.2-3l3.2,3
+																																																																																																										                              c0.1,0.1,0.3,0.2,0.5,0.2c0.2,0,0.4-0.1,0.5-0.2c0.3-0.3,0.3-0.8,0-1.1L14.1,13z"/>
+													</g>
+												</svg>
+												Out of Stock
+											</span>
+										{% endif %}
+
+								
+								</div>
+							</div>
+							{# {{dump(product)}} #}
+							<div class="flex flex-wrap gap-2 items-center mt-[15px]">
+								{% set badgeClass = "" %}
+								{% set badgeText = "" %}
+								{% if product.type.handle == "productBox" %}
+									{% set badgeClass = "bg-[#1E1E1E] text-white" %}
+									{% set badgeText = "Product Box" %}
+								{% elseif product.type.handle == "wholeAnimal" %}
+									{% set badgeClass = "bg-[#1E1E1E] text-white" %}
+									{% set badgeText = "Whole Animal" %}
+								{% elseif product.type.handle == "normalProduct" %}
+									{% set badgeClass = "bg-[#1E1E1E] text-white" %}
+									{% set badgeText = "Normal Product" %}
+								{% endif %}
+
+								<span class="inline-flex gap-2 items-center px-[11px] py-[4px] text-[13px] font-medium rounded-md {{ badgeClass }}">
+									<svg width="18" height="18" viewbox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+										<g clip-path="url(#clip0_50843_195)">
+											<path d="M11.25 3.24391V3.23941L14.6183 4.74804L18 3.48016L9 0.105164L0 3.48016L9 6.85516L12.3683 5.59179L9 4.20354V4.20016L11.25 3.24391Z" fill="white"/>
+											<path d="M0 4.60516V14.7302L8.4375 17.8948V7.76979L0 4.60516ZM4.5 14.7673L2.25 13.9235V12.7232L4.5 13.5669V14.7673Z" fill="white"/>
+											<path d="M14.625 5.87079V8.68891L12.375 9.53266V6.71454L9.5625 7.76979V17.8948L18 14.7302V4.60516L14.625 5.87079Z" fill="white"/>
+										</g>
+										<defs>
+											<clipPath id="clip0_50843_195">
+												<rect width="18" height="18" fill="white"/>
+											</clipPath>
+										</defs>
+									</svg>
+
+									{{ badgeText }}
+								</span>
+							
+									{# pick the right SVG #}
+
+									{% for opt in product.meatCategoryMultiSelect %}
+										{% if opt %}
+										<span
+									class="inline-flex gap-2 items-center px-[11px] py-[4px] text-[13px] font-medium rounded-md {{ badgeClass }}">
+											{{ opt.label }}
+												</span>
+										{% endif %}
+									{% endfor %}
+
+
+							
+								{% for opt in (product.maxFreezerSize ?? []) %}
+									{% if opt %}
+										<span class="inline-block px-2 py-1 text-[13px] font-medium rounded-md bg-[#1E1E1E] text-white">{{ opt.label|replace({'+':''}) }}</span>
+									{% endif %}
+								{% endfor %}
+							</div>
+
+							<!-- Product description -->
+							<div class="mt-[15px] product-description poppinsFont">
+								<h2 class="text-[20px] font-semibold text-[#353535] ">Product Description</h2>
+								<div class="text-[14px] text-[#353535] max-w-[443px]">
+									{{ product.shortDescription|raw}}
+								</div>
+							</div>
+
+						</div>
+
+						<aside class="hidden md:block lg:hidden w-full bg-[#F9F9F9] pl-[10px] md:w-[370px] poppinsFont">
+
+							<div class="w-full  px-[10px]  md:w-[287px]  mx-auto pb-[30px] md:pb-0 md:pt-[70px] ">
+								{% if product.orderwindow != 'orderAnytime' %}
+									<div class="pb-[20px] pt-[30px]">
+										<p class="poppinsFont text-[14px] font-semibold flex gap-2">
+											<svg width="18" height="17" viewbox="0 0 18 17" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+												<rect width="17.0443" height="17" fill="url(#pattern0_50843_180)"/>
+												<defs>
+													<pattern id="pattern0_50843_180" patterncontentunits="objectBoundingBox" width="1" height="1">
+														<use xlink:href="#image0_50843_180" transform="scale(0.0025974 0.00260417)"/>
+													</pattern>
+													<image id="image0_50843_180" width="385" height="384" preserveaspectratio="none" xlink:href="data:image/png;base64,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"/>
+												</defs>
+											</svg>
+											Estimated Order Window</p>
+										<p class="mt-2 text-[14px]">Available to purchase from
+											{{ product.orderWindowStart|date("F j, Y") }}
+											–
+											{{product.orderWindowEnd|date("F j, Y")}}</p>
+									</div>
+									<hr class="h-px bg-black border-0">
+								{% endif %}
+							
+								{% if product.deliveryWindow == 'deliverywindow'%}
+									{% if product.deliveryWindowStart is not empty and product.deliveryWindowEnd is not empty %}
+										<div class="pb-[20px] pt-[20px]">
+											<p class="poppinsFont text-[14px] font-semibold flex gap-2">
+												<svg width="19" height="19" viewbox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+													<path fill-rule="evenodd" clip-rule="evenodd" d="M13.5449 3.97128C15.1922 4.35354 15.8224 5.31679 16.6124 6.64258H13.5449V3.97128ZM3.91794 6.75391C4.24047 6.75391 4.47458 6.90959 4.47458 7.27344C4.47458 7.58031 4.22626 7.82921 3.91953 7.83008H0.556641C0.249184 7.83008 0 8.07941 0 8.38672C0 8.69418 0.249184 8.94336 0.556641 8.94336H5.56641C5.87676 8.94336 6.12522 9.1924 6.12522 9.5C6.12522 9.80746 5.87604 10.0566 5.56858 10.0566H0.556641C0.249184 10.0566 0 10.3058 0 10.6133C0 10.9207 0.249184 11.1699 0.556641 11.1699H1.78125V12.8398C1.78125 13.1473 2.03043 13.3965 2.33789 13.3965H3.45683C3.65629 14.379 4.52444 15.1035 5.54785 15.1035C6.57126 15.1035 7.43941 14.379 7.63888 13.3965H13.2908C13.4903 14.379 14.3584 15.1035 15.3818 15.1035C16.4052 15.1035 17.2734 14.379 17.4729 13.3965H18.4434C18.7508 13.3965 19 13.1473 19 12.8398V9.5C19 7.86675 17.2773 7.75832 17.2757 7.75586H12.9883C12.6808 7.75586 12.4316 7.50668 12.4316 7.19922V3.85938H2.33789C2.03043 3.85938 1.78125 4.10856 1.78125 4.41602V5.64062H1.11328C0.805824 5.64062 0.556641 5.88981 0.556641 6.19727C0.556641 6.50472 0.805824 6.75391 1.11328 6.75391H3.91794ZM16.1034 12.2481C16.5019 12.6466 16.5019 13.293 16.1034 13.6915C15.4624 14.3325 14.3613 13.8764 14.3613 12.9697C14.3613 12.0632 15.4624 11.6071 16.1034 12.2481ZM6.26945 12.2481C6.66795 12.6466 6.66795 13.293 6.26945 13.6915C5.62845 14.3325 4.52734 13.8764 4.52734 12.9697C4.52734 12.0632 5.62845 11.6071 6.26945 12.2481Z" fill="#14D178"/>
+												</svg>
+												Estimated Delivery Window
+											</p>
+											{% set start = product.deliveryWindowStart %}
+											{% set end   = product.deliveryWindowEnd %}
+											{% set interval = end.diff(start) %}
+											{% set daysBetween = interval.days %}
+
+											<p class="mt-2 text-[14px]">
+												{% if daysBetween == 0 %}
+													Day after purchase
+												{% else %}
+													{{ daysBetween }}
+													days after purchase
+												{% endif %}
+											</p>
+										</div>
+										<hr class="h-px bg-black border-0">
+									{% endif %}
+								{% else %}
+									<div class="pb-[20px] pt-[20px]">
+										<p class="poppinsFont text-[14px] font-semibold flex gap-2">
+											<svg width="19" height="19" viewbox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+												<path fill-rule="evenodd" clip-rule="evenodd" d="M13.5449 3.97128C15.1922 4.35354 15.8224 5.31679 16.6124 6.64258H13.5449V3.97128ZM3.91794 6.75391C4.24047 6.75391 4.47458 6.90959 4.47458 7.27344C4.47458 7.58031 4.22626 7.82921 3.91953 7.83008H0.556641C0.249184 7.83008 0 8.07941 0 8.38672C0 8.69418 0.249184 8.94336 0.556641 8.94336H5.56641C5.87676 8.94336 6.12522 9.1924 6.12522 9.5C6.12522 9.80746 5.87604 10.0566 5.56858 10.0566H0.556641C0.249184 10.0566 0 10.3058 0 10.6133C0 10.9207 0.249184 11.1699 0.556641 11.1699H1.78125V12.8398C1.78125 13.1473 2.03043 13.3965 2.33789 13.3965H3.45683C3.65629 14.379 4.52444 15.1035 5.54785 15.1035C6.57126 15.1035 7.43941 14.379 7.63888 13.3965H13.2908C13.4903 14.379 14.3584 15.1035 15.3818 15.1035C16.4052 15.1035 17.2734 14.379 17.4729 13.3965H18.4434C18.7508 13.3965 19 13.1473 19 12.8398V9.5C19 7.86675 17.2773 7.75832 17.2757 7.75586H12.9883C12.6808 7.75586 12.4316 7.50668 12.4316 7.19922V3.85938H2.33789C2.03043 3.85938 1.78125 4.10856 1.78125 4.41602V5.64062H1.11328C0.805824 5.64062 0.556641 5.88981 0.556641 6.19727C0.556641 6.50472 0.805824 6.75391 1.11328 6.75391H3.91794ZM16.1034 12.2481C16.5019 12.6466 16.5019 13.293 16.1034 13.6915C15.4624 14.3325 14.3613 13.8764 14.3613 12.9697C14.3613 12.0632 15.4624 11.6071 16.1034 12.2481ZM6.26945 12.2481C6.66795 12.6466 6.66795 13.293 6.26945 13.6915C5.62845 14.3325 4.52734 13.8764 4.52734 12.9697C4.52734 12.0632 5.62845 11.6071 6.26945 12.2481Z" fill="#14D178"/>
+											</svg>
+
+											Estimated Delivery Window</p>
+
+										<p class="mt-2 text-[14px]">{{product.deliveryLeadTimeValue}}
+											{{product.deliveryLeadTimeUnit}}
+											after purchase</p>
+									</div>
+									<hr class="h-px bg-black border-0">
+
+								{% endif %}
+								{# {{dump(postcode)}}
+																																																										            {{dump(suburb)}} #}
+								{# {% set methods = productGetSuburbDeliveryMethods(product, postcode, suburb) ?? [] %} #}
+
+								{# pick the first method that actually has a zone; otherwise null #}
+								{# {{dump(methods)}} #}
+
+								<hr class="h-px bg-black border-0"> <p class="text-black italic text-[14px] pt-[30px]">We aim to make your delivery as smooth as possible. Estimated delivery timeframes will be displayed at checkout and may vary depending on your location.</p>
+								{% if product.defaultVariant.stock > 0 %}
+										<button type="button" x-data="{ pageReady: false }" x-init="window.addEventListener('load', () => pageReady = true)" :disabled="!pageReady" class="text-sm md:text-[19px]
+																																																																												                  font-bold bg-[#14D178] hover:bg-[#12BF6C]
+																																																																											                  text-white uppercase w-full
+																																																																											                  mt-[30px] md:mt-[140px]
+																																																																											                  px-4 py-3 inline-flex items-center justify-center rounded-md shadow-sm transition-all duration-200" x-on:click="
+																																																																																		              $dispatch('modal-open', true);
+																																																																																		              open_modal('add_product_modal');
+																																																																																		              $nextTick(() => document.querySelector('#productoptions').scrollTo(0,0));">
+										<svg x-show="!pageReady" class="animate-spin -ml-1 mr-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+											<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+											<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+										</svg>
+										<span x-text="pageReady ? 'Customize and purchase' : 'Loading...'"></span>
+									</button>
+								{% else %}
+									<div class="p-4 mt-6 text-center text-red-700 bg-red-50 rounded-lg">
+										<p class="font-medium">This product is currently out of stock.</p>
+									</div>
+								{% endif %}
+							</div>
+
+						</aside>
+						<!-- 3) Sidebar – 1/6 on lg -->
+						<div
+							class="w-full">
+							{# 1. Grab all your attribute entries and map to a simple list of titles #}
+							{% set attrs = product.pAttributes.all() %}
+							{% set selectedTitles = [] %}
+							{% for attr in attrs %}
+								{% set selectedTitles = selectedTitles | merge([attr.title]) %}
+							{% endfor %}
+
+							{# 2. Your static card config WITHOUT Animal Health #}
+	{% set attributeCards = [
+  {
+    title: 'Animal Feed',
+    icon: 'animal-feed',
+    values: [
+      { icon: 'grain-assisted-grain-access',           label: 'Grain Access' },
+      { icon: 'native-bushes-and-grasses',  label: 'Native Bushes And Grasses' },
+      { icon: 'grass-access-whole-life',    label: 'Access (non grain) Grass Fed and' },
+      { icon: 'grass-fed',     label: 'Grass Fed and Finished' },
+      {icon: 'pellet-assisted-access-non-grain' , label: 'Pellet Assisted / Access (non grain)'}
+    ]
+  },
+  
+      {
+    title: 'Animal Age',
+    icon: 'animal-age',  
+    values: [
+      { icon: '5-years-old', label: '5+ Years Old' },
+      { icon: 'ewe-ram-2-years', label: 'Ewe / Ram 2+ Years' },
+      { icon: 'hogget', label: 'Hogget' },
+      { icon: 'lamb-0-1-year', label: 'Lamb (0 - 1 Year)' },
+      { icon: 'lamb-1-2-years', label: 'Lamb (1 - 2 Years)' },
+      { icon: 'steer-2-years', label: 'Steer (3+ Years)' },
+      { icon: 'steer-3-years', label: 'Steer 3+ Years' },
+      { icon: 'two-tooth', label: 'Two Tooth' },
+      { icon: 'yealing-1-2-years', label: 'Yealing (1 - 2 Years)' }
+    ]
+  }
+  ,
+  {
+    title: 'Animal Life',
+    icon: 'animal-life',
+    values: [
+      { icon: 'outdoor-access', label: 'Outdoor Access' },
+      { icon: 'free-range',     label: 'Free Range' },
+      { icon: 'feed-lot',        label: 'Feedlot' },
+      { icon: 'caged',          label: 'Caged' },
+      { icon: 'wild-caught' , label: 'Wildcat'}
+    ]
+  },
+  {
+    title: 'Animal Finishing',
+    icon: 'animal-finishing',
+    values: [
+      { icon: 'grain-fed-120-days', label: 'Grain Finished 120 Days' },
+      { icon: 'grain-fed-60-days',  label: 'Grain Finished 60 Days' },
+      { icon: 'grain-fed',  label: 'Grain Finished 30 Days' },
+      { icon: 'grain-finished',     label: 'Grass Finished' }
+    ]
+  },
+  {
+    title: 'Animal Health',
+    icon: 'animal-health',
+    values: [
+      { icon: 'gmo-free',            label: 'GMO Free' },
+      { icon: 'no-added-hormones',   label: 'No Added Hormones' },
+      { icon: 'minimal-antibiotics', label: 'Minimal Antibiotics' },
+      { icon: 'antibiotic-free',    label: 'Antibiotics Free' },
+      { icon: 'mrna-free',           label: 'mRNA free' },
+      { icon: 'bovear-free',         label: 'Bovear Free' }
+    ]
+  },
+  {
+    title: 'Animal Provenance',
+    icon: 'animal-provenance',
+    values: [
+      { icon: 'sourced-from-sale-yards.',        label: 'Sourced from Sale Yards' },
+      { icon: 'born-and-bred-on-farm', label: 'Born and Bred On Farm' },
+      { icon: 'sourced-from-local-farms',       label: 'Sourced from Local Farms' }
+    ]
+  },
+  {
+    title: 'Delivery Temperature',
+    icon: 'delivery-temperature',
+    values: [
+      { icon: 'frozen',  label: 'Frozen' },
+      { icon: 'chilled', label: 'Chilled' },
+       { icon: 'road-freight', label: 'Road Freight' }
+    ]
+  },
+  {
+    title: 'Farming Practices',
+    icon: 'farming-practices',
+    values: [
+      { icon: 'pasture-raised',  label: 'Pasture Raised' },
+      { icon: 'regenerative-farming',    label: 'Regenerative Farming' },
+      { icon: 'organic-farming', label: 'Organic Farming' }
+    ]
+  },
+  {
+    title: 'Breed',
+    icon: 'breed',
+    values: [
+        { icon: 'australian-lowline', label: 'Australian Lowline' },
+        { icon: 'belgian-blue', label: 'Belgian Blue' },
+        { icon: 'belted-galloway', label: 'Belted Galloway' },
+        { icon: 'berkshire', label: 'Berkshire' },
+        { icon: 'black-angus', label: 'Black Angus' },
+        { icon: 'border-leicester', label: 'Border Leicester' },
+        { icon: 'brahman', label: 'Brahman' },
+        { icon: 'brown-swiss', label: 'Brown Swiss' },
+        { icon: 'charolais', label: 'Charolais' },
+        { icon: 'cheviot', label: 'Cheviot' },
+        { icon: 'chicken', label: 'Chicken' },
+        { icon: 'dexter', label: 'Dexter' },
+        { icon: 'dorper', label: 'Dorper' },
+        { icon: 'droughtmaster', label: 'Droughtmaster' },
+        { icon: 'first-cross-merino', label: 'First Cross Merino' },
+        { icon: 'hereford', label: 'Hereford' },
+        { icon: 'limousin', label: 'Limousin' },
+        { icon: 'lowline', label: 'Lowline' },
+        { icon: 'merino', label: 'Merino' },
+        { icon: 'murray-grey', label: 'Murray Grey' },
+        { icon: 'poll-hereford', label: 'Poll Hereford' },
+        { icon: 'red-angus', label: 'Red Angus' },
+        { icon: 'square-meater', label: 'Square Meater' },
+        { icon: 'suffolk', label: 'Suffolk' },
+        { icon: 'wagyu', label: 'Wagyu' },
+        { icon: 'white-suffolk', label: 'White Suffolk' },
+        { icon: 'wiltipoll', label: 'Wiltipoll' }
+    ]
+  }
+  
+] %}
+							{# 3. Define Animal Health separately #}
+							{% set animalHealthCard =   {
+    title: 'Animal Health',
+    icon: 'animal-health',
+    values: [
+      { icon: 'gmo-free',            label: 'GMO Free' },
+      { icon: 'no-added-hormones',   label: 'No Added Hormones' },
+      { icon: 'minimal-antibiotics', label: 'Minimal Antibiotics' },
+      { icon: 'antibiotic-free',    label: 'Antibiotics Free' },
+      { icon: 'mrna-free',           label: 'mRNA free' },
+      { icon: 'bovear-free',         label: 'Bovear Free' }
+    ]
+  }%}
+
+							<div
+								class="flex flex-col gap-4 items-start px-4 mt-3 w-full bp1286:flex-row sm:px-6 bp1286:px-0">
+								{# 4. Loop the six cards and only show their values if the label exists in your pAttributes #}
+								<div class="w-full bp1286:w-[612px] pl-0 bp1286:pl-[30px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-[9px]">
+									{% for card in attributeCards %}
+										{# build matches #}
+										{% set matches = [] %}
+										{% for item in card.values %}
+											{% if item.label in selectedTitles %}
+												{% set matches = matches | merge([item]) %}
+											{% endif %}
+										{% endfor %}
+
+										{% if matches %}
+											<div class="p-3 bg-white rounded-lg shadow-xl sm:p-4">
+												<h4 class="font-medium text-xs sm:text-[14px] text-green-600 mb-2 text-center">
+													{{ card.title }}
+												</h4>
+												<ul class="py-2 space-y-2 xl:py-0 sm:space-y-3">
+													{% for item in matches %}
+														<li class="flex items-center">
+															<img src="{{ siteUrl }}webassets/animal-attribute/{{ item.icon }}.svg" class="h-6 w-6 sm:h-[30px] sm:w-[30px] mr-2" alt="{{ item.label }} icon">
+															<span class="text-xs sm:text-[12px]">{{ item.label }}</span>
+														</li>
+													{% endfor %}
+												</ul>
+											</div>
+										{% endif %}
+									{% endfor %}
+								</div>
+
+								{# 5. Build and render Animal Health as its own flex section #}
+								{% set matches = [] %}
+								{% for item in animalHealthCard.values %}
+									{% if item.label in selectedTitles %}
+										{% set matches = matches | merge([item]) %}
+									{% endif %}
+								{% endfor %}
+
+								{% if matches %}
+									<div class="w-full  lg:w-auto lg:flex-1 bg-white rounded-lg shadow-md p-4 sm:p-5 bp1286:self-stretch bp1286:w-[50px]">
+										<h4 class="font-medium text-xs sm:text-[14px] text-green-600 mb-3 text-center">
+											{{ animalHealthCard.title }}
+										</h4>
+										<div class="grid grid-cols-2 gap-3 py-2 sm:grid-cols-3 lg:grid-cols-2 sm:gap-4 md:py-0">
+											{% for item in matches %}
+												<div class="flex items-center space-x-2">
+													<img src="{{ siteUrl }}webassets/animal-attribute/{{ item.icon }}.svg" class="h-6 w-6 sm:h-[30px] sm:w-[30px]" alt="{{ item.label }} icon">
+													<span class="text-xs sm:text-[12px]">{{ item.label }}</span>
+												</div>
+											{% endfor %}
+										</div>
+									</div>
+								{% endif %}
+							</div>
+						</div>
+
+
+					</div>
+					<aside class="block md:hidden lg:block w-full bg-[#F9F9F9] pl-[10px] md:w-[370px] poppinsFont">
+
+						<div class="w-full px-[20px]  md:w-[287px]  mx-auto pb-[30px] md:pb-0 md:pt-[70px] ">
+							{% if product.orderwindow != 'orderAnytime' %}
+								<div class="pb-[20px] pt-[30px]">
+									<p class="poppinsFont text-[14px] font-semibold flex gap-2">
+										<svg width="18" height="20" viewbox="0 0 30 29" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+											<rect width="29.0755" height="29" fill="url(#pattern0_50843_415)"/>
+											<defs>
+												<pattern id="pattern0_50843_415" patterncontentunits="objectBoundingBox" width="1" height="1">
+													<use xlink:href="#image0_50843_415" transform="scale(0.0025974 0.00260417)"/>
+												</pattern>
+												<image id="image0_50843_415" width="385" height="384" preserveaspectratio="none" xlink:href="data:image/png;base64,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"/>
+											</defs>
+										</svg>
+
+
+										Estimated Order Window</p>
+									<p class="mt-2 text-[14px]">Available to purchase from
+										{{ product.orderWindowStart|date("F j, Y") }}
+										–
+										{{product.orderWindowEnd|date("F j, Y")}}</p>
+								</div>
+								<hr class="h-px bg-black border-0">
+							{% endif %}
+						
+							{% if product.deliveryWindow == 'deliverywindow' %}
+								{% if product.deliveryWindowStart and product.deliveryWindowEnd %}
+									{% set tz = craft.app.timeZone ?? 'Australia' %}
+									{# normalize to timestamps #}
+									{% set startTs = product.deliveryWindowStart|date('U') %}
+									{% set endTs   = product.deliveryWindowEnd|date('U') %}
+
+									{% if endTs > startTs %}
+										{% set daysBetween = ((endTs - startTs) / 86400)|round(0, 'floor') %}
+										{% set label = daysBetween == 1 ? 'day' : 'days' %}
+
+										<div class="pb-[20px] pt-[20px]">
+											<p
+												class="poppinsFont text-[14px] font-semibold flex gap-2">
+												<!-- truck icon -->
+												<svg width="19" height="19" viewbox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+													<path fill-rule="evenodd" clip-rule="evenodd" d="M13.5449 3.97128C15.1922 4.35354 15.8224 5.31679 16.6124 6.64258H13.5449V3.97128ZM3.91794 6.75391C4.24047 6.75391 4.47458 6.90959 4.47458 7.27344C4.47458 7.58031 4.22626 7.82921 3.91953 7.83008H0.556641C0.249184 7.83008 0 8.07941 0 8.38672C0 8.69418 0.249184 8.94336 0.556641 8.94336H5.56641C5.87676 8.94336 6.12522 9.1924 6.12522 9.5C6.12522 9.80746 5.87604 10.0566 5.56858 10.0566H0.556641C0.249184 10.0566 0 10.3058 0 10.6133C0 10.9207 0.249184 11.1699 0.556641 11.1699H1.78125V12.8398C1.78125 13.1473 2.03043 13.3965 2.33789 13.3965H3.45683C3.65629 14.379 4.52444 15.1035 5.54785 15.1035C6.57126 15.1035 7.43941 14.379 7.63888 13.3965H13.2908C13.4903 14.379 14.3584 15.1035 15.3818 15.1035C16.4052 15.1035 17.2734 14.379 17.4729 13.3965H18.4434C18.7508 13.3965 19 13.1473 19 12.8398V9.5C19 7.86675 17.2773 7.75832 17.2757 7.75586H12.9883C12.6808 7.75586 12.4316 7.50668 12.4316 7.19922V3.85938H2.33789C2.03043 3.85938 1.78125 4.10856 1.78125 4.41602V5.64062H1.11328C0.805824 5.64062 0.556641 5.88981 0.556641 6.19727C0.556641 6.50472 0.805824 6.75391 1.11328 6.75391H3.91794ZM16.1034 12.2481C16.5019 12.6466 16.5019 13.293 16.1034 13.6915C15.4624 14.3325 14.3613 13.8764 14.3613 12.9697C14.3613 12.0632 15.4624 11.6071 16.1034 12.2481ZM6.26945 12.2481C6.66795 12.6466 6.66795 13.293 6.26945 13.6915C5.62845 14.3325 4.52734 13.8764 4.52734 12.9697C4.52734 12.0632 5.62845 11.6071 6.26945 12.2481Z" fill="#14D178"/>
+												</svg>
+												Estimated Delivery Window
+											</p>
+
+						
+
+								<p class="mt-2 text-[14px]">
+								{{ startTs|date('E, d mm a', tz) }}
+								–
+								{{ endTs|date('E, d  mm a', tz) }}
+								({{ tz }})
+							</p>
+										</div>
+									{% endif %}
+								{% endif %}
+								<hr class="h-px bg-black border-0">
+
+							{% else %}
+								{# {{dump(product.deliveryLeadTimeValue)}} #}
+								<div class="pb-[20px] pt-[20px]">
+									<p class="poppinsFont text-[14px] font-semibold flex gap-2">
+										<svg width="19" height="19" viewbox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+											<path fill-rule="evenodd" clip-rule="evenodd" d="M13.5449 3.97128C15.1922 4.35354 15.8224 5.31679 16.6124 6.64258H13.5449V3.97128ZM3.91794 6.75391C4.24047 6.75391 4.47458 6.90959 4.47458 7.27344C4.47458 7.58031 4.22626 7.82921 3.91953 7.83008H0.556641C0.249184 7.83008 0 8.07941 0 8.38672C0 8.69418 0.249184 8.94336 0.556641 8.94336H5.56641C5.87676 8.94336 6.12522 9.1924 6.12522 9.5C6.12522 9.80746 5.87604 10.0566 5.56858 10.0566H0.556641C0.249184 10.0566 0 10.3058 0 10.6133C0 10.9207 0.249184 11.1699 0.556641 11.1699H1.78125V12.8398C1.78125 13.1473 2.03043 13.3965 2.33789 13.3965H3.45683C3.65629 14.379 4.52444 15.1035 5.54785 15.1035C6.57126 15.1035 7.43941 14.379 7.63888 13.3965H13.2908C13.4903 14.379 14.3584 15.1035 15.3818 15.1035C16.4052 15.1035 17.2734 14.379 17.4729 13.3965H18.4434C18.7508 13.3965 19 13.1473 19 12.8398V9.5C19 7.86675 17.2773 7.75832 17.2757 7.75586H12.9883C12.6808 7.75586 12.4316 7.50668 12.4316 7.19922V3.85938H2.33789C2.03043 3.85938 1.78125 4.10856 1.78125 4.41602V5.64062H1.11328C0.805824 5.64062 0.556641 5.88981 0.556641 6.19727C0.556641 6.50472 0.805824 6.75391 1.11328 6.75391H3.91794ZM16.1034 12.2481C16.5019 12.6466 16.5019 13.293 16.1034 13.6915C15.4624 14.3325 14.3613 13.8764 14.3613 12.9697C14.3613 12.0632 15.4624 11.6071 16.1034 12.2481ZM6.26945 12.2481C6.66795 12.6466 6.66795 13.293 6.26945 13.6915C5.62845 14.3325 4.52734 13.8764 4.52734 12.9697C4.52734 12.0632 5.62845 11.6071 6.26945 12.2481Z" fill="#14D178"/>
+										</svg>
+
+										Estimated Delivery Window</p>
+
+									<p class="mt-2 text-[14px]">{{product.deliveryLeadTimeValue}}
+										{{product.deliveryLeadTimeUnit}}
+										after purchase</p>
+								</div>
+								<hr class="h-px bg-black border-0">
+
+							{% endif %}
+
+							{% set methods = productGetSuburbDeliveryMethods(product, postcode, suburb) | default([]) %}
+
+							{# Filter to only delivery type methods #}
+							{% set deliveryMethods = [] %}
+							{% for m in methods %}
+								{% set methodType = attribute(m, 'type')|default('') %}
+								{% if methodType == 'deliveryMethod' %}
+									{% set deliveryMethods = deliveryMethods|merge([m]) %}
+								{% endif %}
+							{% endfor %}
+
+							{# Get the latest delivery method (first one after sorting) #}
+							{% set latestDeliveryMethod = deliveryMethods|first %}
+
+							{# Build zones list from latest delivery method only #}
+							{% set zonesList = [] %}
+							{% if latestDeliveryMethod %}
+								{% set zs = attribute(latestDeliveryMethod, 'zones')|default([]) %}
+								{% if zs|length %}
+									{% set zonesList = zs %}
+								{% endif %}
+							{% endif %}
+
+							{% set alias = {
+                    'mon':'monday','monday':'monday',
+                    'tue':'tuesday','tues':'tuesday','tuesday':'tuesday',
+                    'wed':'wednesday','weds':'wednesday','wednesday':'wednesday',
+                    'thu':'thursday','thur':'thursday','thurs':'thursday','thursday':'thursday',
+                    'fri':'friday','friday':'friday',
+                    'sat':'saturday','saturday':'saturday',
+                    'sun':'sunday','sunday':'sunday'
+                  } %}
+
+							{% set dynamicKeys = [] %}
+							{% for z in zonesList %}
+								{% set rawDaysObj = attribute(z, 'daysAvailable')|default([]) %}
+								{% set rawList    = (rawDaysObj is iterable) ? (rawDaysObj|values) : [] %}
+								{% for d in rawList %}
+									{% set lbl = (attribute(d, 'label')|default(attribute(d, 'value')|default('')))|lower %}
+									{% set val = (attribute(d, 'value')|default(attribute(d, 'label')|default('')))|lower %}
+									{% set key = alias[val] ?? alias[lbl] ?? '' %}
+									{% set selected = attribute(d, 'selected') is defined ? d.selected : true %}
+									{% set valid    = attribute(d, 'valid')    is defined ? d.valid    : true %}
+									{% if selected and valid and key and (key not in dynamicKeys) %}
+										{% set dynamicKeys = dynamicKeys|merge([key]) %}
+									{% endif %}
+								{% endfor %}
+							{% endfor %}
+
+							{# 5) render week (dynamic if present, else Mon–Fri fallback) - Only for Delivery Type #}
+							{% if latestDeliveryMethod %}
+								{% set week = [
+                        { key: 'monday',    label: 'Monday',    short: 'M'  },
+                        { key: 'tuesday',   label: 'Tuesday',   short: 'T'  },
+                        { key: 'wednesday', label: 'Wednesday', short: 'W'  },
+                        { key: 'thursday',  label: 'Thursday',  short: 'TH' },
+                        { key: 'friday',    label: 'Friday',    short: 'F'  },
+                        { key: 'saturday',  label: 'Saturday',  short: 'S'  },
+                        { key: 'sunday',    label: 'Sunday',    short: 'S'  }
+                      ] %}
+
+								<div class="pb-[20px] pt-[20px]">
+									<p class="poppinsFont text-[14px] font-semibold flex gap-2">Anticipated Delivery Day(s)</p>
+									<div class="mt-[16px] grid grid-cols-7 gap-2 bg-white rounded-lg p-2 w-max">
+										{% for d in week %}
+											{% set available = dynamicKeys|length
+                              ? (d.key in dynamicKeys)
+                              : (d.key in ['monday','tuesday','wednesday','thursday','friday']) %}
+											<div class="w-[27px] h-[27px] flex items-center justify-center rounded-sm {{ available ? 'text-white bg-[#14D178]' : 'text-black bg-[#D9D9D9]' }}" title="{{ d.label }}">
+												{{ d.short }}
+											</div>
+										{% endfor %}
+									</div>
+								</div>
+								<hr class="h-px bg-black border-0">
+								<p class="text-black italic text-[14px] pt-[30px]">We aim to make your delivery as smooth as possible. Estimated delivery timeframes will be displayed at checkout and may vary depending on your location.</p>
+							{% endif %}
+							{% if product.defaultVariant.stock > 0 %}
+									<button id="main-purchase-button" type="button" class="text-sm md:text-[19px]
+																																																																				                    font-bold bg-[#14D178] hover:bg-[#12BF6C]
+																																																																			                    text-white uppercase w-full
+																																																																			                    mt-[30px] md:mt-[140px]
+																																																																			                    px-4 py-3 inline-flex items-center justify-center rounded-md shadow-sm transition-all duration-200"
+																																																																		                    x-data="{ loading: false, pageReady: false }" x-init="window.addEventListener('load', () => pageReady = true)"
+																																																																		                    :class="loading ? 'opacity-80 cursor-wait' : ''"
+																																																																		                    :disabled="loading || !pageReady"
+																																																																		                    x-on:click="$dispatch('modal-open', {detail: true});
+																																																																										    open_modal('add_product_modal');
+																																																																										    $nextTick(() => document.querySelector('#productoptions').scrollTo(0,0));">
+									<svg x-show="loading || !pageReady" class="animate-spin -ml-1 mr-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+										<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+										<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+									</svg>
+									<span x-text="!pageReady ? 'Loading...' : (loading ? 'Loading...' : 'Customize and purchase')"></span>
+								</button>
+									<a type="button" class="text-sm md:text-[19px]
+																																																																			                    font-bold bg-black hover:bg-gray-950
+																																																																			                    text-white uppercase w-full
+																																																																			                    mt-2
+																																																																			                    px-4 py-3 inline-flex items-center justify-center rounded-md shadow-sm transition-all duration-200" href="{{ siteUrl('shop') }}">
+									Back to shop
+								</a>
+							{% else %}
+								<div class="p-4 mt-6 text-center text-red-700 bg-red-50 rounded-lg">
+									<p class="font-medium">This product is currently out of stock.</p>
+								</div>
+							{% endif %}
+						</div>
+
+					</aside>
+				</div>
+			</div>
+
+
+		{% include dirname(_self) ~ "_includes/dressed_weight_info.twig" %}
+			{% if product.defaultVariant.stock > 0 %}
+				<div x-data="{
+																																										    showFloatingButton: false,
+																																										    init() {
+																																										      if (window.innerWidth < 640) {
+																																										        const mainButton = document.getElementById('main-purchase-button');
+																																										        if (mainButton) {
+																																										          const observer = new IntersectionObserver((entries) => {
+																																										            entries.forEach(entry => {
+																																										              const rect = mainButton.getBoundingClientRect();
+																																										              const buttonTop = rect.top;
+						
+																																										              // Show button when main button is in view or user has scrolled past it
+																																										              if (entry.isIntersecting || buttonTop < 0) {
+																																										                this.showFloatingButton = true;
+																																										              } else {
+																																										                // Hide when scrolling back up above the main button
+																																										                this.showFloatingButton = false;
+																																										              }
+																																										            });
+																																										          }, {
+																																										            threshold: 0,
+																																										            rootMargin: '0px'
+																																										          });
+																																										          observer.observe(mainButton);
+						
+																																										          // Also check on scroll for cases when button is above viewport
+																																										          window.addEventListener('scroll', () => {
+																																										            const rect = mainButton.getBoundingClientRect();
+																																										            if (rect.top < 0) {
+																																										              this.showFloatingButton = true;
+																																										            }
+																																										          });
+																																										        }
+																																										      }
+																																										    }
+																																										  }">
+					<button type="button" class="text-sm
+																																												      font-bold bg-[#14D178] hover:bg-[#12BF6C]
+																																											      text-white uppercase
+																																											      px-7 py-3 inline-flex items-center justify-center rounded-md
+																																											      fixed bottom-4 right-4 z-50
+																																											      sm:hidden
+																																											      shadow-lg
+																																										      transition-all duration-300"
+																																										      x-data="{ loading: false }"
+																																										      :class="loading ? 'opacity-80 cursor-wait' : ''"
+																																										      :disabled="loading"
+																																										      x-cloak
+																																										      x-show="showFloatingButton" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-4" x-on:click="
+																																																		      $dispatch('modal-open', true);
+																																																		      open_modal('add_product_modal');
+																																																		      $nextTick(() => document.querySelector('#productoptions').scrollTo(0,0));">
+						<svg x-show="loading" x-cloak class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+							<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+							<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+						</svg>
+						<span x-show="!loading" x-cloak>Customize and<br>purchase</span>
+						<span x-show="loading" x-cloak>Loading...</span>
+					</button>
+				</div>
+			{% endif %}
+
+			{# ── Step wizard config (must be in parent scope for _product.js.twig) ── #}
+			{% set hasOptions = product.type.handle != 'normalProduct' %}
+			{% set isWholeAnimal = product.type.handle == 'wholeAnimal' %}
+			{# Build a set of portions that have active addon groups for this product #}
+			{% set addonRows = craft.app.db.createCommand()
+				.setSql("SELECT portion_8, portion_4, portion_2, portion_1 FROM group_addons WHERE productId = :pid")
+				.bindValues({ pid: product.id })
+				.queryAll() %}
+			{# Collect all portions that have at least one addon group enabled #}
+			{% set addonPortions = [] %}
+			{% for row in addonRows %}
+				{% if row.portion_8 == '1' or row.portion_8 == 1 %}{% set addonPortions = addonPortions|merge(['8']) %}{% endif %}
+				{% if row.portion_4 == '1' or row.portion_4 == 1 %}{% set addonPortions = addonPortions|merge(['4']) %}{% endif %}
+				{% if row.portion_2 == '1' or row.portion_2 == 1 %}{% set addonPortions = addonPortions|merge(['2']) %}{% endif %}
+				{% if row.portion_1 == '1' or row.portion_1 == 1 %}{% set addonPortions = addonPortions|merge(['1']) %}{% endif %}
+			{% endfor %}
+			{% set addonPortions = addonPortions|unique %}
+			{# For wholeAnimal: only show addons if at least one portion is enabled.
+			   For normalProduct/productBox: show addons if any groups exist (portions don't apply). #}
+			{% if isWholeAnimal %}
+				{% set hasAddons = addonPortions|length > 0 %}
+			{% else %}
+				{% set hasAddons = addonRows|length > 0 %}
+			{% endif %}
+
+			<!-- Modal for adding product to order -->
+		{% embed "_includes/components/modal.twig" with {'id': 'add_product_modal', 'width': 'max-w-full h-full md:mx-8 transition-transform duration-500 ease-in-out'} %}
+				{% block content %}
+					<!-- Initialize checkout store -->
+					<script>
+						(function() {
+							function initCheckoutStore() {
+								if (window.Alpine && !Alpine.store('checkout')) {
+									Alpine.store('checkout', {
+										shippingCost: 0,
+										shippingType: 'delivery',
+										loadingmethods: false,
+										shippingQuoteLoading: false,
+										pickupReady: false,
+										deliveryReady: false,
+										isValid: false
+									});
+								}
+							}
+							// Try immediately if Alpine is ready
+							if (window.Alpine) {
+								initCheckoutStore();
+							}
+							// Also listen for alpine:init in case it hasn't fired yet
+							document.addEventListener('alpine:init', initCheckoutStore);
+						})();
+					</script>
+					<!-- Main form content (shown when status is 'ready') -->
+					<div x-show="status == 'ready'" class="w-full h-full poppinsFont">
+						<form id="addproductform" x-validate x-validate.validate-on-submit x-on:submit.prevent="submit()" class="flex relative flex-col h-full form-container md:flex-row">
+							{{ csrfInput() }}
+							{{ actionInput('hacmod/orders/add-line-item')}}
+							<input
+							type="hidden" name="productId" value="{{product.id}}">
+							{# <input type="hidden" name="shippingBeCoolMethod" > #}
+							<input type="hidden" name="deliveryDay" x-bind:value="shippingDay || ''">
+							<input type="hidden" name="shippingTimeslot" :value="shippingTimeslotFieldValue || ''">
+							<input type="hidden" name="options[portion]" x-model="portionOptionId">
+							<input type="hidden" name="shippingMethodJson" x-model="shippingMethodJson">
+							
+							<input type="hidden" name="guestEmail" x-bind:value="guestEmail"/>
+							<input type="hidden" name="options[shippingCost]" :value="Number(shippingCost || 0).toFixed(2)">
+							<input type="hidden" name="options[shippingType]" :value="shippingType || 'delivery'">
+							<input type="hidden" name="options[shippingMethod]" :value="shippingMethodOptionJson || ''">
+							<input type="hidden" name="options[shippingBreakdown]" :value="shippingBreakdownJson || '[]'">
+							<input type="hidden" name="shippingAddressJson" x-bind:value="JSON.stringify(address)"/>
+							<input type="hidden" name="shippingAddressId" x-model="shippingAddressId">
+
+							<div class="flex relative flex-col w-full h-full grow">
+								{# ── Close Button Header ── #}
+									<div class="flex items-center justify-end px-4 py-2 border-b border-gray-100 shrink-0">
+										<button type="button" @click="$dispatch('modal-open', false); close_modal()"
+											class="p-2 text-white bg-red-500 hover:bg-red-600 rounded-lg transition shadow-sm">
+										<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+											<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+										</svg>
+									</button>
+								</div>
+
+								{# ── Step Progress Indicator ── #}
+								<div class="flex items-center justify-between px-4 py-5 bg-white border-b border-gray-200 md:px-8 shrink-0 overflow-x-auto">
+									<template x-for="(step, idx) in steps" :key="step.key">
+										<div class="flex items-center" :class="idx < steps.length - 1 ? 'flex-1' : ''">
+											<button type="button"
+												class="flex items-center gap-2 whitespace-nowrap transition-colors duration-200"
+												:class="(idx + 1) < currentStep ? 'cursor-pointer' : 'cursor-default'"
+												@click="goToStep(idx + 1)">
+												<span class="flex items-center justify-center w-8 h-8 text-sm font-bold rounded-full border-2 shrink-0 transition-all duration-200"
+													:class="{
+														'bg-green-600 border-green-600 text-white': (idx + 1) < currentStep,
+														'bg-white border-green-600 text-green-600 ring-2 ring-green-200': (idx + 1) === currentStep,
+														'bg-gray-100 border-gray-300 text-gray-400': (idx + 1) > currentStep
+													}">
+													<template x-if="(idx + 1) < currentStep">
+														<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+													</template>
+													<template x-if="(idx + 1) >= currentStep">
+														<span x-text="idx + 1"></span>
+													</template>
+												</span>
+												<span class="text-sm font-medium hidden sm:inline"
+													:class="(idx + 1) <= currentStep ? 'text-green-700' : 'text-gray-400'"
+													x-text="step.label"></span>
+											</button>
+											<template x-if="idx < steps.length - 1">
+												<div class="flex-1 mx-2 h-0.5 min-w-[20px] transition-colors duration-200"
+													:class="(idx + 1) < currentStep ? 'bg-green-500' : 'bg-gray-200'"></div>
+											</template>
+										</div>
+									</template>
+								</div>
+
+								{# ── Step Content Panels ── #}
+								<div class="relative w-full h-full grow">
+									<div id="productoptions" class="flex overflow-y-auto absolute top-0 left-0 flex-col gap-6 p-2 w-full h-full md:p-8">
+										{% set portionOptions = [] %}
+
+											{# ── STEP: Options (wholeAnimal / productBox only) ── #}
+										{% if product.type.handle != 'normalProduct' %}
+										<div x-show="stepKey(currentStep) === 'options'" x-cloak
+											x-transition:enter="transition ease-out duration-300"
+											x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+											x-transition:leave="transition ease-in duration-200"
+											x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+												<div class="bg-white rounded-lg transition-all duration-300 p-4 sm:p-6">
+
+												{% if product.type.handle == "wholeAnimal" %}
+													{% include dirname(_self) ~ "_includes/wholeanimal_portions.twig" %}
+												{% endif %}
+
+												{% if product.type.handle in ["wholeAnimal","productBox"] %}
+													{% include dirname(_self) ~ "_includes/packingoptions.twig" %}
+												{% endif %}
+
+												{% if product.type.handle == "wholeAnimal" %}
+													{% include dirname(_self) ~ "_includes/wholeanimal_cutselections.twig" %}
+												{% endif %}
+											</div>
+										</div>
+										{% endif %}
+
+										{# ── STEP: Shipping ── #}
+										<div x-show="stepKey(currentStep) === 'shipping'" x-cloak
+											x-transition:enter="transition ease-out duration-300"
+											x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+											x-transition:leave="transition ease-in duration-200"
+											x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+											<div class="bg-white rounded-lg transition-all duration-300 p-auto sm:p-6">
+												<h2 class="pb-2 mb-4 text-2xl font-bold text-gray-800 border-b-2 border-gray-200">Shipping</h2>
+												{% include dirname(_self) ~ "_includes/shipping.twig" %}
+											</div>
+										</div>
+
+										{# ── STEP: Add-ons (only if product has addon groups) ── #}
+										{% if hasAddons %}
+										<div x-show="stepKey(currentStep) === 'addons'" x-cloak
+											x-transition:enter="transition ease-out duration-300"
+											x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+											x-transition:leave="transition ease-in duration-200"
+											x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+											<div class="bg-white rounded-lg transition-all duration-300 p-auto sm:p-6">
+												<h2 class="pb-2 mb-4 text-2xl font-bold text-gray-800 border-b-2 border-gray-200">Add-ons</h2>
+												{% include dirname(_self) ~ "_includes/add_ons.twig" %}
+											</div>
+										</div>
+										{% endif %}
+
+										{# ── STEP: Order Summary (shown inline on all screens) ── #}
+										<div x-show="stepKey(currentStep) === 'summary'" x-cloak
+											x-transition:enter="transition ease-out duration-300"
+											x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+											x-transition:leave="transition ease-in duration-200"
+											x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+
+											{# ── Product Card (compact) ── #}
+											<div class="flex items-center gap-4 p-4 bg-white rounded-2xl shadow-lg mb-5">
+												{% set summaryImage = product.image.one() %}
+												{% if summaryImage %}
+												<img src="{{ summaryImage.getUrl('thumb') ?? summaryImage.url }}"
+													alt="{{ product.title }}"
+													class="w-[100px] h-[100px] rounded-xl object-cover flex-shrink-0 shadow-sm">
+												{% endif %}
+												<div class="min-w-0">
+													<p class="text-xs font-medium uppercase tracking-wider text-green-600 mb-0.5">{{ product_owner.title ?? '' }}</p>
+													<h2 class="text-lg sm:text-xl font-bold text-gray-900 leading-snug truncate">{{ product.defaultVariant.title }}</h2>
+													<p class="text-sm text-gray-500 mt-1">
+														<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 rounded-md text-xs font-medium text-gray-600">
+															{% if product.type.handle == 'wholeAnimal' %}
+																<span x-text="portionOptionId ? ('Animal Share - ' + (({ '1': 'Whole', '2': 'Half', '4': 'Quarter', '8': 'Eighth' })[portionOptionId] || portionOptionId)) : 'Animal Share'"></span>
+															{% elseif product.type.handle == 'productBox' %}
+																Product Box
+															{% else %}
+																Product
+															{% endif %}
+														</span>
+													</p>
+												</div>
+											</div>
+											{% if product.type.handle in ['normalProduct', 'productBox'] %}
+												<p class="mb-5 text-sm text-gray-600">
+													Bones are vaccume sealed but should be used ASAP or frozen.
+												</p>
+											{% endif %}
+
+											{# ── Cutsheet Selections Gallery (dynamic — shows selected option images) ── #}
+											<template x-if="costs.filter(c => c._isCutSelection).length > 0">
+												<div class="mb-5 bg-white rounded-2xl shadow-lg overflow-hidden">
+													<div class="px-5 pt-4 pb-2">
+														<h3 class="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest">
+															<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+															Your Cut Selections
+														</h3>
+													</div>
+													<div class="px-4 pb-4 grid grid-cols-3 sm:grid-cols-4 gap-3">
+														<template x-for="cut in costs.filter(c => c._isCutSelection)" :key="cut.name">
+															<div class="group cursor-pointer"
+																@click="goToStep(steps.findIndex(s => s.key === 'options') + 1)">
+																<div class="w-full aspect-square rounded-xl overflow-hidden bg-gray-100 shadow-sm group-hover:shadow-md transition-shadow duration-200">
+																		<template x-if="cut.image && cut.image()">
+																			<img :src="cut.image()"
+																				:alt="cleanLabel(cut.name)"
+																				class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+																		</template>
+																	<template x-if="!cut.image || !cut.image()">
+																		<div class="w-full h-full flex items-center justify-center text-gray-300">
+																			<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+																		</div>
+																	</template>
+																</div>
+																<p class="mt-1.5 text-[11px] font-semibold text-gray-700 text-center leading-tight truncate" x-text="cleanLabel(cut.name)"></p>
+																<p class="text-[10px] text-gray-400 text-center truncate" x-text="cleanLabel(cut.description?.() || '')"></p>
+															</div>
+														</template>
+													</div>
+												</div>
+											</template>
+
+											{# ── Your Selections (Recap Cards) ── #}
+											<div class="mb-5 space-y-3" x-show="orderRecap.length > 0">
+												<h3 class="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest px-1">
+													<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+													Your Selections
+												</h3>
+												<template x-for="item in orderRecap" :key="item.label">
+													<div @click="goToStep(steps.findIndex(s => s.key === item.stepKey) + 1)"
+														class="group flex items-center gap-4 p-5 bg-white rounded-xl border border-gray-100 shadow-sm cursor-pointer hover:shadow-md hover:border-green-200 transition-all duration-200">
+														{# Icon per type #}
+														<div class="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center"
+															:class="{
+																'bg-emerald-50 text-emerald-600': item.stepKey === 'options',
+																'bg-blue-50 text-blue-600': item.stepKey === 'shipping',
+																'bg-amber-50 text-amber-600': item.stepKey === 'addons'
+															}">
+															<template x-if="item.stepKey === 'options'">
+																<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+															</template>
+															<template x-if="item.stepKey === 'shipping'">
+																<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 17h.01M12 17h.01M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+															</template>
+															<template x-if="item.stepKey === 'addons'">
+																<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+															</template>
+														</div>
+														<div class="flex-1 min-w-0">
+															<p class="text-xs text-gray-400 font-medium uppercase tracking-wide" x-text="item.label"></p>
+															<p class="text-sm font-semibold text-gray-900 truncate" x-text="item.value"></p>
+														</div>
+														<svg class="w-4 h-4 text-gray-300 group-hover:text-green-500 transition-colors flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+															<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+														</svg>
+													</div>
+												</template>
+											</div>
+
+											{# ── Price Breakdown ── #}
+											<div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+												<div class="px-5 pt-5 pb-3">
+													<h3 class="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest">
+														<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+														Price Breakdown
+													</h3>
+												</div>
+
+												<div class="px-5 divide-y divide-gray-100">
+													{# Non-cut-selection costs #}
+													<template x-for="cost in costs.filter(c => !c._isCutSelection && c.name !== 'Cut Selections' && !c._isPackingLine)" hidden>
+														<div class="flex justify-between items-center py-3" x-show="!cost._isAddonsLine || (cost.amount?.() || 0) > 0">
+															<div class="flex items-center gap-3">
+																{# Image thumbnail for packing, icon for others #}
+																<template x-if="cost._isPackingLine && cost.image && cost.image()">
+																	<div class="w-9 h-9 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 shadow-sm">
+																		<img :src="cost.image()" :alt="cost.name" class="w-full h-full object-cover">
+																	</div>
+																</template>
+																<template x-if="!(cost._isPackingLine && cost.image && cost.image())">
+																	<div class="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0">
+																		<template x-if="cost._isShippingLine">
+																			<svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+																		</template>
+																		<template x-if="cost._isAddonsLine">
+																			<svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+																		</template>
+																		<template x-if="!cost._isShippingLine && !cost._isAddonsLine && !cost._isPackingLine">
+																			<svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+																		</template>
+																	</div>
+																</template>
+																<div>
+																	<span class="text-sm font-semibold text-gray-900 capitalize" x-text="cleanLabel(cost.name)"></span>
+																	<p class="text-xs text-gray-400" x-text="cleanLabel(cost.description?.() ?? cost.description ?? '')"></p>
+																	<template x-if="cost._isShippingLine && Array.isArray(cost._shippingBreakdown) && cost._shippingBreakdown.length > 0">
+																		<details class="mt-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+																			<summary class="cursor-pointer text-xs font-semibold text-gray-600">Shipping breakdown</summary>
+																			<div class="mt-2 space-y-2 text-xs text-gray-600">
+																				<template x-for="item in cost._shippingBreakdown" :key="item.portion || item.lineTotal">
+																					<div class="grid grid-cols-2 gap-2 rounded-md bg-white p-2 border border-gray-100">
+																						<div>Quantity:</div>
+																						<div class="text-right font-medium" x-text="item.qty"></div>
+																						<div>No of boxes for packing:</div>
+																						<div class="text-right font-medium" x-text="item.nPerUnit"></div>
+																						<div>Total boxes needed:</div>
+																						<div class="text-right font-medium" x-text="item.boxes"></div>
+																						<div>Base cost:</div>
+																						<div class="text-right">$<span x-text="Number(item.base || 0).toFixed(2)"></span></div>
+																						<div>Additional boxes cost:</div>
+																						<div class="text-right">$<span x-text="Number(item.extra || 0).toFixed(2)"></span></div>
+																						<div>Line total:</div>
+																						<div class="text-right font-semibold text-green-700">$<span x-text="Number(item.lineTotal || 0).toFixed(2)"></span></div>
+																						<template x-if="cost._shippingBreakdown.length > 1">
+																							<div class="col-span-2 text-[10px] text-gray-400">Portion <span x-text="item.portion"></span></div>
+																						</template>
+																					</div>
+																				</template>
+																			</div>
+																		</details>
+																	</template>
+																</div>
+															</div>
+															<span x-show="cost.amount() > 0" class="text-sm font-bold text-gray-900 tabular-nums">$<span x-text="cost.amount()?.toLocaleString(undefined, {minimumFractionDigits: 2})"></span></span>
+															<span x-show="cost.amount() <= 0" class="text-xs font-medium text-gray-400 italic">--</span>
+														</div>
+													</template>
+
+													{# Cut selection costs — compact with image thumbnails #}
+													<template x-if="costs.filter(c => c._isCutSelection).length > 0">
+														<div class="py-3">
+															<p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Cut selections</p>
+															<div class="space-y-2">
+																<template x-for="cost in costs.filter(c => c._isCutSelection)" :key="cost.name">
+																	<div class="flex items-center gap-3">
+																		<div class="w-8 h-8 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+																			<template x-if="cost.image && cost.image()">
+																				<img :src="cost.image()" :alt="cleanLabel(cost.name)" class="w-full h-full object-cover">
+																			</template>
+																			<template x-if="!cost.image || !cost.image()">
+																				<div class="w-full h-full flex items-center justify-center">
+																					<svg class="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+																				</div>
+																			</template>
+																		</div>
+																		<div class="flex-1 min-w-0">
+																			<span class="text-sm text-gray-700" x-text="cleanLabel(cost.name)"></span>
+																			<span class="text-xs text-gray-400 ml-1" x-text="'(' + cleanLabel(cost.description?.() || '') + ')'"></span>
+																		</div>
+																		<template x-if="cost.amount() > 0">
+																			<span class="text-sm font-semibold text-gray-900 tabular-nums flex-shrink-0">+$<span x-text="cost.amount()?.toLocaleString(undefined, {minimumFractionDigits: 2})"></span></span>
+																		</template>
+																		<template x-if="cost.amount() <= 0">
+																			<span class="text-xs font-medium text-gray-400 italic flex-shrink-0">Included</span>
+																		</template>
+																	</div>
+																</template>
+															</div>
+														</div>
+													</template>
+												</div>
+
+												{# ── Total Bar ── #}
+												<div class="mx-5 my-4 p-4 bg-green-50 rounded-xl flex justify-between items-center">
+													<span class="text-xl font-bold text-black uppercase">Order Total</span>
+													<span class="text-xl font-extrabold text-black tabular-nums">$<span x-text="calc_total_cost().toLocaleString(undefined, {minimumFractionDigits: 2})"></span></span>
+												</div>
+
+												{% if product.type.handle != 'wholeAnimal' %}
+												<div class="flex justify-between items-center px-5 pb-5">
+													<label for="qty" class="text-sm font-semibold text-gray-700">Quantity</label>
+													<div class="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2 py-1 shadow-sm">
+														<button type="button"
+															class="w-8 h-8 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
+															@click="qty = Math.max(1, Number(qty || 1) - 1)">
+															<span class="sr-only">Decrease</span>
+															<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14"/></svg>
+														</button>
+														<input id="qty"
+															name="qty"
+															type="number"
+															min="1"
+															max="99"
+															x-model="qty"
+															class="w-14 text-center text-sm font-semibold text-gray-800 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-green-200 focus:border-green-500"
+														>
+														<button type="button"
+															class="w-8 h-8 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
+															@click="qty = Math.min(99, Number(qty || 1) + 1)">
+															<span class="sr-only">Increase</span>
+															<svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m-7-7h14"/></svg>
+														</button>
+													</div>
+												</div>
+												{% endif %}
+											</div>
+										</div>
+
+									</div>
+								</div>
+
+								{# ── Step Navigation Footer ── #}
+								<div class="flex justify-between items-center p-4 bg-gray-50 border-t border-gray-300 shrink-0 gap-2">
+									<button type="button"
+										class="btn btn-light border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+										x-show="currentStep > 1"
+										@click="prevStep()">
+										<svg class="inline w-4 h-4 mr-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+										Back
+									</button>
+									<div x-show="currentStep === 1"></div>
+
+									<div class="flex flex-col items-stretch sm:items-end gap-2 w-full sm:w-auto">
+										<button type="button"
+											class="btn bg-green-600 hover:bg-green-700 text-white font-semibold px-6 w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-green-600"
+											x-show="currentStep < totalSteps"
+											:disabled="!canAdvance"
+											@click="nextStep(); $nextTick(() => { const el = document.getElementById('productoptions'); if (el) el.scrollTo(0,0); })">
+											Next
+											<svg class="inline w-4 h-4 ml-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+										</button>
+										<p x-show="!canAdvance && currentStep < totalSteps" x-cloak class="text-xs sm:text-sm text-red-500 text-left sm:text-right">
+											Please complete this step before continuing
+										</p>
+
+										<template x-if="currentStep === totalSteps">
+											<div class="w-full sm:w-auto">
+												{% if currentUser %}
+													<button type="submit"
+														class="btn bg-green-600 hover:bg-green-700 text-white font-bold px-8 py-3 text-lg w-full sm:w-auto">
+														<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewbox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline w-5 h-5 mr-2 -mt-0.5">
+															<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/>
+														</svg>
+														Add to Cart
+													</button>
+												{% else %}
+													<button type="submit"
+														class="btn bg-green-600 hover:bg-green-700 text-white font-bold px-8 py-3 text-lg w-full sm:w-auto"
+														x-show="guestAddressExists">
+														<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewbox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline w-5 h-5 mr-2 -mt-0.5">
+															<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/>
+														</svg>
+														Add to Cart
+													</button>
+													<a href="#"
+														class="font-bold text-gray-800 text-md hover:underline block text-center sm:text-right mt-2"
+														x-show="!guestAddressExists"
+														@click.prevent="showGuestForm = true">
+														Continue as guest
+													</a>
+												{% endif %}
+											</div>
+										</template>
+									</div>
+								</div>
+							</div>
+						</form>
+					</div>
+
+					<div x-show="showGuestForm" class="flex fixed inset-0 z-50 justify-center items-center p-4 bg-black bg-opacity-50 overflow-y-auto">
+    <div class="guest-modal-panel overflow-y-auto py-6 px-4 sm:py-10 sm:px-6 w-full max-w-lg bg-white rounded-lg shadow-xl max-h-[90vh]">
+        <h2 class="mb-2 text-xl sm:text-2xl font-bold text-gray-900">Guest Checkout</h2>
+        <p class="mb-4 sm:mb-6 text-sm sm:text-base text-gray-600">
+            Enter your email and shipping details below to complete your order without creating an account.
+        </p>
+
+        <form id="add_guest_modal" x-ref="guestForm" action="{{ siteUrl('actions/hacmod/orders/save-guest-address') }}" method="POST" @submit.prevent="saveGuestAddress()" class="space-y-4">
+  				{{ csrfInput() }}
+    		{{ actionInput('hacmod/orders/save-guest-address') }}
+            <div>
+                <label for="fullName" class="block text-sm font-medium text-gray-700">
+                    Full name <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                    <input type="text" name="shippingAddress[fullName]" x-model="address.fullName" value="" class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50" autocomplete="name" id="fullName" placeholder="John Smith" required>
+                </div>
+            </div>
+
+            <!-- Email -->
+            <div>
+                <label for="guestEmail" class="block text-sm font-medium text-gray-700">
+                    Email Address <span class="text-red-500">*</span>
+                </label>
+                <input id="guestEmail" name="guestEmail" type="email" x-model="guestEmail" required placeholder="you@example.com" class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50"/>
+            </div>
+            
+            <div class="mt-2">
+                <label class="inline-flex items-center">
+                    <input type="checkbox" class="mr-2 w-4 h-4" x-model="createAccount">
+                    <span class="text-sm sm:text-base">Create an account</span>
+                </label>
+            <div id="createAccountTemplate" class="mt-2" x-show="createAccount" x-transition>
+						<label for="accountPassword" class="block text-sm font-medium text-gray-700">Password</label>
+						<input
+							id="accountPassword"
+							name="accountPassword"
+							type="password"
+              minlength="5"
+							x-model="accountPassword"
+							x-bind:required="createAccount"
+							x-bind:disabled="!createAccount"
+							class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50"
+						/>
+            <div class="mt-3" aria-live="polite">
+                <div class="flex items-center justify-between text-xs text-gray-600">
+                    <span>Password strength</span>
+                    <span x-text="passwordStrength.label"></span>
+                </div>
+                <div class="mt-2 h-2 w-full rounded bg-gray-200">
+                    <div class="h-2 rounded transition-all duration-200"
+                         :class="passwordStrength.colorClass"
+                         :style="`width: ${passwordStrength.percent}%`"></div>
+                </div>
+                <div class="mt-2 text-xs text-gray-600">
+                    <span :class="passwordStrength.checks.length ? 'text-green-700' : 'text-gray-500'">At least 5 characters</span>
+                </div>
+            </div>
+						</div>
+            </div>
+
+            <!-- Shipping Address with Google Places Card Autocomplete -->
+            <fieldset class="pt-4 space-y-4 border-t border-gray-200">
+                <legend class="text-sm font-medium text-gray-700">Shipping Address <span class="text-red-500">*</span></legend>
+
+                <!-- Search Your Address (shown when no address selected) -->
+                <div x-show="!addressSelected" x-transition>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Search Your Address <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            x-model="addressSearchQuery"
+                            @input.debounce.300ms="searchAddress()"
+                            placeholder="Start typing your address..."
+                            class="w-full px-3 py-2 pr-10 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50"
+                            autocomplete="off"
+                        >
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Loading -->
+                    <div x-show="addressLoading" class="mt-3 flex items-center text-sm text-gray-500">
+                        <svg class="animate-spin h-4 w-4 mr-2 text-green-500" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Searching...
+                    </div>
+
+                    <!-- Card Suggestions (inline cards, not dropdown) -->
+                    <div x-show="addressSuggestions.length > 0" x-transition class="mt-4 space-y-3">
+                        <template x-for="(suggestion, idx) in addressSuggestions" :key="suggestion.place_id">
+                            <div
+                                @click="selectAddressSuggestion(suggestion)"
+                                class="p-4 bg-white rounded-lg border-2 border-gray-200 hover:border-green-500 hover:shadow-md cursor-pointer transition-all duration-200"
+                            >
+                                <div class="flex items-center gap-3">
+                                    <!-- Location Icon -->
+                                    <div class="flex-shrink-0">
+                                        <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                                            <svg class="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                        </div>
+                                    </div>
+
+                                    <!-- Address Text -->
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-semibold text-gray-900" x-text="suggestion.structured_formatting?.main_text || suggestion.description"></p>
+                                        <p class="text-xs text-gray-500 mt-1" x-text="suggestion.structured_formatting?.secondary_text || ''"></p>
+                                    </div>
+
+                                    <!-- Arrow Icon -->
+                                    <div class="flex-shrink-0">
+                                        <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Address Fields (shown after address selected) -->
+                <div x-show="addressSelected" x-transition class="space-y-4">
+                    <!-- Reset Button -->
+                    <div class="flex justify-end">
+                        <button
+                            type="button"
+                            @click="resetAddressSelection()"
+                            class="text-sm font-medium text-green-600 hover:text-green-700 flex items-center gap-1"
+                        >
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Search different address
+                        </button>
+                    </div>
+
+                    <!-- Street Address -->
+                    <div>
+                        <label for="addressLine1" class="block text-sm font-medium text-gray-700">
+                            Street Address <span class="text-red-500">*</span>
+                        </label>
+                        <input id="addressLine1" name="shippingAddress[addressLine1]" type="text" x-model="address.addressLine1" required readonly placeholder="123 Main St" class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed"/>
+                    </div>
+
+                    <!-- Apt/Suite -->
+                    <div>
+                        <label for="addressLine2" class="block text-sm font-medium text-gray-700">
+                            Apt, suite, etc. <span class="text-gray-500 text-sm">(optional)</span>
+                        </label>
+                        <input id="addressLine2" name="shippingAddress[addressLine2]" type="text" x-model="address.addressLine2" placeholder="Apt 4B" class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50"/>
+                    </div>
+
+                    <!-- City and State -->
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:space-x-4 space-y-4 sm:space-y-0">
+                        <div class="w-full sm:w-1/2">
+                            <label for="locality" class="block text-sm font-medium text-gray-700">
+                                City <span class="text-red-500">*</span>
+                            </label>
+                            <input id="locality" name="shippingAddress[locality]" type="text" x-model="address.locality" required readonly class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed"/>
+                        </div>
+                        <div class="w-full sm:w-1/2" style="margin-top: 0;">
+                            <label for="stateSelect" class="block text-sm font-medium text-gray-700">
+                               State / Region <span class="text-red-500">*</span>
+                            </label>
+                            <select id="stateSelect" name="shippingAddress[administrativeArea]" x-model="address.administrativeArea" required disabled class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed">
+                                <option value="">Select State/Territory</option>
+                                <option value="New South Wales">New South Wales</option>
+                                <option value="Victoria">Victoria</option>
+                                <option value="Queensland">Queensland</option>
+                                <option value="South Australia">South Australia</option>
+                                <option value="Western Australia">Western Australia</option>
+                                <option value="Tasmania">Tasmania</option>
+                                <option value="Australian Capital Territory">Australian Capital Territory</option>
+                                <option value="Northern Territory">Northern Territory</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <input type="hidden" name="shippingAddress[administrativeArea]" x-model="address.administrativeArea"/>
+                    <input type="hidden" name="shippingAddress[country]" x-model="address.country" value="Australia"/>
+                    <input type="hidden" name="shippingAddress[countryCode]" x-model="address.countryCode" value="AU"/>
+
+                    <!-- ZIP and Phone -->
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:space-x-4 space-y-4 sm:space-y-0">
+                        <div class="w-full sm:w-1/2">
+                            <label for="postalCode" class="block text-sm font-medium text-gray-700">
+                                ZIP / Postal Code <span class="text-red-500">*</span>
+                            </label>
+                            <input id="postalCode" name="shippingAddress[postalCode]" type="text" x-model="address.postalCode" maxlength="4" pattern="[0-9]{4}" required readonly class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed"/>
+                        </div>
+                        <div class="w-full sm:w-1/2" style="margin-top: 0;">
+                            <label for="phone" class="block text-sm font-medium text-gray-700">
+                                Phone <span class="text-red-500">*</span>
+                                <span class="text-xs text-gray-500">(04xxxxxxx or +614xxxxxxx)</span>
+                            </label>
+                            <input id="phone" name="shippingAddress[phone]" type="text" x-model="address.phone" pattern="^(04\d{8}|614\d{8})$" inputmode="tel" required class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50" placeholder="04xxxxxxxx"/>
+                            <p class="mt-1 text-xs text-gray-500">Australian mobile only: 04 (10 digits) or +61 4 (11 digits)</p>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            {# <input type="hidden" name="shippingAddress" :value="JSON.stringify(address)"/> #}
+
+            <!-- Buttons - Stack on mobile -->
+            <div class="flex flex-col sm:flex-row pt-6 space-y-3 sm:space-y-0 sm:space-x-4">
+                <button
+					type="submit"
+					:disabled="savingGuestAddress || !addressSelected"
+					class="w-full sm:flex-1 py-3 px-4 text-sm sm:text-base font-semibold text-white bg-green-600 hover:bg-green-700 rounded-md transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+					
+					<!-- Loading spinner (shown when saving) -->
+					<svg 
+						x-show="savingGuestAddress" 
+						class="animate-spin h-5 w-5 text-white" 
+						xmlns="http://www.w3.org/2000/svg" 
+						fill="none" 
+						viewBox="0 0 24 24">
+						<circle 
+							class="opacity-25" 
+							cx="12" 
+							cy="12" 
+							r="10" 
+							stroke="currentColor" 
+							stroke-width="4">
+						</circle>
+						<path 
+							class="opacity-75" 
+							fill="currentColor" 
+							d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+						</path>
+					</svg>
+					
+					<!-- Button text -->
+					<span x-text="savingGuestAddress ? 'Saving...' : 'Save & Continue'"></span>
+				</button>
+                <button type="button" style="margin-top: 0;" class="w-full sm:flex-1 py-3 px-4 text-sm sm:text-base font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition duration-200" @click="
+                    close_modal('guest_checkout_modal');
+                    open_modal('add_product_modal');
+                    showGuestForm = false;
+                ">
+                    Back to Cart
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if currentUser %}
+<div x-show="showAddressForm" x-cloak class="flex fixed inset-0 z-50 justify-center items-center p-4 bg-black bg-opacity-50 overflow-y-auto">
+    <div class="guest-modal-panel overflow-y-auto py-6 px-4 sm:py-10 sm:px-6 w-full max-w-lg bg-white rounded-lg shadow-xl max-h-[90vh]">
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-900">Add New Address</h2>
+            <button type="button" class="text-gray-400 hover:text-gray-600" @click="showAddressForm = false" aria-label="Close">
+                &times;
+            </button>
+        </div>
+        <p class="mb-4 sm:mb-6 text-sm sm:text-base text-gray-600">
+            Add a new delivery address for your account.
+        </p>
+
+        <form x-ref="newAddressForm" @submit.prevent="saveNewAddress()" class="space-y-4">
+            {{ csrfInput() }}
+
+            <div>
+                <label for="address-title" class="block text-sm font-medium text-gray-700">
+                    Address name <span class="text-red-500">*</span>
+                </label>
+                <div class="flex flex-wrap gap-2 mt-2 mb-2">
+                    <button type="button" class="px-3 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-full border border-emerald-200 hover:bg-emerald-100" @click="addressTitle = 'Home'">Home</button>
+                    <button type="button" class="px-3 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-full border border-emerald-200 hover:bg-emerald-100" @click="addressTitle = 'Office'">Office</button>
+                </div>
+                <input id="address-title" name="title" type="text" x-model="addressTitle" required
+                    placeholder="Home, Work, etc."
+                    class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50" />
+            </div>
+
+            <div>
+                <label for="address-phone" class="block text-sm font-medium text-gray-700">
+                    Phone <span class="text-red-500">*</span>
+                </label>
+                <input id="address-phone" name="phone" type="text" x-model="address.phone" required
+                    placeholder="+61 4xx xxx xxx"
+                    class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50" />
+            </div>
+
+            <fieldset class="pt-4 space-y-4 border-t border-gray-200">
+                <legend class="text-sm font-medium text-gray-700">Shipping Address <span class="text-red-500">*</span></legend>
+
+                <div x-show="!addressSelected" x-transition>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Search Your Address <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <input type="text" x-model="addressSearchQuery" @input.debounce.300ms="searchAddress()"
+                            placeholder="Start typing your address..."
+                            class="w-full px-3 py-2 pr-10 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50"
+                            autocomplete="off">
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div x-show="addressLoading" class="mt-3 flex items-center text-sm text-gray-500">
+                        <svg class="animate-spin h-4 w-4 mr-2 text-green-500" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Searching...
+                    </div>
+
+                    <div x-show="addressSuggestions.length > 0" x-transition class="mt-4 space-y-3">
+                        <template x-for="(suggestion, idx) in addressSuggestions" :key="suggestion.place_id">
+                            <div @click="selectAddressSuggestion(suggestion)"
+                                class="p-4 bg-white rounded-lg border-2 border-gray-200 hover:border-green-500 hover:shadow-md cursor-pointer transition-all duration-200">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex-shrink-0 w-8 h-8 rounded-full bg-green-50 flex items-center justify-center">
+                                        <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-semibold text-gray-900" x-text="suggestion.structured_formatting.main_text"></p>
+                                        <p class="text-xs text-gray-600" x-text="suggestion.structured_formatting.secondary_text"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="addressSelected" x-transition class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Address line 1 <span class="text-red-500">*</span></label>
+                        <input type="text" name="addressLine1" x-model="address.addressLine1" required readonly
+                            class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Apartment / Unit (Optional)</label>
+                        <input type="text" name="addressLine2" x-model="address.addressLine2"
+                            class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm focus:border-green-500 focus:ring focus:ring-green-200 focus:ring-opacity-50" />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">City/Suburb <span class="text-red-500">*</span></label>
+                            <input type="text" name="locality" x-model="address.locality" required readonly
+                                class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">State <span class="text-red-500">*</span></label>
+                            <input type="text" name="administrativeArea" x-model="address.administrativeArea" required readonly
+                                class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Postcode <span class="text-red-500">*</span></label>
+                            <input type="text" name="postalCode" x-model="address.postalCode" required readonly
+                                class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Country code <span class="text-red-500">*</span></label>
+                            <input type="text" name="countryCode" x-model="address.countryCode" required readonly
+                                class="mt-1 w-full px-3 py-2 text-sm sm:text-base rounded-md border border-gray-300 shadow-sm bg-gray-50 cursor-not-allowed" />
+                        </div>
+                    </div>
+                    <button type="button" class="text-sm text-green-600 hover:text-green-700" @click="resetAddressSelection()">
+                        Change address search
+                    </button>
+                </div>
+            </fieldset>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" class="btn-light" @click="showAddressForm = false">Cancel</button>
+                <button type="submit" class="btn-green" :disabled="savingNewAddress">
+                    <span x-show="!savingNewAddress">Save Address</span>
+                    <span x-show="savingNewAddress">Saving...</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+				{% endblock %}
+
+			{% endembed %}
+		</div>
+
+		<!-- Add to Cart Toast Notification (OUTSIDE the modal) -->
+		<div
+			x-data="{ show: false, toastStatus: 'idle', toastTimer: null, productTitle: '{{ product.title|e('js') }}', toastErrorMessage: '' }"
+			x-on:cart-status-changed.window="
+				toastStatus = $event.detail?.status || 'idle';
+				toastErrorMessage = $event.detail?.errorMessage || '';
+				show = (toastStatus === 'saving' || toastStatus === 'success' || toastStatus === 'error');
+				if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+				if (toastStatus === 'success') {
+					toastTimer = setTimeout(() => { show = false; toastStatus = 'idle'; window.location.href = '{{ siteUrl('shop/cart') }}'; }, 3000);
+				}
+			"
+			@mouseenter="if (toastTimer) clearTimeout(toastTimer)"
+			@mouseleave="if (toastStatus === 'success') { toastTimer = setTimeout(() => { show = false; toastStatus = 'idle'; window.location.href = '{{ siteUrl('shop/cart') }}'; }, 3000); }"
+			x-show="show"
+			x-transition:enter="transition ease-out duration-300"
+			x-transition:enter-start="opacity-0 transform -translate-y-4"
+			x-transition:enter-end="opacity-100 transform translate-y-0"
+			x-transition:leave="transition ease-in duration-200"
+			x-transition:leave-start="opacity-100 transform translate-y-0"
+			x-transition:leave-end="opacity-0 transform -translate-y-4"
+			x-cloak
+			class="fixed inset-0 z-[99999] flex items-center justify-center px-4 backdrop-blur-sm bg-black/10"
+		>
+			<div class="w-full max-w-3xl">
+			<!-- Saving State -->
+			<div x-show="toastStatus === 'saving'" class="bg-white rounded-2xl shadow-2xl border border-[#14D178]/20 overflow-hidden">
+				<div class="p-8">
+					<div class="flex items-center gap-4">
+						<div class="relative">
+							<div class="w-20 h-20 bg-[#E8F9F1] rounded-full flex items-center justify-center">
+								<svg class="w-10 h-10 text-[#14D178]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+								</svg>
+								<div class="absolute inset-0 rounded-full border-2 border-[#14D178]/30 border-t-[#14D178] animate-spin"></div>
+							</div>
+						</div>
+						<div>
+							<p class="text-2xl font-semibold text-gray-900">Adding to cart...</p>
+							<p class="text-lg text-gray-500">Please wait</p>
+						</div>
+					</div>
+				</div>
+				<div class="h-1 bg-gray-100 overflow-hidden">
+					<div class="h-full bg-gradient-to-r from-[#14D178]/40 via-[#14D178] to-[#14D178]/40 w-full animate-pulse"></div>
+				</div>
+			</div>
+
+			<!-- Success State -->
+			<div x-show="toastStatus === 'success'" x-transition class="bg-white rounded-2xl shadow-2xl border border-[#14D178]/30 overflow-hidden">
+				<div class="p-8">
+					<div class="flex items-start gap-4">
+						<div class="flex-shrink-0">
+							<div class="w-20 h-20 bg-[#E8F9F1] rounded-full flex items-center justify-center">
+								<svg class="w-10 h-10 text-[#14D178]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+								</svg>
+							</div>
+						</div>
+						<div class="flex-1 min-w-0">
+							<p class="text-2xl font-semibold text-gray-900">Added to cart!</p>
+							<p class="text-lg text-gray-500 mt-0.5 truncate" x-text="productTitle"></p>
+						</div>
+						<button @click="show = false; toastStatus = 'idle';" class="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
+							<svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+							</svg>
+						</button>
+					</div>
+
+					<div class="flex gap-4 mt-6">
+						<a href="{{ siteUrl('shop/cart') }}" class="flex-1 py-4 px-6 bg-[#14D178] hover:bg-[#12BF6C] text-white text-lg font-semibold rounded-lg text-center transition">
+							 Go to cart
+						</a>
+						<a href="{{ siteUrl('farms/' ~ (product_owner.slug ?? '')) }}" class="flex-1 py-4 px-6 bg-gray-100 hover:bg-gray-200 text-gray-700 text-lg font-semibold rounded-lg transition text-center">
+							  Back to farm
+						</a>
+					</div>
+				</div>
+				<div class="h-1 bg-gray-100 overflow-hidden">
+					<div class="h-full bg-[#14D178] cart-timer-bar"></div>
+				</div>
+			</div>
+
+			<!-- Error State -->
+			<div x-show="toastStatus === 'error'" x-transition class="bg-white rounded-2xl shadow-2xl border border-red-200 overflow-hidden">
+				<div class="p-8">
+					<div class="flex items-start gap-4">
+						<div class="flex-shrink-0">
+							<div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center">
+								<svg class="w-10 h-10 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+								</svg>
+							</div>
+						</div>
+						<div class="flex-1">
+							<p class="text-2xl font-semibold text-gray-900">Something went wrong</p>
+							<p class="text-lg text-red-600 mt-0.5" x-text="toastErrorMessage || 'Please try again'">Please try again</p>
+						</div>
+						<button @click="show = false; toastStatus = 'idle';" class="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
+							<svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+							</svg>
+						</button>
+					</div>
+					<div class="mt-4">
+						<button type="button" @click="show = false; toastStatus = 'idle';" class="w-full py-4 px-6 bg-red-600 hover:bg-red-700 text-white text-lg font-semibold rounded-lg transition">
+							Try Again
+						</button>
+					</div>
+				</div>
+			</div>
+			</div>
+		</div>
+
+			{% include dirname(_self) ~ "_product.js.twig" %}
+
+		<script type="text/javascript" charset="utf8" src="https://code.jquery.com/jquery-3.5.1.js"></script>
+		{# <script>
+			$(document).ready(function () { // Set initial state based on checkbox
+if ($('#createAccount').is(':checked')) {
+$('#createAccountTemplate').show();
+} else {
+$('#createAccountTemplate').hide();
+}
+});
+
+$(document).on('click', '#createAccount', function () {
+if ($(this).is(':checked')) {
+$('#createAccountTemplate').show();
+} else {
+$('#createAccountTemplate').hide();
+}
+});
+		</script> #}
+
+		<script>
+			// Flip .has-modal on <html> whenever your modal-open event fires
+window.addEventListener('modal-open', (e) => {
+const isOpen = e ?. detail === true || (e ?. detail && typeof e.detail === 'object' && e.detail.detail === true);
+document.documentElement.classList.toggle('has-modal', !! isOpen);
+});
+		</script>
+
+		<!-- Google Maps API for Address Autocomplete -->
+		<script src="https://maps.googleapis.com/maps/api/js?key={{ parseEnv('$GOOGLE_MAPS_API_KEY') }}&libraries=places" async defer></script>
+
+	{% endblock %}
