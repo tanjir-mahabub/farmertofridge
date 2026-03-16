@@ -1,10 +1,14 @@
 /.env
+/dump.sql
+*.sql
 /.idea
 /vendor
 /_vendor
 /web/assets
 /node_modules
 /storage/enupalbackup
+/storage/runtime
+/storage/logs
 .DS_Store
 /config/project/*
 /claude.md
