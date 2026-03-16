@@ -144,13 +144,27 @@
       </div>
     {{ DASH.cell_end() }}
 
-     {{ DASH.cell_start() }}
+    {{ DASH.cell_start() }}
      {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Summary/Totals') }}
       <div>
         <div class="flex-col w-full alert-blue">
           <span class="antialiased">Here are the summary/totals of your orders from New Farmertofridge Shop.</span>
         </div>
         <div class="w-full text-start"><a class="mt-2 btn-green" href="{{siteUrl('v/summary-totals', { vendorId: vendor.id })}}">{{inlineSvg('plus','h-5 mr-2')}}View All</a></div>
+      </div>
+    {{ DASH.cell_end() }}
+
+    {{ DASH.cell_start() }}
+      {{ DASH.heading(inlineSvg('queue-list','h-8 mr-2 text-green-700') ~ 'Payout Reports') }}
+      <div>
+        <div class="flex-col w-full alert-blue">
+          <span class="antialiased">Generate reconciliation reports for your payouts over a chosen date range.</span>
+        </div>
+        <div class="w-full text-start">
+          <a class="mt-2 btn-green" href="{{ siteUrl('v/orders/payout-reports') }}">
+            {{ inlineSvg('plus','h-5 mr-2') }}View Reports
+          </a>
+        </div>
       </div>
     {{ DASH.cell_end() }}
 

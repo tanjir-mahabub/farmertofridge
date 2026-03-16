@@ -198,6 +198,9 @@ return [
     'v/orders/v2/orders' => ['template' => '_vendor/orders/_v2orderlist.twig'],
   
     'v/orders/v2/productorders' => ['template' => '_vendor/orders/_v2productorders.twig'],
+    'v/orders/payout-reports' => 'hacmod/vendor-payout/index',
+    'v/orders/payout-reports/request' => 'hacmod/vendor-payout/request',
+    'v/orders/payout-reports/download/<id:\d+>' => 'hacmod/vendor-payout/download',
     'v/exportcsv' => 'hacmod/orders/exportcsv',
   
     //'v/orders/exportcsv-manifest' => 'hacmod/orders/exportmanifestcsv',
