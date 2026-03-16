@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "df859420f76c91cd126a8d34cd03e30e",
+    "content-hash": "e89c016723fcbc1b676894cd87254700",
     "packages": [
         {
             "name": "3w-publishing/craft-chatgpt-integration",
@@ -1015,53 +1015,6 @@
                 "rss": "https://github.com/born05/craft-imagehotspots/releases.atom"
             },
             "time": "2023-10-13T06:52:28+00:00"
-        },
-        {
-            "name": "br33f/php-ga4-mp",
-            "version": "v0.1.6",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/br33f/php-GA4-Measurement-Protocol.git",
-                "reference": "9df29eeeb1bbd45703d5c0f0445747e7c3105000"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/br33f/php-GA4-Measurement-Protocol/zipball/9df29eeeb1bbd45703d5c0f0445747e7c3105000",
-                "reference": "9df29eeeb1bbd45703d5c0f0445747e7c3105000",
-                "shasum": ""
-            },
-            "require": {
-                "ext-json": "*",
-                "guzzlehttp/guzzle": "^6.5.5 || ^7.0.0",
-                "php": ">=7.3"
-            },
-            "require-dev": {
-                "fakerphp/faker": "^1.14",
-                "php-coveralls/php-coveralls": "^2.4",
-                "phpunit/phpunit": "^9.5"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Br33f\\Ga4\\MeasurementProtocol\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Damian Zamojski",
-                    "email": "damian.zamojski1@gmail.com"
-                }
-            ],
-            "description": "PHP GoogleAnalytics4 Measurement Protocol Library",
-            "support": {
-                "issues": "https://github.com/br33f/php-GA4-Measurement-Protocol/issues",
-                "source": "https://github.com/br33f/php-GA4-Measurement-Protocol/tree/v0.1.6"
-            },
-            "time": "2025-12-07T17:36:43+00:00"
         },
         {
             "name": "bymayo/commerce-widgets",
@@ -4623,58 +4576,6 @@
             "time": "2021-03-25T15:10:34+00:00"
         },
         {
-            "name": "jaybizzle/crawler-detect",
-            "version": "v1.3.6",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/JayBizzle/Crawler-Detect.git",
-                "reference": "61f2ef1ad2d0ae922c265931cb0a8032a1ed2813"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/JayBizzle/Crawler-Detect/zipball/61f2ef1ad2d0ae922c265931cb0a8032a1ed2813",
-                "reference": "61f2ef1ad2d0ae922c265931cb0a8032a1ed2813",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=7.1.0"
-            },
-            "require-dev": {
-                "phpunit/phpunit": "^4.8|^5.5|^6.5|^9.4"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Jaybizzle\\CrawlerDetect\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Mark Beech",
-                    "email": "m@rkbee.ch",
-                    "role": "Developer"
-                }
-            ],
-            "description": "CrawlerDetect is a PHP class for detecting bots/crawlers/spiders via the user agent",
-            "homepage": "https://github.com/JayBizzle/Crawler-Detect/",
-            "keywords": [
-                "crawler",
-                "crawler detect",
-                "crawler detector",
-                "crawlerdetect",
-                "php crawler detect"
-            ],
-            "support": {
-                "issues": "https://github.com/JayBizzle/Crawler-Detect/issues",
-                "source": "https://github.com/JayBizzle/Crawler-Detect/tree/v1.3.6"
-            },
-            "time": "2025-09-30T16:22:43+00:00"
-        },
-        {
             "name": "justinrainbow/json-schema",
             "version": "6.6.4",
             "source": {
@@ -6604,60 +6505,6 @@
             "time": "2024-04-02T20:24:07+00:00"
         },
         {
-            "name": "nystudio107/craft-instantanalytics-ga4",
-            "version": "4.0.3",
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/nystudio107/craft-instantanalytics-ga4/zipball/f0a051a5fb8a6d8517be6f77c902ebaedb4a2c1d",
-                "reference": "f0a051a5fb8a6d8517be6f77c902ebaedb4a2c1d",
-                "shasum": ""
-            },
-            "require": {
-                "br33f/php-ga4-mp": "^0.1.0",
-                "craftcms/cms": "^4.0.0",
-                "jaybizzle/crawler-detect": "^1.2.37",
-                "nystudio107/craft-plugin-vite": "^4.0.0"
-            },
-            "type": "craft-plugin",
-            "extra": {
-                "class": "nystudio107\\instantanalyticsGa4\\InstantAnalytics",
-                "handle": "instant-analytics-ga4",
-                "name": "Instant Analytics GA4"
-            },
-            "autoload": {
-                "psr-4": {
-                    "nystudio107\\instantanalyticsGa4\\": "src/"
-                }
-            },
-            "license": [
-                "proprietary"
-            ],
-            "authors": [
-                {
-                    "name": "nystudio107",
-                    "homepage": "https://nystudio107.com"
-                }
-            ],
-            "description": "Instant Analytics brings full Google GA4 server-side analytics support to your Twig templates and automatic Craft Commerce integration",
-            "keywords": [
-                "analytics",
-                "cms",
-                "craft",
-                "craft-plugin",
-                "craftcms",
-                "ga4",
-                "google",
-                "instant analytics",
-                "server-side"
-            ],
-            "support": {
-                "docs": "https://nystudio107.com/docs/instant-analytics-ga4/",
-                "issues": "https://nystudio107.com/plugins/instant-analytics-ga4/support",
-                "source": "https://github.com/nystudio107/craft-instantanalytics-ga4"
-            },
-            "time": "2024-09-14T20:21:39+00:00"
-        },
-        {
             "name": "nystudio107/craft-plugin-vite",
             "version": "4.0.12",
             "dist": {
@@ -7316,16 +7163,16 @@
         },
         {
             "name": "phpoffice/phpspreadsheet",
-            "version": "1.30.1",
+            "version": "1.30.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/PHPOffice/PhpSpreadsheet.git",
-                "reference": "fa8257a579ec623473eabfe49731de5967306c4c"
+                "reference": "09cdde5e2f078b9a3358dd217e2c8cb4dac84be2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PHPOffice/PhpSpreadsheet/zipball/fa8257a579ec623473eabfe49731de5967306c4c",
-                "reference": "fa8257a579ec623473eabfe49731de5967306c4c",
+                "url": "https://api.github.com/repos/PHPOffice/PhpSpreadsheet/zipball/09cdde5e2f078b9a3358dd217e2c8cb4dac84be2",
+                "reference": "09cdde5e2f078b9a3358dd217e2c8cb4dac84be2",
                 "shasum": ""
             },
             "require": {
@@ -7348,12 +7195,11 @@
                 "markbaker/complex": "^3.0",
                 "markbaker/matrix": "^3.0",
                 "php": ">=7.4.0 <8.5.0",
-                "psr/http-client": "^1.0",
-                "psr/http-factory": "^1.0",
                 "psr/simple-cache": "^1.0 || ^2.0 || ^3.0"
             },
             "require-dev": {
                 "dealerdirect/phpcodesniffer-composer-installer": "dev-main",
+                "doctrine/instantiator": "^1.5",
                 "dompdf/dompdf": "^1.0 || ^2.0 || ^3.0",
                 "friendsofphp/php-cs-fixer": "^3.2",
                 "mitoteam/jpgraph": "^10.3",
@@ -7400,6 +7246,9 @@
                 },
                 {
                     "name": "Adrien Crivelli"
+                },
+                {
+                    "name": "Owen Leibman"
                 }
             ],
             "description": "PHPSpreadsheet - Read, Create and Write Spreadsheet documents in PHP - Spreadsheet engine",
@@ -7416,9 +7265,9 @@
             ],
             "support": {
                 "issues": "https://github.com/PHPOffice/PhpSpreadsheet/issues",
-                "source": "https://github.com/PHPOffice/PhpSpreadsheet/tree/1.30.1"
+                "source": "https://github.com/PHPOffice/PhpSpreadsheet/tree/1.30.2"
             },
-            "time": "2025-10-26T16:01:04+00:00"
+            "time": "2026-01-11T05:58:24+00:00"
         },
         {
             "name": "phpoption/phpoption",
@@ -14816,13 +14665,13 @@
     ],
     "aliases": [],
     "minimum-stability": "dev",
-    "stability-flags": [],
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
-    "platform": [],
-    "platform-dev": [],
+    "platform": {},
+    "platform-dev": {},
     "platform-overrides": {
         "php": "8.2"
     },
-    "plugin-api-version": "2.3.0"
+    "plugin-api-version": "2.9.0"
 }
